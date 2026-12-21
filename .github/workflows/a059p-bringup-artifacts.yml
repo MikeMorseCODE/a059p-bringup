@@ -1,0 +1,92 @@
+name: A059P bring-up artifacts
+
+on:
+  push:
+    branches: [main, "ci/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a059p-artifacts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-package:
+    name: Validate tooling and publish bring-up kit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential make python3 gzip tar coreutils diffutils
+
+      - name: Validate scripts and regression suite
+        run: |
+          make check
+          make test
+
+      - name: Build and verify the postmarketOS aport
+        run: |
+          make apk
+          sh ci/apk.sh
+
+      - name: Assemble portable A059P bring-up bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(cat VERSION)"
+          bundle="asteroids-a059p-bringup-${version}"
+          mkdir -p "dist/${bundle}"
+
+          tar -czf "dist/${bundle}/source.tar.gz" \
+            --exclude=.git --exclude=.github --exclude=dist \
+            --exclude=__pycache__ .
+          cp -a pmaports "dist/${bundle}/"
+          cp -a *.patch "dist/${bundle}/" 2>/dev/null || true
+          cp -a BRINGUP-TEST-PROCEDURE.md DEVICE-PACKAGE-CHECKLIST.md README.md VERSION \
+            "dist/${bundle}/"
+          cp -a dist/apk "dist/${bundle}/aport"
+
+          cat > "dist/${bundle}/BUILD-STATUS.txt" <<EOF
+          A059P (Nothing Phone 3a Pro / SM7635 Milos) bring-up bundle
+          Source revision: ${GITHUB_SHA}
+          Version: ${version}
+
+          This is a tested development-tooling/source bundle, NOT a bootable
+          Linux image, kernel image, initramfs, or root filesystem.
+
+          CI validates shell/Python tooling, regression tests, and APK packaging.
+          It does not compile a device kernel, build an aarch64 postmarketOS
+          rootfs, validate a phone DTB on hardware, or prove boot-to-userspace.
+          See README.md and BRINGUP-TEST-PROCEDURE.md for current limitations.
+          EOF
+
+          (cd dist && sha256sum "${bundle}"/* > "${bundle}/SHA256SUMS")
+          tar -czf "dist/${bundle}.tar.gz" -C dist "${bundle}"
+          sha256sum "dist/${bundle}.tar.gz" > "dist/${bundle}.tar.gz.sha256"
+
+      - name: Upload A059P bring-up bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: asteroids-a059p-bringup-${{ github.sha }}
+          path: |
+            dist/asteroids-a059p-bringup-*.tar.gz
+            dist/asteroids-a059p-bringup-*.tar.gz.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload generated postmarketOS aport separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: asteroids-port-tools-aport-${{ github.sha }}
+          path: dist/apk/
+          if-no-files-found: error
+          retention-days: 30
