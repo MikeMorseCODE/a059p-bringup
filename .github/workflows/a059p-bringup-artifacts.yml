@@ -68,7 +68,7 @@ jobs:
           See README.md and BRINGUP-TEST-PROCEDURE.md for current limitations.
           EOF
 
-          (cd dist && sha256sum "${bundle}"/* > "${bundle}/SHA256SUMS")
+          (cd dist && find "${bundle}" -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > "${bundle}/SHA256SUMS")
           tar -czf "dist/${bundle}.tar.gz" -C dist "${bundle}"
           sha256sum "dist/${bundle}.tar.gz" > "dist/${bundle}.tar.gz.sha256"
 
