@@ -9,10 +9,12 @@
   - `0002`: backport of "ASoC: codecs: wcd9378: add non-SDCA (mobile) mode support" v3 by Jorijn van der Graaf and Ravi Hothi. Pending upstream, not merged. Mobile path only, because 7.2's SDCA class driver cannot carry the merged `wcd9378-sdca.c`.
   - `0003`: ours. Lets the driver run on the released Image, and adds `detect_only`.
 - `patches/kernel/`: SoundWire controller fixes for a source-built Image. That driver is built in, so they cannot ship as modules. CI compiles `drivers/soundwire/` with them, not a full Image.
+- `patches/q6apm/`: three upstream backports for `snd-q6apm.ko` (shared with the speakers branch). Without them the ADSP keeps the old shared memory mapping when the sound card is removed, so the next card load fails to map its buffer again (`0x0100100d` timeout, `0x0100100c` error 1). CI builds `snd-q6apm.ko` from the same tree with these patches and puts it into `a059p-mic-modules`.
 - `dts/`: `a059p-mic-codec.dtso` (codec, no card), `a059p-mic.dtso` (codec plus capture-only card).
 - `topology/`: capture-only AudioReach topology.
 - `ovl/`: modules that apply the overlays.
 - `tools/mic-rec.sh`: sets one microphone path and records 5 s.
+- `tools/mic-dsp.sh`: loads the artifact's `snd-q6apm.ko` before `q6prm`, then the other DSP modules. `modprobe` would otherwise pull the stock `snd-q6apm` from the rootfs.
 
 The driver keeps the series' headphone code. The card has no playback link, so nothing can start it.
 
@@ -66,3 +68,5 @@ Normal mode does not wait there. The codec waits when the card binds, and the ca
 ## Merging with the speaker card
 
 Include `a059p-mic-codec.dtsi` and `a059p-mic-capture-link.dtsi` in the speaker overlay. The card then uses its own model name and topology. Nura's topology already has `MultiMedia3` and `TX_CODEC_DMA_TX_3` with the same IDs. Only one card can use the DSP, so do not load both overlays.
+
+The two branches share `snd-q6apm.ko`, `q6apm-dai` and `snd-soc-sc8280xp`. Both builds make `snd-q6apm.ko` from the same three `q6apm` backports; use the modules from one build.

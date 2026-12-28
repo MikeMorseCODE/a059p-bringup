@@ -19,9 +19,11 @@ cat /sys/class/remoteproc/*/name /sys/class/remoteproc/*/state   # adsp running
 mkdir -p /lib/firmware/qcom/milos
 cp a059p-mic-codec.dtbo a059p-mic.dtbo /lib/firmware/
 cp Nothing-Phone-3a-Mic-tplg.bin /lib/firmware/qcom/milos/
-for m in pinctrl-milos-lpass-lpi q6prm q6prm-clocks snd-q6apm q6apm-dai q6apm-lpass-dais; do modprobe $m || echo "missing $m"; done
+chmod +x mic-dsp.sh && ./mic-dsp.sh
 ls /sys/bus/platform/drivers/tx_macro /sys/bus/platform/drivers/rx_macro   # one device in each
 ```
+
+`mic-dsp.sh` loads the artifact's `snd-q6apm.ko` before `q6prm`, then `pinctrl-milos-lpass-lpi`, `q6prm`, `q6prm-clocks`, `q6apm-dai` and `q6apm-lpass-dais`. Do not `modprobe snd-q6apm`: that loads the stock module from the rootfs. The stock module does not release the DSP buffer mapping when the card is removed, so a second card load fails (`0x0100100d` timeout, `0x0100100c` error 1). The artifact's module has the unmap backports and makes card reloads work.
 
 Stop if the ADSP is not running or a macro has no device. The macros supply the bus clock.
 

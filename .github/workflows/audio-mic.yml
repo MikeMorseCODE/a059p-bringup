@@ -57,6 +57,10 @@ jobs:
           for p in toolkit/audio/mic/patches/codec/*.patch; do
             echo "$p"; git -C kernel apply "$GITHUB_WORKSPACE/$p"
           done
+          # snd-q6apm.ko shared with audio/speakers: DSP shared memory unmap backports
+          for p in toolkit/audio/mic/patches/q6apm/*.patch; do
+            echo "$p"; git -C kernel apply "$GITHUB_WORKSPACE/$p"
+          done
           if [ '${{ matrix.tree }}' = patched ]; then
             for p in toolkit/audio/mic/patches/kernel/*.patch; do
               echo "$p"; git -C kernel apply "$GITHUB_WORKSPACE/$p"
@@ -69,7 +73,7 @@ jobs:
           cp toolkit/probe/config-release.aarch64 out/.config
           kernel/scripts/config --file out/.config -m SND_SOC_WCD9378
           make -C kernel O="$PWD/out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
-          grep -E '^CONFIG_(SND_SOC_WCD9378|SND_SOC_WCD_COMMON)=m' out/.config | wc -l | grep -qx 2
+          grep -E '^CONFIG_(SND_SOC_WCD9378|SND_SOC_WCD_COMMON|SND_SOC_QDSP6_APM)=m' out/.config | wc -l | grep -qx 3
 
       - name: Build the SoundWire core and controller
         if: matrix.tree == 'patched'
@@ -79,6 +83,11 @@ jobs:
         run: |
           KBUILD_MODPOST_WARN=1 make -C kernel O="$PWD/out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" \
             sound/soc/codecs/snd-soc-wcd9378.ko sound/soc/codecs/snd-soc-wcd-common.ko
+
+      - name: Build snd-q6apm.ko (shared with the speakers branch)
+        run: |
+          KBUILD_MODPOST_WARN=1 make -C kernel O="$PWD/out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" \
+            sound/soc/qcom/qdsp6/snd-q6apm.ko
 
       - name: Build the overlay loaders
         if: matrix.tree == 'released'
@@ -91,7 +100,8 @@ jobs:
         run: |
           mkdir dist
           cp out/sound/soc/codecs/snd-soc-wcd9378.ko out/sound/soc/codecs/snd-soc-wcd-common.ko \
-            toolkit/audio/mic/ovl/*.ko dist/
+            out/sound/soc/qcom/qdsp6/snd-q6apm.ko toolkit/audio/mic/ovl/*.ko dist/
+          cp toolkit/audio/mic/tools/mic-dsp.sh dist/
           aarch64-linux-gnu-strip --strip-debug dist/*.ko
           curl -fsSL -o ref.img "$REF_BOOT_IMG"
           python3 toolkit/audio/mic/tools/check-modules.py ref.img "$VERMAGIC" dist/*.ko
