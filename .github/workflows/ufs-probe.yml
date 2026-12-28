@@ -66,7 +66,8 @@ jobs:
           make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 olddefconfig
           kernel/scripts/config --file out/.config \
             -e FB_SIMPLE -e DRM_SIMPLEDRM -e FRAMEBUFFER_CONSOLE -e VT -e VT_CONSOLE \
-            -e SYSFB_SIMPLEFB -e PSTORE -e PSTORE_RAM -e PSTORE_CONSOLE -e PSTORE_PMSG
+            -e SYSFB_SIMPLEFB -e PSTORE -e PSTORE_RAM -e PSTORE_CONSOLE -e PSTORE_PMSG \
+            -e F2FS_FS_COMPRESSION -e F2FS_FS_LZ4 -e F2FS_FS_LZ4HC -e F2FS_FS_LZORLE -e F2FS_FS_UNICODE
           make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 olddefconfig
           for sym in CONFIG_ARCH_QCOM CONFIG_SCSI_UFS_QCOM \
                      CONFIG_PHY_QCOM_QMP_UFS CONFIG_QCOM_INLINE_CRYPTO_ENGINE; do
