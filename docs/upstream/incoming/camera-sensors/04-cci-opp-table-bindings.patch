@@ -1,0 +1,155 @@
+From patchwork Tue Dec 22 21:07:56 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Muzaffer Kadir <muzafferkadir@mainlining.org>
+X-Patchwork-Id: 15120573
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=pass header.oldest-pass=0 smtp.remote-ip=100.103.45.18
+ARC-Seal: i=2; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=pass;
+	t=1797973824;
+	b=D8xJsOkWDJVMaMTg+MOXYiilj9PwRMSZ1v8GPmoaUwKylWjmGVyOGp7nUOzlm0HwefRa
+	 Gq/59kH9wPFXFhes079XF4xQOSN1k5NmJtei+CZvbxO/nAI4tRD8J9hdNo6lxYHK8SRFB
+	 TqQ7p3gWPzpY6niYNsqnvPohOexLg7mCg/E/p4gNLg/MEpXz97a+PWoaS1v461ZH4qWto
+	 3cCjXpcuE+vKdXZugFNz/5quqAE3nLMwfFnsWy/Iakqntv9XI6MlsxxjmF2RAjJt5NyvU
+	 ogQFTaMsP7wCCWM3Ahbc2ezgdHHTNlQFN41kcBq4SRW9K5Ffovp/UBiMIN+UdH5/rwQ==
+ARC-Message-Signature: i=2; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1797973824;
+	h=Received:DKIM-Signature:Received:From:Date:Subject:MIME-Version:
+	 Content-Type:Message-Id:References:In-Reply-To:To:Cc:X-Mailer:
+	 X-Developer-Signature:X-Developer-Key:X-Endpoint-Received:
+	 X-Original-From:Reply-To:Content-Transfer-Encoding;
+	bh=onorR46Cl+P6u9+UbmaPEDF3Bzd8tLtJshW0frVYEwQ=;
+	b=YRUmrAfKKKYRK/OhiHQ/T3BXvDfSB11am6vA8IHpiS8UNMI8pMuJgMP7hG1+S22BkkoX
+	 kKr5CGbfGEf9FPFXnj/yGpOruwPSFCD1xMgZ59iIhsfKDcXt/3uI+pwlHIRm1bcxfKJKf
+	 6qVK07kge5PT/vMqvSo2FIWkmCwiK/iV15YLHi0sHk3esUJdrtDoNrafAIwAswLSis+ud
+	 r7sLgbit3nrYC6sHG9IYWWKCD6zo1QWxpJYh6GUfa2a2mhdj12MnmqZFMFXf8lC4yS9zC
+	 ZJpVYtmNeWimjF1Y5Mt4yPq43nPJ2BZsKPBXkw5O5+4UU52oxWcLR6/yHOczDZMWyuQ==
+ARC-Authentication-Results: i=2; smtp.subspace.kernel.org;
+	dkim=pass header.d=kernel.org header.i=@kernel.org header.a=rsa-sha256
+ header.s=k20260515 header.b=CshFni29;
+	arc=pass header.oldest-pass=0 smtp.remote-ip=100.103.45.18
+Received: from smtp.kernel.org (quasi.space.kernel.org [100.103.45.18])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id DAB9E606A686;
+	Tue, 22 Dec 2026 21:10:24 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=kernel.org header.i=@kernel.org
+ header.a=rsa-sha256 header.s=k20260515 header.b=CshFni29
+Authentication-Results: smtp.kernel.org; arc=none smtp.remote-ip=100.80.115.77
+ARC-Seal: i=1; d=kernel.org; s=arc20260519; a=rsa-sha256; cv=none;
+	t=1797973824;
+	b=WGregcO9PQC334ORtIkWHr3b7x9KYTxOpJ3qgB/5jRrTU8EVih9VG9RGorTetIcS+TCw
+	 wr1jrizMtI8mdIWiwppNxeMBuS10LELyWPcHkDOHOrgHczIcBj1xV2SJm0bBuqgqVGq9U
+	 /egAZld8qq6ceiak7o5eVgSEkQaarYbkrB4ZWiFIJDiw1628YuworEmXPEL27CDNbT5uH
+	 6kh9jWbMp/ttnGUb6sUQeb1YwX8kejoVeAW4BRbPJ2YoTnPS6qCLDcehM4EEeN00nl28O
+	 AjvN7OzWpNhIUsp6pZr4fmggDDsyMM0HPBI5gBuN67aDUFs7D5pdIou3+5s00moaGuw==
+ARC-Message-Signature: i=1; d=kernel.org; s=arc20260519; a=rsa-sha256;
+	c=relaxed/relaxed; t=1797973824;
+	h=DKIM-Signature:Received:From:Date:Subject:MIME-Version:Content-Type:
+	 Message-Id:References:In-Reply-To:To:Cc:X-Mailer:
+	 X-Developer-Signature:X-Developer-Key:X-Endpoint-Received:
+	 X-Original-From:Reply-To:Content-Transfer-Encoding;
+	bh=onorR46Cl+P6u9+UbmaPEDF3Bzd8tLtJshW0frVYEwQ=;
+	b=s/ZDlVGzbx/uNPzPwrEsB1Ye/eNoPXZKYwdV9LE6U5PKvECgxEtzAcBSzk78+erjU8jx
+	 mBITuFjgqECq6bKAOh3zxn5epO4+oTc+9xd4Ce0xA3xBWrgxO/juMZS9u1R9ip0mQsAuN
+	 iF0Ja7Df2WVxUJCMMkpf6F6RWs7MuTI4a5/K1eigeLiszcBZT6xXhZ981f54t9w///5pc
+	 nzq2b/n+pDZ4yABqqtJ+FPA3/povgMLan++IWZhwuQFRblBb63RCCrRWY3b0NksAKgJNp
+	 t8F/smbpc8he8qadJa731FhMrgTid82PqH4vSiULnWXUbrQt9+JIiodU+LHCkQeUgJg==
+ARC-Authentication-Results: i=1; smtp.kernel.org;
+	arc=none smtp.remote-ip=100.80.115.77
+Received: from lkml.kernel.org (nexus.subspace.kernel.org [100.80.115.77])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.kernel.org (Postfix) with ESMTPS id DCA201F000DB;
+	Tue, 22 Dec 2026 21:10:23 +0000 (UTC)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=kernel.org;
+	s=k20260515; t=1797973824;
+	bh=onorR46Cl+P6u9+UbmaPEDF3Bzd8tLtJshW0frVYEwQ=;
+	h=From:Date:Subject:References:In-Reply-To:To:Cc:Reply-To;
+	b=CshFni29cXd+GSTY+ADm4Qjfc2JKiLldlqcK93UZvBtHw8TOy/S8PBSWJNCOqlWWd
+	 VFdJ0wvePD55enW+OurN+NitdwDyGKmRadzrYRtX30TE/FaQPud4AMriKnyf3xLj9f
+	 iV4liLjzwPbdV2gRLppws4hc/nRmMo3cVxInrWMukRPObylF5HARngxi5LEuExTLD+
+	 lWFW2xwhsrziLjGGlHiwIOpyBmY9Ghr/7EC8hR6flhgEKfyanlDNOVF0GlNiUVDA2A
+	 xudmtxi7z/fEDZYyYL5ekw8CuG7OWFCBp9sNF8O387iFn+u8qezO2W99MlCBNEWozP
+	 Xe+5BJw9t1OSQ==
+Received: from nexus.subspace.kernel.org (localhost [IPv6:::1])
+	by lkml.kernel.org (Postfix) with ESMTP id 650E256AF7;
+	Tue, 22 Dec 2026 21:10:23 +0000 (UTC)
+Date: Wed, 23 Dec 2026 00:07:56 +0300
+Subject: [PATCH v2 01/10] dt-bindings: i2c: qcom-cci: Document opp table
+ properties
+X-Mailing-List: linux-media@vger.kernel.org
+List-Id: <linux-media.vger.kernel.org>
+List-Post: <mailto:linux-media@vger.kernel.org>
+List-Help: <mailto:linux-media+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-media+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-media+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-media+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+Message-Id: <20261223-msm8952-camss-support-v2-1-840b98d8183a@mainlining.org>
+References: <20261223-msm8952-camss-support-v2-0-840b98d8183a@mainlining.org>
+In-Reply-To: <20261223-msm8952-camss-support-v2-0-840b98d8183a@mainlining.org>
+To: Loic Poulain <loic.poulain@oss.qualcomm.com>,
+ Robert Foss <rfoss@kernel.org>, Andi Shyti <andi.shyti@kernel.org>,
+ Rob Herring <robh@kernel.org>, Krzysztof Kozlowski <krzk+dt@kernel.org>,
+ Conor Dooley <conor+dt@kernel.org>,
+ Bryan O'Donoghue <bryan.odonoghue@linaro.org>,
+ Vladimir Zapolskiy <vladimir.zapolskiy@linaro.org>,
+ Mauro Carvalho Chehab <mchehab@kernel.org>,
+ Bjorn Andersson <andersson@kernel.org>,
+ Konrad Dybcio <konradybcio@kernel.org>, Abel Vesa <abelvesa@kernel.org>,
+ Bryan O'Donoghue <bod@kernel.org>
+Cc: linux-arm-msm@vger.kernel.org, linux-i2c@vger.kernel.org,
+ phone-devel@vger.kernel.org, devicetree@vger.kernel.org,
+ linux-media@vger.kernel.org, linux-kernel@vger.kernel.org,
+ Muzaffer Kadir <muzafferkadir@mainlining.org>
+X-Mailer: b4 0.16.0
+X-Developer-Signature: v=1; a=ed25519-sha256; t=1797973819; l=978;
+ i=muzafferkadir@mainlining.org; s=20260816; h=from:subject:message-id;
+ bh=uOngobonBfoa6V2faS48eWC/JcZepyru3VSlkWcWhC4=;
+ b=AXqgYJ5tzzsUvScJ9sYgMCejOhxDwrW6LtKLaJjo6YW12lbsUxkHiYUelZYzzc7i9ohIMVnQQ
+ +WMJsRz3bRLBC+kZgbw8z0KsoUziBYRTyr4pjGC1ycBY29DXO+HtErY
+X-Developer-Key: i=muzafferkadir@mainlining.org; a=ed25519;
+ pk=4zkv4suQ3cYcO4Z7CrV8JSSjEGLBGepUtvQCFjgnYIU=
+X-Endpoint-Received: by B4 Relay for muzafferkadir@mainlining.org/20260816
+ with auth_id=954
+X-Original-From: Muzaffer Kadir <muzafferkadir@mainlining.org>
+Reply-To: muzafferkadir@mainlining.org
+From: Muzaffer Kadir <muzafferkadir@mainlining.org>
+
+From: Muzaffer Kadir <muzafferkadir@mainlining.org>
+
+CCI support for opp tables was added in this commit:
+commit fa1eb3af12fa ("i2c: qcom-cci: Enforce the required CCI clock rate")
+
+CCI needs 19.2 MHz or 37.5 MHz depending on the I2C bus speed, and
+each rate needs its own VDDCX level. The OPP table describes which
+level goes with which rate, so the driver can request it.
+
+Signed-off-by: Muzaffer Kadir <muzafferkadir@mainlining.org>
+Reviewed-by: Krzysztof Kozlowski <krzysztof.kozlowski@oss.qualcomm.com>
+---
+ Documentation/devicetree/bindings/i2c/qcom,i2c-cci.yaml | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/i2c/qcom,i2c-cci.yaml b/Documentation/devicetree/bindings/i2c/qcom,i2c-cci.yaml
+index 6cab4c81339f..fb076c82d93d 100644
+--- a/Documentation/devicetree/bindings/i2c/qcom,i2c-cci.yaml
++++ b/Documentation/devicetree/bindings/i2c/qcom,i2c-cci.yaml
+@@ -71,6 +71,10 @@ properties:
+   power-domains:
+     maxItems: 1
+ 
++  operating-points-v2: true
++  opp-table:
++    type: object
++
+   reg:
+     maxItems: 1
+ 

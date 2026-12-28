@@ -1,0 +1,159 @@
+From patchwork Tue Dec 15 12:48:12 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Minase Ray <nemu1.2500.o.o@gmail.com>
+X-Patchwork-Id: 15092854
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=pass header.oldest-pass=0 smtp.remote-ip=100.103.45.18
+ARC-Seal: i=2; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=pass;
+	t=1797338893;
+	b=vKtvynpt4TeF3PgaTr8eRxbO8kRKrK2JCwLcw3hqTJP6YfBBzZXqZuxLxPqV49dcr+9c
+	 IyevMlnoRrAvX6VDB0qEKteSyovHBR/MovoH0mY1qKUWk1MKdZh3BWySn5rM5hVvuEm+f
+	 w8XUmv5W0uHtqqXCfgnEUPMqzS7GCdNnRnHxDbqD04QI1g6Yfa2/Rac6A5ndrTOIHjLhM
+	 crVzf/ESuIHSVWw8j1V0iyZUf4Rxwdv+SXZC+sQHqluTlN98xCdqky7ZzgzGqmIKHVHTa
+	 FAsTpKjboUiBkJA5YMO89fKu3yvIlezN6jW4ei4HIjyH4+WbiJd9QolOMJYM1FgpFRg==
+ARC-Message-Signature: i=2; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1797338893;
+	h=Received:DKIM-Signature:Received:From:Date:Subject:MIME-Version:
+	 Content-Type:Message-Id:X-B4-Tracking:X-Change-ID:To:Cc:X-Mailer:
+	 X-Developer-Signature:X-Developer-Key:X-Endpoint-Received:
+	 X-Original-From:Reply-To:Content-Transfer-Encoding;
+	bh=lZHQbt5o7Ywyu58CY6P3mFbCfe4+GFRns76Ll3QEWzQ=;
+	b=Itib6Ax+8y2+5JHF9TRaYyufXf9fCgyNPM8JcCri9SxRvpWKiL2YA+NmUWMaleJ3jo+K
+	 iOIj2m40RM601ZtzrM2wu0chgMFAVfjofaLygJq/w1aQct6z+mLSqTwlc2c1tjL+d4edX
+	 XcEokpFIkF+8fufYlNnMz8bSqDe/PvQMGcztS2qkncFP2G7X7nfgCdY3WuN05q8STM5in
+	 VewFSPkW/AKGvvXAK+5MY0d/EKZaTrqmP3aqofAhCi3uJbusvk3By2tJGsnKlfMZEPXfk
+	 y+1oMRFoBoCdNMZm7mmwAMWAqgHvJjk7IOvQr60MYArCCB4YmrPGqScxp0VE7OGmgBg==
+ARC-Authentication-Results: i=2; smtp.subspace.kernel.org;
+	dkim=pass header.d=kernel.org header.i=@kernel.org header.a=rsa-sha256
+ header.s=k20260515 header.b=SAkzdAcv;
+	arc=pass header.oldest-pass=0 smtp.remote-ip=100.103.45.18
+Received: from smtp.kernel.org (quasi.space.kernel.org [100.103.45.18])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 17A54606A31D;
+	Tue, 15 Dec 2026 12:48:13 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=kernel.org header.i=@kernel.org
+ header.a=rsa-sha256 header.s=k20260515 header.b=SAkzdAcv
+Authentication-Results: smtp.kernel.org; arc=none smtp.remote-ip=100.80.115.77
+ARC-Seal: i=1; d=kernel.org; s=arc20260519; a=rsa-sha256; cv=none;
+	t=1797338892;
+	b=T5GnN7dE5ETTuZ/nH+yOS9kfcL+x0GWRCTcMzZtWC0fBbklie36XAr4DP/Sc6GDnkTd1
+	 s5yE21mBY+d4WC5fKePDoNVSWNQCUzShQwghXmPHs0pS8hDsK69BRMpP4H6cOjNIVNOwi
+	 6Pr7pQhN9XfhCv5TV/ilxSyZQJnhme2mWnTPjrPslxr4ZdPTwP4DwqseHYyHaizhhNv8S
+	 Zz3aWBjDxbFAAzusKx1+vytVUHnirJBG+aQqypXTZDP4dgAiHK36CEMBJheXLgSf878Sv
+	 4N8lx7akXql0IDz2fxSramfKdnTO/e0hhi+Iz0qsC+5p6WFyklX7ExwGrLNBYEnnC1A==
+ARC-Message-Signature: i=1; d=kernel.org; s=arc20260519; a=rsa-sha256;
+	c=relaxed/relaxed; t=1797338892;
+	h=DKIM-Signature:Received:From:Date:Subject:MIME-Version:Content-Type:
+	 Message-Id:X-B4-Tracking:X-Change-ID:To:Cc:X-Mailer:
+	 X-Developer-Signature:X-Developer-Key:X-Endpoint-Received:
+	 X-Original-From:Reply-To:Content-Transfer-Encoding;
+	bh=lZHQbt5o7Ywyu58CY6P3mFbCfe4+GFRns76Ll3QEWzQ=;
+	b=ri9jkUbn/rbkZQhOLEqNuqLssaSGKxou0YYmAFVmw+TyoVGAs44v/8ZKcqfs+7cvi+Uz
+	 E4xXJRdStum5ilwEDUZfvk0KtRJemXZUEADJjswiQyACuGpluqczrfckgDS6/poMJHSC6
+	 ouLeQLzIl0UzA1kea8H3+EoFShxbkz2NtSxw3KHWpJV1YPTovruM/8JoK26qUM4JrrL5G
+	 eUgWznmhUIaECEOn5agdMZLe5hbDVHl9ysg0Tp0IqRVhdltcEcRVnAG6fhflsug35FIY1
+	 QSDUBfEz7sou4979r1TyhK4mQycQvuyOryAVPlWoa9FeDKXwxMs1uitylvKNCdELpQw==
+ARC-Authentication-Results: i=1; smtp.kernel.org;
+	arc=none smtp.remote-ip=100.80.115.77
+Received: from lkml.kernel.org (nexus.subspace.kernel.org [100.80.115.77])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.kernel.org (Postfix) with ESMTPS id 809CC1F01564;
+	Tue, 15 Dec 2026 12:48:12 +0000 (UTC)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=kernel.org;
+	s=k20260515; t=1797338892;
+	bh=lZHQbt5o7Ywyu58CY6P3mFbCfe4+GFRns76Ll3QEWzQ=;
+	h=From:Date:Subject:To:Cc:Reply-To;
+	b=SAkzdAcvpTrPdn3R4IwKdL83j5h1R+jD33IPg5gOeQTx3GUdlFVMTqZi3OfuYOaIP
+	 0yMPA1upcf5+63S4WcNmsYi53tqkvERwlAdcMBSTvaFXTrjfvQ9CK4yqtMaX+KNeZO
+	 B6Lmt48+1fF9hkBRbzM78NDHcmF3OP1QoBwsVLLw04+HAL1WOPtVFN/H/gR/axxcB9
+	 04OaDESybgV4+rSC2AQi7AgOYlpyD3+RQ10x+oNCeBWvnatGYNrJXSRwcDqqSscACL
+	 8TROG8Klz/+ZP1AMfg3Atoohf+KqxjQ8BesstDpVpxFjEu2Anrw999b4NuWborCq6b
+	 VySu1DVDzycSw==
+Received: from nexus.subspace.kernel.org (localhost [IPv6:::1])
+	by lkml.kernel.org (Postfix) with ESMTP id 175F6540EA;
+	Tue, 15 Dec 2026 12:48:12 +0000 (UTC)
+Date: Tue, 15 Dec 2026 21:48:12 +0900
+Subject: [PATCH] media: i2c: s5kjn1: Fix crop height returned by
+ get_selection
+X-Mailing-List: linux-media@vger.kernel.org
+List-Id: <linux-media.vger.kernel.org>
+List-Post: <mailto:linux-media@vger.kernel.org>
+List-Help: <mailto:linux-media+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-media+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-media+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-media+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+Message-Id: <20261215-s5kjn1-crop-height-v1-1-74fe4a391b8e@gmail.com>
+X-B4-Tracking: v=1; b=H4sIAAAAAAAC/yXMQQrCQAxG4auUrA2YkSnWq4iLGn87qTAtkypC6
+ d0ddfkt3lvJUQxOp2algpe5TblCdg1p6vMAtls1hX1oJUhkj48xC2uZZk6wIS3cxaNop+0BPai
+ Gc8Hd3r/p+fK3P68jdPmeaNs+PWJ64nYAAAA=
+X-Change-ID: 20261215-s5kjn1-crop-height-9581c9c63eae
+To: Vladimir Zapolskiy <vladimir.zapolskiy@linaro.org>,
+ Sakari Ailus <sakari.ailus@linux.intel.com>,
+ Mauro Carvalho Chehab <mchehab@kernel.org>
+Cc: linux-media@vger.kernel.org, stable@vger.kernel.org,
+ Minase Ray <nemu1.2500.o.o@gmail.com>
+X-Mailer: b4 0.16.0
+X-Developer-Signature: v=1; a=ed25519-sha256; t=1797338891; l=1199;
+ i=nemu1.2500.o.o@gmail.com; s=20261215; h=from:subject:message-id;
+ bh=c3swBCrGSD7xSi6nbot88NyRJbpZaGuTdbD50Vueh1A=;
+ b=zat5w1MYAKBfhLBizm3XiTwe0HT/41Gw16KSJpYzOmV1LaSMVpHc0/LFyiuOtqsTEmZMyloIK
+ 3hyG3wh88XVC145GDGWxMJc3KVNayWvPfQvUCfZnGXnIZMv2yDSijE0
+X-Developer-Key: i=nemu1.2500.o.o@gmail.com; a=ed25519;
+ pk=9wd0CUTSeF6wZ8XfZxKudI3ko8o+Fe2XFmlv3pc3Q4M=
+X-Endpoint-Received: by B4 Relay for nemu1.2500.o.o@gmail.com/20261215 with
+ auth_id=1884
+X-Original-From: Minase Ray <nemu1.2500.o.o@gmail.com>
+Reply-To: nemu1.2500.o.o@gmail.com
+From: Minase Ray <nemu1.2500.o.o@gmail.com>
+
+From: Minase Ray <nemu1.2500.o.o@gmail.com>
+
+s5kjn1_get_selection() assigns the mode width to the height of the
+rectangle, so userspace gets a wrong height for both the crop rectangle
+and the crop bounds.
+
+Return the mode height instead.
+
+Found by code inspection with the help of Claude Code, which also
+drafted the fix and this message.
+
+Fixes: e38fd0933c75 ("media: i2c: add Samsung S5KJN1 image sensor device driver")
+Cc: stable@vger.kernel.org
+Signed-off-by: Minase Ray <nemu1.2500.o.o@gmail.com>
+Reviewed-by: David Heidelberg <david@ixit.cz>
+---
+ drivers/media/i2c/s5kjn1.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+
+---
+base-commit: 18bc3012f24ca15c0650f707cbaf55e49d3d64f8
+change-id: 20261215-s5kjn1-crop-height-9581c9c63eae
+
+Best regards,
+--  
+Minase Ray <nemu1.2500.o.o@gmail.com>
+
+diff --git a/drivers/media/i2c/s5kjn1.c b/drivers/media/i2c/s5kjn1.c
+index 3b4d05257..de2b3a039 100644
+--- a/drivers/media/i2c/s5kjn1.c
++++ b/drivers/media/i2c/s5kjn1.c
+@@ -1081,7 +1081,7 @@ static int s5kjn1_get_selection(struct v4l2_subdev *sd,
+ 		sel->r.left = 0;
+ 		sel->r.top = 0;
+ 		sel->r.width = s5kjn1->mode->width;
+-		sel->r.height = s5kjn1->mode->width;
++		sel->r.height = s5kjn1->mode->height;
+ 		return 0;
+ 	default:
+ 		return -EINVAL;
