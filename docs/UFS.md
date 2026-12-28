@@ -18,6 +18,7 @@ Stock supplies (phandle values resolved against the downstream DTS):
 | Property | Rail | Downstream value |
 |---|---|---|
 | `vcc-supply` | L12B | max 800 mA |
+| `vccq-supply` | L5F | max 750 mA (`0xb71b0`) |
 | `vccq2-supply` | L4F | max 750 mA (`0xb71b0`) |
 | `vdd-hba-supply` | UFS HC GDSC | — |
 | `qcom,vddp-ref-clk-supply` | L5B | 100 uA |
@@ -29,10 +30,10 @@ Stock supplies (phandle values resolved against the downstream DTS):
 The mainline PHY driver only models `vdda-phy` and `vdda-pll`; `vdda-qref` is
 left implicit (assumed always-on). The HC and PHY GDSCs are already modelled as
 `power-domains` in `milos.dtsi`, so no `vdd-hba`/`vdd-phy-gdsc` supply is needed.
-The board has no UFS reset GPIO in either the downstream or mainline DT.
+The stock runtime DT has `reset-gpios = <&tlmm 167 GPIO_ACTIVE_LOW>`; the mainline SoC node does not, so the board override supplies it.
 
-`vccq` (1.2 V) is not described downstream and is not described here; the driver
-treats it as always-on. Do not invent one.
+`vccq` is 1.2 V on L5F, straight from the stock runtime DT. The 8 GB 3a port
+omitted it; do not copy that omission.
 
 ## Partition table (stock, 4 KiB logical sectors)
 
