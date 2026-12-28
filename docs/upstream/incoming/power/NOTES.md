@@ -32,8 +32,6 @@ milos-7.2.y ae506b2c9129; anything marked mainlined is not in that base.
   v5. Turns the PD PHY off together with RX; cuts idle drain while still attached.
 - `pd-charger/20261228-12-typec-wakeup-on-attach-detach.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228084245.50421-6-vladislav.poplavskiy2004@gmail.com/ — apply — state=new — [v5,5/5] usb: typec: qcom-pmic-typec: support wakeup on attach and detach
   v5. Wakeup source so plugging a charger wakes the phone. Needs DTS wakeup-source on the typec node.
-- `pd-charger/20261228-13-typec-bindings-wakeup-source.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-add_wakeup_support_pmic_typec-v1-1-620b971aa401@oss.qualcomm.com/ — reference — state=new — [1/3] dt-bindings: usb: qcom,pmic-typec: document wakeup-source property
-  Competing series with 15129796 (Rakesh Kota). Bindings text only, do not take both series.
 - `pd-charger/20261228-13-typec-wake-usb-events-alt.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-add_wakeup_support_pmic_typec-v1-2-620b971aa401@oss.qualcomm.com/ — hold — state=new — [2/3] usb: typec: qcom-pmic-typec: support waking system from USB events
   Alternative wakeup implementation to 15129796; pick one series.
 
@@ -93,8 +91,6 @@ milos-7.2.y ae506b2c9129; anything marked mainlined is not in that base.
 
 ## Battery thermal (adc-tm5, temp-alarm)
 
-- `battery-thermal/20260526-01-adc-tm5-gen3-bindings.patch` — 2026-05-26 — https://patchwork.kernel.org/project/linux-pm/patch/20260526-gen3_adc_tm-v2-2-702fbac919ac@oss.qualcomm.com/ — reference — state=new — [v2,2/2] thermal: qcom: add support for PMIC5 Gen3 ADC thermal monitoring
-  v2 bindings, merged with 14703086; DTS peer needs the compatible.
 - `battery-thermal/20260722-01-adc-tm5-gen3-pmic5-gen3-support.patch` — 2026-07-22 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20260722-gen3_adc_tm-v4-3-011981f756c8@oss.qualcomm.com/ — apply — state=mainlined — [v4,3/3] thermal: qcom: add support for PMIC5 Gen3 ADC thermal monitoring
   v4, merged 2026-07-22, not in our base. Our PM8550BH is PMIC5 Gen3 ADC; ohne this no battery thermals.
 - `battery-thermal/20260724-02-adc-tm5-drop-ii-val-int.patch` — 2026-07-24 — https://patchwork.kernel.org/project/linux-pm/patch/20260724-adc-tm5-drop-iio-val-int-check-v1-1-0b85a0895dd7@oss.qualcomm.com/ — apply — state=new — thermal: qcom-spmi-adc-tm5: drop IIO_VAL_INT check in adc_tm5_get_temp
@@ -105,8 +101,6 @@ milos-7.2.y ae506b2c9129; anything marked mainlined is not in that base.
   All temperature reads fail with -EINVAL on current code paths.
 - `battery-thermal/20260928-05-temp-alarm-temp-map-index.patch` — 2026-09-28 — https://patchwork.kernel.org/project/linux-pm/patch/20260928132823.1426513-1-djakov@kernel.org/ — apply — state=new — thermal/drivers/qcom-spmi-temp-alarm: Fix temp_map indexing
   Merged 2026-09-28, not in our base. Out-of-bounds temp_map indexing.
-- `battery-thermal/20261123-07-pm8550-bcl-sensor-node.patch` — 2026-11-23 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261124-qcom-bcl-hwmon-v5-8-747d5383d538@oss.qualcomm.com/ — reference — state=changes-requested — [v5,08/12] arm64: dts: qcom: pm8550: Enable BCL sensor node
-  v5. Enables the PM8550 BCL current-limit sensor; DTS-side, hand to the SoC-DTS peer.
 - `battery-thermal/20261124-06-adc-tm5-gen3-threaded-irq.patch` — 2026-11-24 — https://patchwork.kernel.org/project/linux-pm/patch/20261124-adctm5_gen3_hardirq_removal-v3-1-c7923e9a54c1@oss.qualcomm.com/ — hold — state=new — [v3] thermal: qcom-spmi-adc-tm5-gen3: move hardirq actions into threaded handler
   v3. Moves hardirq actions to a threaded handler; long SPMI reads in hardirq.
 
@@ -116,10 +110,6 @@ milos-7.2.y ae506b2c9129; anything marked mainlined is not in that base.
   RFC v3. PMIC5 Gen3 ADC channel macros; DTS peer needs these for thermal channels.
 - `pmic-spmi/20260722-02-spmi-pmic-arb-irq-trigger-shikra.patch` — 2026-07-22 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20260722-fix_shikra_spmi_interrupt_trigger_type-v1-1-1f8a13528cd7@oss.qualcomm.com/ — reference — state=mainlined — arm64: dts: qcom: Update spmi-pmic-arb interrupt trigger for shikra
   Merged 2026-07-22. Shikra trigger fix; check whether Milos needs the same.
-- `pmic-spmi/20261120-03-usb-vbus-regulator-pm8550b.patch` — 2026-11-20 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261120-topic-sm8x50-pm8550b-usb-vbus-v1-2-bbda7b708359@linaro.org/ — apply — state=mainlined — [2/2] regulator: qcom_usb_vbus: add PM8550B support
-  Merged 2026-11-20. PM8550B VBUS regulator, required for OTG and charger role swap.
-- `pmic-spmi/20261125-04-pm8550b-typec-vbus-nodes.patch` — 2026-11-25 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261125-topic-sm8650-deckard-tcpm-v1-1-4af33e89ea9e@linaro.org/ — reference — state=mainlined — [1/3] arm64: dts: qcom: pm8550b: add USB VBUS regulator and Type-C nodes
-  Merged 2026-11-25. DTS template for PM8550B typec + vbus; hand to the DTS peer.
 - `pmic-spmi/20261227-03-spmi-bindings-multi-userid.patch` — 2026-12-27 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261227-b4-spmi-pmic-flat-v1-1-b3488aad9392@oss.qualcomm.com/ — reference — state=new — [RFC,01/48] dt-bindings: spmi: Allow several user IDs per device
   RFC 1/48. Several USIDs per SPMI device, precondition for the PMIC-function rework.
 - `pmic-spmi/20261227-04-mfd-spmi-pmic-single-device.patch` — 2026-12-27 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261227-b4-spmi-pmic-flat-v1-3-b3488aad9392@oss.qualcomm.com/ — reference — state=new — [RFC,03/48] dt-bindings: mfd: qcom,spmi-pmic: Describe PMICs as single devices
