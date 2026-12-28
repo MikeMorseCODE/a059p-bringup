@@ -1,0 +1,52 @@
+From: Gopikrishna Garmidi <gopikrishna.garmidi@oss.qualcomm.com>
+Date: Mon, 30 Nov 2026 22:00:41 -0800
+Subject: [PATCH] remoteproc: qcom_q6v5_mss: Return an error when mapping an MPSS segment fails
+Message-ID: <20261201060041.1519883-1-gopikrishna.garmidi@oss.qualcomm.com>
+ a=z9lCQkyTxNhZyzAvolXo/A==:117 a=ouPCqIW2jiPt+lZRy3xVPw==:17
+ a=pUM-KoujPXoA:10 a=s4-Qcg_JpJYA:10 a=VkNPw1HP01LnGYTKEx00:22
+ a=u7WPNUs3qKkmUXheDGA7:22 a=yOCtJkima9RkubShWh1s:22 a=EUspDBNiAAAA:8
+ a=2F5eBJr1lg-XPoOZaJsA:9 a=EyFUmsFV_t8cxB2kMr4A:22
+ 5Vf4JpReqhyA5/XM5eXBEzggAZQcAS7PKnRBStbSMN21ZIlGTwpXqC3CFXCY+6KGPyshv0nmy6c
+ 4pnzeQx7tzwnqrl1mtLXt3QilOqEcLU=
+ fEVC2yN+2qxfZEEfs6QiXp/G6fMmzHOLuJo0RHhCbCvzmOvW2g5Ke9QY8v2NuOUi/8Tf0IlXcM0
+ 2rnTtL0kNBll2eB3XZZLmhYmdDWQp6ppvZRqaVvVEiQXwd1wRREHO5GW+0vfdYMss+NCM9h6wTB
+ 4FVWH+2dfIU8ZJCWMCf7hEE6ZjMRvmOLOLiwc/4EhMabjobRKMtSiim/pTrYhcCSWQ1rRd9Bkkh
+ 7wvi5kthKwsfn3LCwbtPyP5qm+QCqSU5XRIfDKzFKPoOnWYrdQErZimdyVR0EhDHdsZNlESyu8D
+ Nc8t78p497YGzqQy5gMW0XsY8UsEceKwdftUJE7Kt6JBeV8CfLnS4QMEtJ5JwDpe67AA2ngxc11
+ SyehoJvejXf5L4EYyKbDCvEFSfDuHR6SNayJof6c4svScePXs3HI33s9H/lEgxG9xXhmjKh6KzI
+ Zxw2y0IoIeZ/ZDaj2vQ==
+ engine=ICAP:2.0.293,Aquarius:18.0.1176,Hydra:6.1.138,FMLib:17.12.100.49
+ definitions=2026-12-01_01,2026-11-30_01,2025-10-01_01
+ suspectscore=0 spamscore=0 phishscore=0 adultscore=0 malwarescore=0
+ clxscore=1015 lowpriorityscore=0 priorityscore=1501 impostorscore=0
+ bulkscore=0 classifier=typeunknown authscore=0 authtc= authcc= route=outbound
+ adjust=0 reason=mlx scancount=1 engine=8.22.0-2611040001
+ definitions=main-2612010023
+
+If memremap() fails in q6v5_mpss_load(), the error path jumps to
+release_firmware without setting ret. At that point ret still holds 0
+from the earlier memory ownership transfer, or a non-negative status
+read back from the previous segment, and the function returns
+"ret < 0 ? ret : 0", which is 0.
+The caller then treats the load as successful and waits for the modem to
+start, which can't happen because the image was never authenticated, and
+fails only after the start timeout.
+Return -ENOMEM so the failure is reported right away.
+Fixes: 051fb70fd4ea ("remoteproc: qcom: Driver for the self-authenticating Hexagon v5")
+Signed-off-by: Gopikrishna Garmidi <gopikrishna.garmidi@oss.qualcomm.com>
+---
+ drivers/remoteproc/qcom_q6v5_mss.c | 1 +
+ 1 file changed, 1 insertion(+)
+diff --git a/drivers/remoteproc/qcom_q6v5_mss.c b/drivers/remoteproc/qcom_q6v5_mss.c
+index dd052a62b858..f6cd6cb688c6 100644
+--- a/drivers/remoteproc/qcom_q6v5_mss.c
++++ b/drivers/remoteproc/qcom_q6v5_mss.c
+@@ -1539,6 +1539,7 @@ static int q6v5_mpss_load(struct q6v5 *qproc)
+ 			dev_err(qproc->dev,
+ 				"unable to map memory region: %pa+%zx-%x\n",
+ 				&qproc->mpss_phys, offset, phdr->p_memsz);
++			ret = -ENOMEM;
+ 			goto release_firmware;
+ 		}
+-- 
+2.34.1

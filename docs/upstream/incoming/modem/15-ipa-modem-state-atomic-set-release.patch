@@ -1,0 +1,55 @@
+From: wangyang <wangyang25@otcaix.iscas.ac.cn>
+Date: Mon, 21 Dec 2026 09:30:27 -0000
+Subject: 
+ [PATCH] net: ipa: use atomic_set_release() for modem_state transitions
+Message-ID: <179784542789.438758.8435227566049237943@otcaix.iscas.ac.cn>
+
+ipa_modem_start() and ipa_modem_stop() call smp_mb__after_atomic()
+immediately after atomic_set(&ipa->modem_state, ...). Because
+atomic_set() is not an RMW atomic operation, smp_mb__after_atomic() does
+not order it on weakly ordered architectures such as arm64. Moreover, the
+barrier sits after the state store rather than before it, so it does not
+publish the preceding ipa->modem_netdev / netdev teardown updates before
+transitioning modem_state, and ipa_modem_stop() reads ipa->modem_netdev
+before its atomic_cmpxchg() acquires the RUNNING -> STOPPING transition.
+Use atomic_set_release() on both exit transitions and read
+ipa->modem_netdev after the atomic_cmpxchg() check in ipa_modem_stop()
+(atomic_cmpxchg() already provides the pairing acquire ordering).
+Not build- or runtime-tested on Qualcomm IPA hardware (verified patch
+context against current mainline).
+Signed-off-by: wangyang <wangyang25@otcaix.iscas.ac.cn>
+---
+diff --git a/drivers/net/ipa/ipa_modem.c b/drivers/net/ipa/ipa_modem.c
+--- a/drivers/net/ipa/ipa_modem.c
++++ b/drivers/net/ipa/ipa_modem.c
+@@ -356,17 +356,16 @@
+ out_set_state:
+ 	if (ret)
+-		atomic_set(&ipa->modem_state, IPA_MODEM_STATE_STOPPED);
++		atomic_set_release(&ipa->modem_state, IPA_MODEM_STATE_STOPPED);
+ 	else
+-		atomic_set(&ipa->modem_state, IPA_MODEM_STATE_RUNNING);
+-	smp_mb__after_atomic();
++		atomic_set_release(&ipa->modem_state, IPA_MODEM_STATE_RUNNING);
+ 	return ret;
+ }
+ int ipa_modem_stop(struct ipa *ipa)
+ {
+-	struct net_device *netdev = ipa->modem_netdev;
++	struct net_device *netdev;
+ 	enum ipa_modem_state state;
+ 	/* Only attempt to stop the modem if it's running */
+@@ -382,6 +381,7 @@
+ 		return -EBUSY;
+ 	/* Clean up the netdev and endpoints if it was started */
++	netdev = ipa->modem_netdev;
+ 	if (netdev) {
+ 		struct ipa_priv *priv = netdev_priv(netdev);
+@@ -398,8 +398,7 @@
+ 		free_netdev(netdev);
+ 	}
+-	atomic_set(&ipa->modem_state, IPA_MODEM_STATE_STOPPED);
+-	smp_mb__after_atomic();
++	atomic_set_release(&ipa->modem_state, IPA_MODEM_STATE_STOPPED);
+ 	return 0;
+ }

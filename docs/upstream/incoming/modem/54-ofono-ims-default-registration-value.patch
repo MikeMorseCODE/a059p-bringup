@@ -1,0 +1,24 @@
+From 10c1d7ac75673a2749cd021a6ca7ea88fd038d51 Mon Sep 17 00:00:00 2001
+From: Slava Monich <slava.monich@jolla.com>
+Date: Mon, 9 May 2022 17:57:41 +0300
+Subject: [PATCH] [ims] Tweak the treatment of the default Registration value
+
+To handle the case if it's not IMS_REG_AUTO
+---
+ ofono/src/ims.c | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/ofono/src/ims.c b/ofono/src/ims.c
+index 41edbbbdc..31e6f54ee 100644
+--- a/ofono/src/ims.c
++++ b/ofono/src/ims.c
+@@ -262,8 +262,7 @@ static void ims_registration_check(struct ofono_ims *ims)
+ 		/* Any state is acceptable */
+ 		DBG("ims is enabled, no action needed");
+ 		return;
+-	case IMS_REG_DEFAULT:
+-		/* IMS_REG_AUTO */
++	case IMS_REG_AUTO:
+ 		break;
+ 	}
+ 

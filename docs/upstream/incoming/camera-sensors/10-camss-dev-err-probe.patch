@@ -1,0 +1,213 @@
+From patchwork Tue Dec 22 23:27:51 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Vladimir Zapolskiy <vladimir.zapolskiy@linaro.org>
+X-Patchwork-Id: 15120773
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.remote-ip=209.85.208.170
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1797982084;
+	b=uKBdh8pNHjCJaAEcSI5C1f44mg1HPbmcvjD288YEdezEFxqdvJjgounEC+V6/FwZ0KkR
+	 JZAvTFGFzGxVQ6uyye1J2YNAi8tqAEUSMdZ9ZLn42KhcwOsod6mqZfAG9sHU8LwwAxNQe
+	 2SC/fBA38JJfaiqPxvY7svWEnZ8tzD5+0f68U0NXtRQXRnjsO1CuTvUqCQtw4w4FxoE9Q
+	 xuisVUYYtInuVzyFDIm5p/37RIPRgEku7+JYutU1zKod3cf4g6oe54oQ29juYV2ndvVzb
+	 rjFGxj9P6etxsskhlgK+hSC3Nhm1D+1rkMLIy2qHyHxi13hxzHmnFIsgzxWtzBGqpYw==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1797982084;
+	h=DMARC-Filter:Received:DKIM-Signature:X-Google-DKIM-Signature:
+	 X-Forwarded-Encrypted:X-Gm-Message-State:X-Gm-Gg:X-Received:Received:
+	 From:To:Cc:Subject:Date:Message-ID:X-Mailer:MIME-Version:
+	 Content-Transfer-Encoding;
+	bh=CTp2OAdX34miBgmDQifw1UZu/cVOAlkGPymFHhTUuc8=;
+	b=W9/+xIWuY3ou5SUXtzuuJ86no3ntBps9l61jA60PEzlAaO7oAmzXQRomBJLA3P75AhGu
+	 D7HV/7pKzTMXVHvRAgu2iFzpM7hffEPvn8KWdUfDjPOGWGL1PP2pKnIDKboygMIihChH0
+	 EE34BccuQNiByXdDd9TvANaNf2MQ8idN7e45ljPDPfa23u8xZRVXw04QupNqRmri+rPnK
+	 yKyQSCOpeDO3WLvfpTvYlciigHEgM4jDTF6U1zDd8UZay3LEQsY8lbFdCU75uVJnyXYDQ
+	 llnKFmGojUPbF8/uO0UzHFw5d27bdSjSsKVH8cP1cuiy2krWwpWzQaeOm2LoGLCcraQ==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+	dmarc=pass header.from=linaro.org;
+	spf=pass smtp.mailfrom=linaro.org;
+	dkim=pass header.d=linaro.org header.i=@linaro.org header.a=rsa-sha256
+ header.s=google header.b=NL8T+VLi;
+	arc=none smtp.remote-ip=209.85.208.170
+Received: from mail-lj1-f170.google.com (mail-lj1-f170.google.com
+ [209.85.208.170])
+	(using TLSv1.3 with cipher TLS_AES_128_GCM_SHA256 (128/128 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 51216606A31A
+	for <linux-media@vger.kernel.org>; Tue, 22 Dec 2026 23:28:04 +0000 (UTC)
+DMARC-Filter: OpenDMARC Filter v1.4.2 smtp.subspace.kernel.org 51216606A31A
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key,
+ unprotected) header.d=linaro.org header.i=@linaro.org header.a=rsa-sha256
+ header.s=google header.b=NL8T+VLi
+Received: by mail-lj1-f170.google.com with SMTP id
+ 38308e7fff4ca-3b033c5a4bbso1087491fa.0
+        for <linux-media@vger.kernel.org>;
+ Tue, 22 Dec 2026 15:28:04 -0800 (PST)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=linaro.org; s=google; t=1797982082; x=1798586882;
+ darn=vger.kernel.org;
+        h=content-transfer-encoding:mime-version:message-id:date:subject:cc
+         :to:from:from:to:cc:subject:date:message-id:reply-to:content-type;
+        bh=CTp2OAdX34miBgmDQifw1UZu/cVOAlkGPymFHhTUuc8=;
+        b=NL8T+VLityoZ9YuInUFgs2ZFa3CMbXJ9SWTtbts2kZ7qDXd+SGq7X2f8UywNqsSl7a
+         Oc+UhxBe/4ZQQEtw9kpkzaKaLolUV+qOmkLMSBgZVEU3yu03u8s19sx5cMwUOkDWE1kj
+         ljg7WY45JMiUlDgCvJ0/0E3W+GibWlGlvHU6SMXqfDBfV1HIFKjM1puU7p5OA0lXe19h
+         jZvNMtZ8Qut+WxvEqc0bEDFqqIwGdvRk4oerWlYVALMAgOwvutI7ql1T8gLcgfZo9RCG
+         3cD3s83BgCKL4vBEplt/lTKDC04C2HfABYh8ra1ma6I7HfIuKMIqLBlR3Yrel+GysuUr
+         SD7g==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20260707; t=1797982082; x=1798586882;
+        h=content-transfer-encoding:mime-version:message-id:date:subject:cc
+         :to:from:x-gm-gg:x-gm-message-state:from:to:cc:subject:date
+         :message-id:reply-to:content-type;
+        bh=CTp2OAdX34miBgmDQifw1UZu/cVOAlkGPymFHhTUuc8=;
+        b=SYyN36uSbs8tvgoAgLVfD4S50wpEbtPDTLTw3u/xG/+8Y6AZ+usPMslc7u1haCMn5i
+         K5Ze4FaKAN0pPJurcg1Ekenjx0jAzmNfiWUIiiADn8H6joBZU/+EogKVMjbI1YZdFydk
+         Xq6Sr1oh7kFgwB0uwz1PmWgw9hSBt8T35GlpvLChwg7ZNbmvwT9YgGkuJaoziDgRuG/S
+         sYSke7LzdjhpvAlZ0pnAwqLuHH3KjpNx/qYGQqz7ATnjVxiEwGvPnfP5Mj8xD+zHyWXt
+         WEjqNlsvypMhhAVxCZQOajqeT36p4Y3QFYjBY7NOh7BMcUwmGpf0yFz6y3ewgAHs6lj9
+         AM6w==
+X-Forwarded-Encrypted: i=1;
+ AL+hErFuqdG8r765kpSVUouzCKS2w3J5cKJZLQQ9WcA5NDY7vj4uZH+SDEnNuUsOoJlhVDST/FTSyKWtbW2uUg==@vger.kernel.org
+X-Gm-Message-State: AB4q+uHAzvXi1EQ3QgjSZmO90Qjeh0xkpFlqFE6MY0RvH42b+JXKEuLF
+	PmkpGMn4BYKJVXLNy+RYoO+QOAyWuaeenvveY1Y+FBdXMXoXGmbxXvnU3+lDPJ28K0w=
+X-Gm-Gg: AZFdTZcL10aoX5A08vUFdcTISPNPXfrs76eObbKbXrArH7KBw9trXXiSVploqo91176
+	GUUbcF3xjZasnzdPMOlVUKZ8zAv8qiHC+F19eW1J9Mmaibylm2Jiq84qPLiJFqCR5u4R9cppbe1
+	LYptwXDyU+tnB0YWWb0DiKTWTDCE6EyxD/vjUa+34a4akIU9Gyj/Z92TX6NwoxFwd3TVIiCciuP
+	nJJapF1IYPjzrxXk7IbfBvM13HvzvAxRo+NwlEDGLJQGRi6+rLTcm+e99EroBnLjflFkcdJD+4z
+	az/KK5KQWVlNE4Xg9sLtp3L5X9LXGanVVwAlRCoWEeJIUvBQ6CchQoAGeKgsTS8BBBjg7kB0Z18
+	DXqiwhFJTQ5ZA2Xh8nMLCbW3XjzEBbbPDNWLR3KBUPAH5t+3ofLbcezLtHB3K9/3PjfJGdhVRJj
+	IydbqMzPfcnAAYl5J72knvLqHer4pC2szCfdCFHFeS9OsUsJf66dGE4qp1ItuEoRLvyg4E0NvwO
+	I8bXZgxerUVgh8OurUn+wYtb8QNOdKyMtBV0/1mSH+xqNGeogYJvYlGhJQ01OgOuI4lsOiURj1m
+	99YFle4mSNXFJa+0yKNJmmNEH84kOpCOqvEdNzjACJc2BvK5fvdxLKz0lMTfj/9ZmZNxQSv8rff
+	CCFoWJ6yDzuJwPYk=
+X-Received: by 2002:ac2:4ac1:0:b0:5c5:85b8:2e19 with SMTP id
+ 2adb3069b0e04-5c5a3aec918mr826785e87.2.1797982082353;
+        Tue, 22 Dec 2026 15:28:02 -0800 (PST)
+Received: from thyme (91-159-24-186.elisa-laajakaista.fi. [91.159.24.186])
+        by smtp.gmail.com with ESMTPSA id
+ 38308e7fff4ca-3c2e063ad04sm4917691fa.36.2026.12.22.15.28.00
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Tue, 22 Dec 2026 15:28:01 -0800 (PST)
+From: Vladimir Zapolskiy <vladimir.zapolskiy@linaro.org>
+To: Bryan O'Donoghue <bryan.odonoghue@linaro.org>,
+	Loic Poulain <loic.poulain@oss.qualcomm.com>
+Cc: Mauro Carvalho Chehab <mchehab@kernel.org>,
+	linux-media@vger.kernel.org,
+	linux-arm-msm@vger.kernel.org
+Subject: [PATCH 2/2] media: qcom: camss: Use dev_err_probe() on sub-device
+ initialization
+Date: Wed, 23 Dec 2026 01:27:51 +0200
+Message-ID: <20261222232751.2767897-1-vladimir.zapolskiy@linaro.org>
+X-Mailer: git-send-email 2.53.0
+X-Mailing-List: linux-media@vger.kernel.org
+List-Id: <linux-media.vger.kernel.org>
+List-Post: <mailto:linux-media@vger.kernel.org>
+List-Help: <mailto:linux-media+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-media+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-media+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-media+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+
+Initialization of CAMSS sub-devices may be deferred, for instance, CSIPHY
+sub-device initialization returns -EPROBE_DEFER if CAMSS is probed before
+the CSI-2 PHY driver, logging a misleading error message:
+
+  csiphy 0 init fail
+
+Use dev_err_probe() in camss_init_subdevices() to avoid logging an error
+on probe deferral, and unify the error messages across all sub-devices.
+
+Signed-off-by: Vladimir Zapolskiy <vladimir.zapolskiy@linaro.org>
+---
+ drivers/media/platform/qcom/camss/camss.c | 44 +++++++++--------------
+ 1 file changed, 17 insertions(+), 27 deletions(-)
+
+diff --git a/drivers/media/platform/qcom/camss/camss.c b/drivers/media/platform/qcom/camss/camss.c
+index 189f4bada15a..e3fb4d1a645c 100644
+--- a/drivers/media/platform/qcom/camss/camss.c
++++ b/drivers/media/platform/qcom/camss/camss.c
+@@ -5416,23 +5416,20 @@ static int camss_init_subdevices(struct camss *camss)
+ 							    res->csiphy_res[i].csiphy.id);
+ 		}
+ 
+-		if (ret < 0) {
+-			dev_err(camss->dev, "csiphy %d init fail\n",
+-				res->csiphy_res ? res->csiphy_res[i].csiphy.id : i);
+-			return ret;
+-		}
++		if (ret < 0)
++			return dev_err_probe(camss->dev, ret,
++					     "Failed to init csiphy%d sub-device\n",
++					     res->csiphy_res ? res->csiphy_res[i].csiphy.id : i);
+ 	}
+ 
+ 	if (camss->tpg) {
+ 		for (i = 0; i < camss->res->tpg_num; i++) {
+ 			ret = msm_tpg_subdev_init(camss, &camss->tpg[i],
+ 						  &res->tpg_res[i], i);
+-			if (ret < 0) {
+-				dev_err(camss->dev,
+-					"Failed to init tpg%d sub-device: %d\n",
+-					i, ret);
+-				return ret;
+-			}
++			if (ret < 0)
++				return dev_err_probe(camss->dev, ret,
++						     "Failed to init tpg%d sub-device\n",
++						     i);
+ 		}
+ 	}
+ 
+@@ -5440,11 +5437,9 @@ static int camss_init_subdevices(struct camss *camss)
+ 	for (i = 0; i < camss->res->vfe_num; i++) {
+ 		ret = msm_vfe_subdev_init(camss, &camss->vfe[i],
+ 					  &res->vfe_res[i], i);
+-		if (ret < 0) {
+-			dev_err(camss->dev,
+-				"Fail to init vfe%d sub-device: %d\n", i, ret);
+-			return ret;
+-		}
++		if (ret < 0)
++			return dev_err_probe(camss->dev, ret,
++					     "Failed to init vfe%d sub-device\n", i);
+ 	}
+ 
+ 	/* Get optional CSID wrapper regs shared between CSID devices */
+@@ -5472,20 +5467,15 @@ static int camss_init_subdevices(struct camss *camss)
+ 		ret = msm_csid_subdev_init(camss, &camss->csid[i],
+ 					   &res->csid_res[i],
+ 					   res->csid_res[i].csid.id);
+-		if (ret < 0) {
+-			dev_err(camss->dev,
+-				"Failed to init csid%d sub-device: %d\n",
+-				i, ret);
+-			return ret;
+-		}
++		if (ret < 0)
++			return dev_err_probe(camss->dev, ret,
++					     "Failed to init csid%d sub-device\n", i);
+ 	}
+ 
+ 	ret = msm_ispif_subdev_init(camss, res->ispif_res);
+-	if (ret < 0) {
+-		dev_err(camss->dev, "Failed to init ispif sub-device: %d\n",
+-		ret);
+-		return ret;
+-	}
++	if (ret < 0)
++		return dev_err_probe(camss->dev, ret,
++				     "Failed to init ispif sub-device\n");
+ 
+ 	return 0;
+ }

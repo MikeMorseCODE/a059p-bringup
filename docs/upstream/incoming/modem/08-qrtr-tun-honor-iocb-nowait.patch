@@ -1,0 +1,46 @@
+From: Jens Axboe <axboe@kernel.dk>
+Date: Mon, 07 Dec 2026 14:33:49 -0700
+Subject: [PATCH] net: qrtr: tun: honor IOCB_NOWAIT on read
+Message-ID: <20261207-nowait-qrtr-v1-1-47f9704c33a2@kernel.dk>
+ lu8d4FDJnRQRhcw7uRotgFJHIEZGzugoC4YlFRZoqQWdj4a8mJlz0LnbS6NlmmBCKFYGHs6v1t
+ V/3ZbO6Hx7wLu+wFgOuANbwAAAA==
+
+Treat IOCB_NOWAIT like O_NONBLOCK when waiting for a packet, and set
+FMODE_NOWAIT on the tun file so io_uring can attempt reads inline.
+Cc: Manivannan Sadhasivam <mani@kernel.org>
+Cc: "David S. Miller" <davem@davemloft.net>
+Cc: Eric Dumazet <edumazet@kernel.org>
+Cc: Jakub Kicinski <kuba@kernel.org>
+Cc: Paolo Abeni <pabeni@redhat.com>
+Cc: Simon Horman <horms@kernel.org>
+Cc: Willem de Bruijn <willemb@google.com>
+Cc: linux-arm-msm@vger.kernel.org
+Cc: netdev@vger.kernel.org
+Signed-off-by: Jens Axboe <axboe@kernel.dk>
+---
+ net/qrtr/tun.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+diff --git a/net/qrtr/tun.c b/net/qrtr/tun.c
+index 9726db31fc7e..b4e3b1f824bd 100644
+--- a/net/qrtr/tun.c
++++ b/net/qrtr/tun.c
+@@ -43,6 +43,7 @@ static int qrtr_tun_open(struct inode *inode, struct file *filp)
+ 	tun->ep.xmit = qrtr_tun_send;
+ 	filp->private_data = tun;
++	filp->f_mode |= FMODE_NOWAIT;
+ 	ret = qrtr_endpoint_register(&tun->ep, QRTR_EP_NID_AUTO);
+ 	if (ret)
+@@ -64,7 +65,8 @@ static ssize_t qrtr_tun_read_iter(struct kiocb *iocb, struct iov_iter *to)
+ 	int count;
+ 	while (!(skb = skb_dequeue(&tun->queue))) {
+-		if (filp->f_flags & O_NONBLOCK)
++		if (filp->f_flags & O_NONBLOCK ||
++		    iocb->ki_flags & IOCB_NOWAIT)
+ 			return -EAGAIN;
+ 		/* Wait until we get data or the endpoint goes away */
+---
+base-commit: 292ac9b693fa0ccb541abb54c60a8507507ce364
+change-id: 20261207-nowait-qrtr-78b80c7049ee
+Best regards,
+--  
+Jens Axboe

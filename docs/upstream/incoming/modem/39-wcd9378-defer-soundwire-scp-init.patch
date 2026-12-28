@@ -1,0 +1,226 @@
+From: Ajay Kumar Nandam <ajay.nandam@oss.qualcomm.com>
+Date: Mon, 14 Dec 2026 16:59:44 +0530
+Subject: [PATCH v2] ASoC: codecs: wcd9378: defer SoundWire SCP init until
+ attachment
+Message-ID: <20261214-b4-wcd9378-defer-scp-init-v2-v2-1-cae48890a012@oss.qualcomm.com>
+ O4Sl2/zDqooikq34aCCplXfuUPGgeIr5CdYUzfJRWYjxvJj4j0mb6+OE1YUrnFjzfrhJuy8Q0Q
+ w3oZEvdgKVv3+++V+nj84oSCobgAAAA==
+
+wcd9378_sdca_probe() called sdw_slave_wait_for_init(slave, 5000) to
+gate two SCP register writes (TX PDM clock-div bank-1 shadow and
+SDW_SCP_COMMIT), waiting for the SoundWire core to signal that the
+peripheral has completed initial attachment and enumeration.
+That wait can only be satisfied after the controller has started the
+bus and handled the resulting peripheral status change. When this
+driver is already bound at the point the controller registers its
+peripherals - a built-in driver, or a module loaded before the
+controller - sdw_bus_master_add() reaches device_register() and binds
+this driver synchronously, on the very thread that has yet to start
+the bus. Nothing can satisfy the wait, and the probe fails after the
+5 second timeout. When the driver is bound later instead, by a module
+load triggered after the peripheral has already attached, the
+completion is already signalled and the wait returns immediately,
+which is why the failure depends on configuration and load order.
+Move the SCP initialization out of .probe() and into a new
+update_status() callback, performing it once the core reports the
+peripheral as attached. A flag makes repeated notifications
+idempotent, and an UNATTACHED notification clears it so a subsequent
+attach reinitializes. SDW_SLAVE_ALERT is treated as attached here: the
+peripheral is reachable, and the core leaves the status at ALERT until
+the next reported status change, so a driver bound while an interrupt
+is pending would otherwise never initialize SCP.
+The core logs a failing ->update_status() and carries on rather than
+failing the probe, so on error the flag is left clear and the next
+reported status change retries the initialization.
+Fixes: 0c30b8ca84ae ("ASoC: codecs: add Qualcomm Tambora (WCD9378) SDCA codec")
+Co-developed-by: Ravi Hothi <ravi.hothi@oss.qualcomm.com>
+Signed-off-by: Ravi Hothi <ravi.hothi@oss.qualcomm.com>
+Signed-off-by: Ajay Kumar Nandam <ajay.nandam@oss.qualcomm.com>
+---
+Changes in v2:
+- Correct the described trigger.  v1 attributed the failure to a
+  controller unbind/rebind reprobing the peripheral; the actual trigger
+  is that sdw_bus_master_add() registers and synchronously binds
+  peripherals before qcom_swrm_probe() starts the bus, so a driver that
+  is already bound at that point waits on a completion that the very
+  thread it is running on has yet to signal.  Also drop the word
+  "deadlock" from the code comment and the notes below: it is a 5 second
+  timeout and a failed probe, not a deadlock.
+- Drop the four-state init enum and its mutex in favour of a single
+  bool.  The core invokes ->update_status only from
+  sdw_update_slave_status() and sdw_drv_probe(), both of which hold
+  slave->sdw_dev_lock, so no additional serialization is needed.  This
+  also matches the plain-bool pattern already used by rt711-sdw.c.
+- Remove the claim that a failed init "remains retryable on a later
+  ATTACHED event" as a property of this driver; state instead what the
+  core actually does (logs the error and continues), which is what makes
+  the next reported status change retry.
+- Treat SDW_SLAVE_ALERT as attached, so a driver bound while a
+  peripheral interrupt is pending still initializes SCP.
+- Add a Fixes: tag.
+- Rename the stale WCD9378_SCP_INIT_* reference in the comment, which
+  matched no enumerator.
+This remains a single, standalone fix in the wcd9378 codec driver with
+no series relationship to other work I have sent.
+Two other wcd9378 series are in flight and touch the same
+wcd9378_sdw_ops initializer, so whichever lands second will need a
+trivial rebase:
+  - "ASoC: codecs: wcd9378-sdca: enable MBHC jack-detect (GE 35)
+    interrupt" adds .interrupt_callback to the same struct; the conflict
+    is purely contextual.
+  - "ASoC: codecs: wcd9378: add non-SDCA (mobile) mode support" replaces
+    wcd9378_sdw_ops with a new wcd9378_slave_ops that already supplies
+    its own .update_status.  If that lands first, this change needs to
+    hook into the SDCA branch of that dispatch instead.
+A possible concern considered and resolved during v2 review: whether
+the SDCA class driver's boot work, queued from sdca_class_probe() and
+tail-called by this driver, could run before the deferred SCP init on
+the path where the peripheral has already attached before this driver
+binds.  It cannot.  sdw_bus_probe() takes slave->sdw_dev_lock
+immediately after ->probe() returns and, if the bus has already
+started, synchronously invokes ->update_status itself inside that same
+critical section before probe is considered complete.  For every later
+status change, sdw_update_slave_status() takes the same per-slave lock
+and only calls ->update_status once slave->probed is set.  Both call
+sites that can reach this driver's update_status() already serialize
+against it under slave->sdw_dev_lock, so the deferred SCP init always
+runs before (or as part of) the same probe/attach transition that lets
+sdca_class_probe()'s boot work proceed.  No ordering guarantee beyond
+what the core already provides is needed, and none is added here.
+Link to v1: https://lore.kernel.org/r/20261203-ak-gt-wcd9378-defer-scp-init-v1-1-33d834e8d307@oss.qualcomm.com
+---
+ sound/soc/codecs/wcd9378-sdca.c | 81 +++++++++++++++++++++++++++++++++--------
+ sound/soc/codecs/wcd9378-sdca.h |  2 +
+ sound/soc/codecs/wcd9378-sdw.c  |  1 +
+ 3 files changed, 68 insertions(+), 16 deletions(-)
+diff --git a/sound/soc/codecs/wcd9378-sdca.c b/sound/soc/codecs/wcd9378-sdca.c
+index efbbeb3dc721..f4aa807d8dbf 100644
+--- a/sound/soc/codecs/wcd9378-sdca.c
++++ b/sound/soc/codecs/wcd9378-sdca.c
+@@ -29,6 +29,13 @@
+ struct wcd9378_priv {
+ 	struct sdca_class_drv class;
++	/*
++	 * Tracks the one-shot TX PDM clock-div + SCP_COMMIT pair, which must
++	 * run once per attach session before any port is enabled.  Only
++	 * accessed from ->update_status, which the SoundWire core always
++	 * calls with slave->sdw_dev_lock held.
++	 */
++	bool scp_initialized;
+ };
+ static struct sdca_entity wcd9378_sdca_entities[];
+@@ -1012,24 +1019,11 @@ int wcd9378_sdca_probe(struct sdw_slave *slave,
+ 		usleep_range(20, 30);
+ 	}
+-	/* SCP writes below need the slave attached. */
+-	ret = sdw_slave_wait_for_init(slave, 5000);
+-	if (ret)
+-		return dev_err_probe(dev, ret,
+-				     "slave attach timeout: %d\n", ret);
+-
+ 	/*
+-	 * TX PDM clock: bank-1 shadow + SCP_COMMIT.  SCP survives PDE
+-	 * cycles; one-shot before any port is enabled.
++	 * SCP init moved to wcd9378_sdca_update_status(): when this driver
++	 * binds before the controller starts the bus, waiting for attachment
++	 * here would just time out.
+ 	 */
+-	ret = sdw_write_no_pm(slave, WCD9378_SCP_HOST_CLK_DIV2_CTL_B1, 0x01);
+-	if (ret)
+-		return dev_err_probe(dev, ret,
+-				     "HOST_CLK_DIV2_CTL_B1: %d\n", ret);
+-
+-	ret = sdw_write_no_pm(slave, SDW_SCP_COMMIT, 0x02);
+-	if (ret)
+-		return dev_err_probe(dev, ret, "SCP_COMMIT: %d\n", ret);
+ 	/* DT has no DisCo enumeration; seed the descriptor here. */
+ 	if (!data->num_functions) {
+@@ -1049,6 +1043,61 @@ void wcd9378_sdca_remove(struct sdw_slave *slave)
+ 	sdca_class_remove(&priv->class);
+ }
++/*
++ * TX PDM clock: bank-1 shadow + SCP_COMMIT.  SCP survives PDE cycles;
++ * one-shot per attach session, before any port is enabled.
++ */
++static int wcd9378_sdca_scp_init(struct sdw_slave *slave)
++{
++	int ret;
++
++	ret = sdw_write_no_pm(slave, WCD9378_SCP_HOST_CLK_DIV2_CTL_B1, 0x01);
++	if (ret) {
++		dev_err(&slave->dev, "HOST_CLK_DIV2_CTL_B1: %d\n", ret);
++		return ret;
++	}
++
++	ret = sdw_write_no_pm(slave, SDW_SCP_COMMIT, 0x02);
++	if (ret) {
++		dev_err(&slave->dev, "SCP_COMMIT: %d\n", ret);
++		return ret;
++	}
++
++	return 0;
++}
++
++int wcd9378_sdca_update_status(struct sdw_slave *slave,
++			       enum sdw_slave_status status)
++{
++	struct wcd9378_priv *priv = dev_get_drvdata(&slave->dev);
++	int ret;
++
++	if (status == SDW_SLAVE_UNATTACHED) {
++		priv->scp_initialized = false;
++		return 0;
++	}
++
++	/*
++	 * SDW_SLAVE_ALERT means attached with an interrupt pending.  The
++	 * peripheral is reachable, and the core leaves the status at ALERT
++	 * until the next reported status change, so a driver bound while an
++	 * interrupt is pending would otherwise never initialize SCP.
++	 */
++	if (status != SDW_SLAVE_ATTACHED && status != SDW_SLAVE_ALERT)
++		return 0;
++
++	if (priv->scp_initialized)
++		return 0;
++
++	ret = wcd9378_sdca_scp_init(slave);
++	if (ret)
++		return ret;
++
++	priv->scp_initialized = true;
++
++	return 0;
++}
++
+ int wcd9378_sdca_runtime_suspend(struct device *dev)
+ {
+ 	struct wcd9378_priv *priv = dev_get_drvdata(dev);
+diff --git a/sound/soc/codecs/wcd9378-sdca.h b/sound/soc/codecs/wcd9378-sdca.h
+index 6ddae9da395b..da7c70c923bd 100644
+--- a/sound/soc/codecs/wcd9378-sdca.h
++++ b/sound/soc/codecs/wcd9378-sdca.h
+@@ -11,6 +11,8 @@ int  wcd9378_sdca_probe(struct sdw_slave *slave,
+ 			const struct sdw_device_id *id);
+ void wcd9378_sdca_remove(struct sdw_slave *slave);
+ int  wcd9378_sdca_read_prop(struct sdw_slave *slave);
++int  wcd9378_sdca_update_status(struct sdw_slave *slave,
++				enum sdw_slave_status status);
+ int wcd9378_sdca_runtime_suspend(struct device *dev);
+ int wcd9378_sdca_runtime_resume(struct device *dev);
+diff --git a/sound/soc/codecs/wcd9378-sdw.c b/sound/soc/codecs/wcd9378-sdw.c
+index 52295e7646cf..1ca0990d520d 100644
+--- a/sound/soc/codecs/wcd9378-sdw.c
++++ b/sound/soc/codecs/wcd9378-sdw.c
+@@ -24,6 +24,7 @@ static const struct dev_pm_ops wcd9378_sdw_pm_ops = {
+ static const struct sdw_slave_ops wcd9378_sdw_ops = {
+ 	.read_prop = wcd9378_sdca_read_prop,
++	.update_status = wcd9378_sdca_update_status,
+ };
+ static const struct sdw_device_id wcd9378_sdw_id[] = {
+---
+base-commit: b9e6e52465c9671bf006314041a9f8fd5277f9b1
+change-id: 20261213-b4-wcd9378-defer-scp-init-v2-898ecea193ad
+Best regards,
+--  
+Ajay Kumar Nandam <ajay.nandam@oss.qualcomm.com>

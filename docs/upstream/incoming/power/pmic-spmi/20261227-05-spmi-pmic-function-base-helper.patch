@@ -1,0 +1,221 @@
+From: patchwork.kernel.org
+X-Patch-Web-URL: https://patchwork.kernel.org/project/linux-arm-msm/patch/20261227-b4-spmi-pmic-flat-v1-8-b3488aad9392@oss.qualcomm.com/
+X-Patch-State: new
+X-Patch-Date: 2026-12-27
+X-Patch-Title: [RFC,08/48] soc: qcom: spmi-pmic: Add a helper to get the base of a function
+X-Patch-Verdict: reference
+
+From patchwork Sun Dec 27 03:55:12 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Dmitry Baryshkov <dmitry.baryshkov@oss.qualcomm.com>
+X-Patchwork-Id: 15128414
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=pass header.oldest-pass=0 smtp.remote-ip=100.103.45.18
+ARC-Seal: i=2; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=pass;
+	t=1798343770;
+	b=x/z0UqgP/q+AglCB14OT16pxHDfaBbEDKhMIOB3dl1uq3+DQHuxYitdxzCPdRpyOKQRC
+	 Ro0aXhbpP+8bQbLinJxjvU2d1qtqy+AyAGc9XYct2L9A/zqLz/CUqFn85771hXdndvhGl
+	 kpO8Dq/lXK00VtfuX0P86bHcXqmxl2cRvfhw6YKLOUgYzinrz65vvB+N+DHSN97cCqTDw
+	 bXk0lvG8RfwxOvOfODzx3gcMIVUbNPN4nBuW/GE02c4M2xmsI7Ndgo1STRFwQHPX6Jbt1
+	 21mJUZMyRhI53Glooo5L9B5ed87PfgQNVQXD0B8swf9icOptgc+Lj5dB7n5sZHAOhYQ==
+ARC-Message-Signature: i=2; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1798343770;
+	h=Received:DKIM-Signature:Received:From:Date:Subject:MIME-Version:
+	 Content-Type:Message-Id:References:In-Reply-To:To:Cc:X-Mailer:
+	 X-Developer-Signature:X-Developer-Key:X-Endpoint-Received:
+	 X-Original-From:Reply-To:Content-Transfer-Encoding;
+	bh=UxJNc8ZwfLfAMEGsj+YZnGCiFt2390sBwBsKgKeRXBI=;
+	b=RO3Hxft1k3h3Q2v0pBN9vn/3YJmviSIo8nSmAfdtEUJcZR2FABspU0tp0TdJbkueVaVz
+	 0y6AS1pH5GLChc4a773w4LMz7dyu9VAL+PWxKqAghDht8yuL9JCSgcCFtRC616M9ptLGt
+	 YHd3oJoNgkrJP2zgwTqdm5IbmC2YDU04mRPV4N+zP6zMF/b09cOKUszupntFEm5NKheeU
+	 NQtZFXBRLLt2y9K9sXhkh6L3M6Z0Q+ztlGQApOjEXEeNSY/yrPlqMxu9Mamuw76Z53bi8
+	 +jYebz5vcAE/On/QJpNa9WUbdDhjnJHmfxituchrh+dLx04XpPMYkjT/KI/K00ebPYQ==
+ARC-Authentication-Results: i=2; smtp.subspace.kernel.org;
+	dkim=pass header.d=kernel.org header.i=@kernel.org header.a=rsa-sha256
+ header.s=k20260515 header.b=OcsbzVyM;
+	arc=pass header.oldest-pass=0 smtp.remote-ip=100.103.45.18
+Received: from smtp.kernel.org (quasi.space.kernel.org [100.103.45.18])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id DE1BF606A6B9;
+	Sun, 27 Dec 2026 03:56:10 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=kernel.org header.i=@kernel.org
+ header.a=rsa-sha256 header.s=k20260515 header.b=OcsbzVyM
+Authentication-Results: smtp.kernel.org; arc=none smtp.remote-ip=100.80.115.77
+ARC-Seal: i=1; d=kernel.org; s=arc20260519; a=rsa-sha256; cv=none;
+	t=1798343770;
+	b=k2SGWgp/3p08vNVyYe9Y/B8jRyZLQhHsvl7kXqliHZrjsJxzVWn6bMFU7GTlVVm/60ae
+	 CCGGuGHeu4bhwA1Gq6RufqJ+bPSY4G2gCxSw4FxzfR5jtKoDTGieL0pL6dmDHE0rJbVMy
+	 YYiR/FRgCiS2ZVx3vq45iL+dMmghRoIjxZGZxj4emMy1QVgt3RY72pMTbAHpANC/Ua3Ht
+	 Oa4r4ZPbGQTlm08syjhL/ZpvjYlL/DuEkZohojVik9qUNhpUiJPwFdGKscX9Nc4iqUs8b
+	 TjF6d+lRrtKB7O851a/lC2fZABsexuXrFdOfjgN5t51RPPM/2y/KCgDXjxkGNY9rsbg==
+ARC-Message-Signature: i=1; d=kernel.org; s=arc20260519; a=rsa-sha256;
+	c=relaxed/relaxed; t=1798343770;
+	h=DKIM-Signature:Received:From:Date:Subject:MIME-Version:Content-Type:
+	 Message-Id:References:In-Reply-To:To:Cc:X-Mailer:
+	 X-Developer-Signature:X-Developer-Key:X-Endpoint-Received:
+	 X-Original-From:Reply-To:Content-Transfer-Encoding;
+	bh=UxJNc8ZwfLfAMEGsj+YZnGCiFt2390sBwBsKgKeRXBI=;
+	b=qvBV5VAc91IlJUx5xye6EzUQsgC0EPFkG5SypBtJESXp1juMmLE6DPUeElEyCmm7sStv
+	 y5CxNQ7F8t+mAEnMksa8be2PPES+LsJ0jzE3GJXWeVqLnV5+h4oyfpojOZvo/NEe1MTv2
+	 ETI0XJQDEFA/OZyj0gpVORmBxiEse4XWU1ruA/DlZUg6E9wXM1oRSZSXHEjzGxc75v3mb
+	 XnmNP0g35tfEPuCUUHYsjvvJIPTDfcRMuJGwxdtPo9KIM9UUNJDIHh3JGrFD4VwgUqmbJ
+	 9vDzHiDaf76Yr1lD3OgLLIeUnaUhNCjxZL08xByhfG0gonoXdTu+40Xevngfceu4VFg==
+ARC-Authentication-Results: i=1; smtp.kernel.org;
+	arc=none smtp.remote-ip=100.80.115.77
+Received: from lkml.kernel.org (nexus.subspace.kernel.org [100.80.115.77])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.kernel.org (Postfix) with ESMTPS id 0D19C1F00AEA;
+	Sun, 27 Dec 2026 03:56:03 +0000 (UTC)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=kernel.org;
+	s=k20260515; t=1798343770;
+	bh=UxJNc8ZwfLfAMEGsj+YZnGCiFt2390sBwBsKgKeRXBI=;
+	h=From:Date:Subject:References:In-Reply-To:To:Cc:Reply-To;
+	b=OcsbzVyMV1M2x88tLx/BKKXupySGbtdH8NPWrb0hgBnDpBkjlSUN9dlN+y6JL8O8Z
+	 AM5v0zrSBMFAO7bndX5oSaX9fXMV9coebW/rfnEqMaGrNpmDOwWYnZA4xAioXEnV1n
+	 Ez/a6wkiUYzpZKopubrvcSyHczhxRUaomP9SMSU0O4PvMybKty+YOu0visTffhEmNZ
+	 /MmAHPE4djNo6A064r3ypvuhBgX6kzEqtnScufljVBU7cR8Gz3+IvocTJGRYZACBIW
+	 y1qK1CJILxrJUHcLLmorBJKeU8ioHlf0Lmb54QjZCsz7KoPnnN2F6QNW1ZVa6x1/32
+	 XXoVkELobMmbA==
+Received: from nexus.subspace.kernel.org (localhost [IPv6:::1])
+	by lkml.kernel.org (Postfix) with ESMTP id CCFAC57F1E;
+	Sun, 27 Dec 2026 03:56:00 +0000 (UTC)
+Date: Sun, 27 Dec 2026 05:55:12 +0200
+Subject: [PATCH RFC 08/48] soc: qcom: spmi-pmic: Add a helper to get the
+ base of a function
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Post: <mailto:linux-arm-msm@vger.kernel.org>
+List-Help: <mailto:linux-arm-msm+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-arm-msm+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+Message-Id: <20261227-b4-spmi-pmic-flat-v1-8-b3488aad9392@oss.qualcomm.com>
+References: <20261227-b4-spmi-pmic-flat-v1-0-b3488aad9392@oss.qualcomm.com>
+In-Reply-To: <20261227-b4-spmi-pmic-flat-v1-0-b3488aad9392@oss.qualcomm.com>
+To: Stephen Boyd <sboyd@kernel.org>, Abel Vesa <abelvesa@kernel.org>,
+  Rob Herring <robh@kernel.org>, Krzysztof Kozlowski <krzk+dt@kernel.org>,
+  Conor Dooley <conor+dt@kernel.org>, Lee Jones <lee@kernel.org>,
+  Pavel Machek <pavel@kernel.org>, Griffin Kroah-Hartman <griffin@kroah.com>,
+  Bjorn Andersson <andersson@kernel.org>, Dmitry Baryshkov <lumag@kernel.org>,
+  Greg Kroah-Hartman <gregkh@linuxfoundation.org>,
+  "Rafael J. Wysocki" <rafael@kernel.org>, Danilo Krummrich <dakr@kernel.org>,
+  Johan Hovold <johan@kernel.org>, Saravana Kannan <saravanak@kernel.org>,
+  Marek Szyprowski <m.szyprowski@samsung.com>,
+  Konrad Dybcio <konradybcio@kernel.org>,
+  Srinivas Kandagatla <srini@kernel.org>, Amit Kucheria <amitk@kernel.org>,
+  Thara Gopinath <thara.gopinath@gmail.com>,
+  Daniel Lezcano <daniel.lezcano@kernel.org>, Zhang Rui <rui.zhang@intel.com>,
+  Lukasz Luba <lukasz.luba@arm.com>, Bartosz Golaszewski <brgl@kernel.org>,
+  Linus Walleij <linusw@kernel.org>, Jonathan Cameron <jic23@kernel.org>,
+  David Lechner <dlechner@baylibre.com>,
+ =?utf-8?q?Nuno_S=C3=A1?= <nuno.sa@analog.com>,
+  Andy Shevchenko <andy@kernel.org>,
+  Alexandre Belloni <alexandre.belloni@bootlin.com>,
+  Sebastian Reichel <sre@kernel.org>,
+  Dmitry Torokhov <dmitry.torokhov@gmail.com>,
+  Wim Van Sebroeck <wim@linux-watchdog.org>,
+  Guenter Roeck <linux@roeck-us.net>, Nam Tran <trannamatk@gmail.com>,
+  Liam Girdwood <lgirdwood@gmail.com>, Mark Brown <broonie@kernel.org>,
+  Bryan O'Donoghue <bryan.odonoghue@linaro.org>,
+  Heikki Krogerus <heikki.krogerus@linux.intel.com>,
+  Jaroslav Kysela <perex@perex.cz>, Takashi Iwai <tiwai@suse.com>
+Cc: linux-kernel@vger.kernel.org, devicetree@vger.kernel.org,
+ linux-leds@vger.kernel.org, linux-arm-msm@vger.kernel.org,
+ mfd@lists.linux.dev, driver-core@lists.linux.dev, linux-pm@vger.kernel.org,
+ linux-gpio@vger.kernel.org, linux-iio@vger.kernel.org,
+ linux-rtc@vger.kernel.org, linux-input@vger.kernel.org,
+ linux-watchdog@vger.kernel.org, linux-usb@vger.kernel.org,
+ linux-sound@vger.kernel.org
+X-Mailer: b4 0.16.0
+X-Developer-Signature: v=1; a=openpgp-sha256; l=2127;
+ i=dmitry.baryshkov@oss.qualcomm.com; h=from:subject:message-id;
+ bh=jVSguLv0JrzjMLtxhVS+se0xgincqLTwpuAYmY8SQls=;
+ b=owGbwMvMwMXYbdNlx6SpcZXxtFoSQ7ZBj7Jq9f+OXHGF0xrvQ0pTIrujNk/3iNtx3uq7rpTqA
+ 9bsj586GY1ZGBi5GGTFFFl8ClqmxmxKDvuwY2o9zCBWJpApDFycAjCRqBwOhn55+4nMPJ+dty1m
+ mmV/Q8ugaY/9YR5W6wMmVauWTNH41bBn6fVoy9Mtt6reFxkFzyhq37rk0Z6lntFPtnc+XxdtEr9
+ yDd/ydS2iL9l/XChsUIi8qnontf9aavFj/9xpu70f7Jvxpcf5rvmKus03C8wu3L6jWCf/dsGsL3
+ a5laob16VP6Ey0q8pjCGvXq9mX5b607+c0vq+1M75zrWfSZN2x0LrXzr9tSeOKRZ8F5s409nT7f
+ Vjf+7nRaaHCpY+OPfVKySrZtbTgt2vtbFZVPtvM6ZM1p5/yigr4cCBQk+XpinUOJV3FlfFJ/sfb
+ IhO8CjpumoQ//+dxw79dNG8K4xPNjhpD442iHUb1hVJsAA==
+X-Developer-Key: i=dmitry.baryshkov@oss.qualcomm.com; a=openpgp;
+ fpr=8F88381DD5C873E4AE487DA5199BF1243632046A
+X-Endpoint-Received: by B4 Relay for
+ dmitry.baryshkov@oss.qualcomm.com/default with auth_id=1899
+X-Original-From: Dmitry Baryshkov <dmitry.baryshkov@oss.qualcomm.com>
+Reply-To: dmitry.baryshkov@oss.qualcomm.com
+From: Dmitry Baryshkov <dmitry.baryshkov@oss.qualcomm.com>
+
+From: Dmitry Baryshkov <dmitry.baryshkov@oss.qualcomm.com>
+
+Drivers for the functions of the SPMI PMICs get the register base from
+the device node of the function. If the PMIC driver instantiates the
+function on its own, the device either has a node with just the board
+configuration or shares the node with the PMIC. In the latter case the
+reg property is the bus address of the PMIC rather than the address of
+the function.
+
+Add a helper which gets the base from the resources of the platform
+device, if there are any, and falls back to the device node otherwise.
+It depends neither on the bus used by the PMIC nor on the driver which
+created the device.
+
+Signed-off-by: Dmitry Baryshkov <dmitry.baryshkov@oss.qualcomm.com>
+---
+ include/soc/qcom/qcom-spmi-pmic.h | 29 +++++++++++++++++++++++++++++
+ 1 file changed, 29 insertions(+)
+
+diff --git a/include/soc/qcom/qcom-spmi-pmic.h b/include/soc/qcom/qcom-spmi-pmic.h
+index 997fa18d70fe..29dc46ccb5de 100644
+--- a/include/soc/qcom/qcom-spmi-pmic.h
++++ b/include/soc/qcom/qcom-spmi-pmic.h
+@@ -7,6 +7,9 @@
+ #define __QCOM_SPMI_PMIC_H__
+ 
+ #include <linux/device.h>
++#include <linux/ioport.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
+ 
+ #define COMMON_SUBTYPE		0x00
+ #define PM8941_SUBTYPE		0x01
+@@ -85,4 +88,30 @@ struct qcom_spmi_pmic {
+ 
+ const struct qcom_spmi_pmic *qcom_pmic_get(struct device *dev);
+ 
++/**
++ * qcom_pmic_get_base() - Get base address of the PMIC function
++ * @pdev: the PMIC function device
++ * @index: index of the register block
++ * @base: returned base address
++ *
++ * Return: 0 on success or a negative error code.
++ */
++static inline int qcom_pmic_get_base(struct platform_device *pdev, unsigned int index,
++				     u32 *base)
++{
++	struct resource *res;
++
++	res = platform_get_resource(pdev, IORESOURCE_REG, index);
++	if (res) {
++		*base = res->start;
++		return 0;
++	}
++
++	/* The reg property is the bus address of the PMIC in such a case */
++	if (dev_of_node_reused(&pdev->dev))
++		return -ENXIO;
++
++	return of_property_read_u32_index(pdev->dev.of_node, "reg", index, base);
++}
++
+ #endif /* __QCOM_SPMI_PMIC_H__ */

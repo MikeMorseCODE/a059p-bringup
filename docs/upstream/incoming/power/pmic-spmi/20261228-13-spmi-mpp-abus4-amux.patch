@@ -1,0 +1,155 @@
+From: patchwork.kernel.org
+X-Patch-Web-URL: https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-7-6892b3a73c69@linaro.org/
+X-Patch-State: new
+X-Patch-Date: 2026-12-28
+X-Patch-Title: [7/9] pinctrl: qcom: spmi-mpp: Allow ABUS4 as AMUX route
+X-Patch-Verdict: apply
+
+From patchwork Mon Dec 28 10:19:44 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Stephan Gerhold <stephan.gerhold@linaro.org>
+X-Patchwork-Id: 15129916
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.remote-ip=209.85.221.45
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1798453235;
+	b=FoQQyMGuQ4v/g3aD40pBPrwYRAgZ8FFTiYmi5OXdAw/FpG8QpR2bVZv65FoH3NjijgXo
+	 K5MIUoubOhJIMJqnFSQeLdSQVZquZEoh4WmHa0VPALdZwSPlZqSAS29YOnBmcBSKWgQoK
+	 uJH7eEjFEKx6n2NlZYs1Be9gvoywgf9lkmNV9Ob2Cn3zw3QyPN+OCQUs7cyZYP+UnSjVW
+	 4rgi9umayz9Ph9Kysa0U07KvmVJAkNrbcU6KzlvcZAWfPS+OfC2ZL3VmSxo8jBqYXSU5v
+	 xqcoivZQ14BHmov2lgLyN7scy5ccbkl9tVM4ecfHNDdkNMGwzPj21PB0H63wCsvSWbw==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1798453235;
+	h=DMARC-Filter:Received:DKIM-Signature:X-Google-DKIM-Signature:
+	 X-Forwarded-Encrypted:X-Gm-Message-State:X-Gm-Gg:X-Received:Received:
+	 From:Date:Subject:MIME-Version:Content-Type:Content-Transfer-Encoding:
+	 Message-Id:References:In-Reply-To:To:Cc:X-Mailer;
+	bh=rv7U4XUVl/CUFLZaFkInHocdvTM5UjC0BFWZqPiCSOo=;
+	b=mkMJtoWh7O3Xp8nFHENUeYHqI27qtboeDNehpSOaUS0iOMaC25GV/nQ62hGMTzB1Wt/p
+	 e1lR88X8G/EEOpona7wv9IcsPzZNZqkkYgcjFViQlPf20Di+DM4odSyPJwMhEVYeWlswJ
+	 QeP9aMmJUFw2Wq22voQlsrbcPLTAZF6dYjKgygLurG88y/GDw7dmS1PlZg69niYFC8Aay
+	 9M5mvoX4SWlj/q3lOGVd1qQhbWXIHtxCG9/dEtvS42pjliLdz/etbUPmrapS867zzwN1o
+	 r36UG6Qh09iaXnKERBK2Yg010xyk7Y/7pnsAK8iGbkxONrUOXp31Xq2ZFaLmz1lQpYA==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+	dmarc=pass header.from=linaro.org;
+	spf=pass smtp.mailfrom=linaro.org;
+	dkim=pass header.d=linaro.org header.i=@linaro.org header.a=rsa-sha256
+ header.s=google header.b=cmFd0Kcu;
+	arc=none smtp.remote-ip=209.85.221.45
+Received: from mail-wr1-f45.google.com (mail-wr1-f45.google.com
+ [209.85.221.45])
+	(using TLSv1.3 with cipher TLS_AES_128_GCM_SHA256 (128/128 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 27E20606A684
+	for <linux-arm-msm@vger.kernel.org>; Mon, 28 Dec 2026 10:20:35 +0000 (UTC)
+DMARC-Filter: OpenDMARC Filter v1.4.2 smtp.subspace.kernel.org 27E20606A684
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.a=rsa-sha256 header.s=google header.b=cmFd0Kcu
+Received: by mail-wr1-f45.google.com with SMTP id
+ ffacd0b85a97d-4f151f8c807so2509658f8f.3
+        for <linux-arm-msm@vger.kernel.org>;
+ Mon, 28 Dec 2026 02:20:34 -0800 (PST)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=linaro.org; s=google; t=1798453233; x=1799058033;
+ darn=vger.kernel.org;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :content-type:mime-version:subject:date:from:from:to:cc:subject:date
+         :message-id:reply-to:content-type;
+        bh=rv7U4XUVl/CUFLZaFkInHocdvTM5UjC0BFWZqPiCSOo=;
+        b=cmFd0Kcu/tfKKgG5GI1D7iCGC3wP/7BOnsjt7OwLAc0By4JUSRzE1o2cptyLLX7+k/
+         uBNC1QfbaUe/iay3h9mQIjbGW7TRoH0Dgi8g84QRZtwyFgQyf0rpsTNmA40KO76mJ9yw
+         rxNsi9ZVY8GkmoRg/6rGKZnv5Y/o0MyBcyH7/pWX6mhopm8duSPZby3u5Gibc/QHHnjy
+         nUIJtZoPFK/omBFYgeiboZrr5rEVxTusKp4wEjPSp4I6cCI2yoLPeCpAP5YThLJisTqa
+         woEsBScebKunbOAmnNchR0kvC8SHI9yM5WR4bLuijUGaLPGY3cLrYEJ9bbNigTAR4lcU
+         Zqgg==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20260707; t=1798453233; x=1799058033;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :content-type:mime-version:subject:date:from:x-gm-gg
+         :x-gm-message-state:from:to:cc:subject:date:message-id:reply-to
+         :content-type;
+        bh=rv7U4XUVl/CUFLZaFkInHocdvTM5UjC0BFWZqPiCSOo=;
+        b=DtdrUXcHWRFnvXrDvib1OEzD0U6zqmla2hhmzCYsFvJvdV4xXjniDAZDAhTiimdgOT
+         JYHs3ro+wJjHXiOFKkOjnkAUY1XYxKqCf9ya2sbqbTySP2F+nBrfWAacGYCuukrAhh5P
+         dnQAPY87f1x2yzu5joK0JZbqRwod5icGjPqenfCRtbbEUQhVWxK+OSIxQ3irQBb+s5ef
+         9e20qDqR44VxqK1Qo/5Z2SG1+tPP7wFqk+PmZL3B4SItHP5svvf/Kg8+WL9uy2R5GqT6
+         ljRacaUudIZkIk7dffhfPzpB+4zkDzH+CslUfw2IfIWbaJbbAbwWtxPxIx3UKtZCTUc9
+         X5gQ==
+X-Forwarded-Encrypted: i=1;
+ AL+hErE5pr9LbuofQPDkNOshTZu+GP1qyaJXwGwTEBJc3sWYHk+K4gUND7ljewdEVDGY61/V3W5DaFHKRhzsMKiZ@vger.kernel.org
+X-Gm-Message-State: AB4q+uFpU46WSMgWrH59L2vIVzy04PPe9J0D+2Ay0sZSDDUIEiAtEkBX
+	JN7R/06EvcUHU1FOtCiBacgC52K8XyQTF70RpgFP/geawHIBknxtJ30ZuxFSoGlFQb/H4xgzruy
+	nu9tQf4w=
+X-Gm-Gg: AZFdTZe4IoH2fqEsPrE9YIR4CotDcxhHO3kEhW9Z+x8oi1alqCWhIZsPtxfjrweUZgr
+	B7OU2Z7lD+InDfSuuNCR4EJFxNC9VbTP0kCsJ7wQKE/iK3q2HTsJPW/8aQ8e0ChV55TPAhmuUvp
+	nyjTTnF3A2/TPfh1L9vQ7m1hMQd+EajXV+LUKBulYIl6u5p593iK8Sm6ogIZLc9TSwO3HWUbDZZ
+	pKUEYfVTy9UMYZuSZ+jFYS+vEWJ7NQA08rj8OHEV5qw6lTjuXOluWxCux0pOmdTyhBdb+OYFyoI
+	xazrK3TlY49JJ53GrNTh1nCDftAY//wdxexmOEGCxoaruzfSFhS+peZZBAyjNTpjZbIDgWbD1En
+	nIwG/RU1LFHnECeob6UQ05SnhaHZT+NR21d0jPcXPoUlI48kJVczo3LCnpFbyGRva8gtwgr9KZ7
+	lc/Hez+vp0dsIOE6UTPW9A38hcsokv3MzOcBPAmbx5Gow/eTGo8IvBgINh+RZMqcYkPR0NxVnbE
+	CizKLpVsWqkEwYskKXiTO9yQb74EjkA6wqrDJoWDimhhXh5iuk0AXelSgJ70q+Ee+T/lC9Z8DvG
+	TzgkA5iBOZWMz5acgFQiABnXMScICXLI4hVNpgkHVOjvM36ic58rlDbdpgSN
+X-Received: by 2002:a05:6000:420c:b0:4ef:f467:901d with SMTP id
+ ffacd0b85a97d-4f00e1d5d63mr29185636f8f.53.1798453233561;
+        Mon, 28 Dec 2026 02:20:33 -0800 (PST)
+Received: from [127.0.0.2] ([2a02:2454:ff25:4f10:b72d:660:bf6:9ca6])
+        by smtp.gmail.com with ESMTPSA id
+ ffacd0b85a97d-4ef1efc1999sm62533836f8f.53.2026.12.28.02.20.32
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Mon, 28 Dec 2026 02:20:33 -0800 (PST)
+From: Stephan Gerhold <stephan.gerhold@linaro.org>
+Date: Mon, 28 Dec 2026 11:19:44 +0100
+Subject: [PATCH 7/9] pinctrl: qcom: spmi-mpp: Allow ABUS4 as AMUX route
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Post: <mailto:linux-arm-msm@vger.kernel.org>
+List-Help: <mailto:linux-arm-msm+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-arm-msm+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+Message-Id: <20261228-spmi-mpp-fixes-v1-7-6892b3a73c69@linaro.org>
+References: <20261228-spmi-mpp-fixes-v1-0-6892b3a73c69@linaro.org>
+In-Reply-To: <20261228-spmi-mpp-fixes-v1-0-6892b3a73c69@linaro.org>
+To: Bjorn Andersson <andersson@kernel.org>,
+ Bartosz Golaszewski <brgl@kernel.org>, Linus Walleij <linusw@kernel.org>
+Cc: "Ivan T. Ivanov" <iivanov@mm-sol.com>,
+ Dmitry Baryshkov <lumag@kernel.org>, Stephen Boyd <swboyd@chromium.org>,
+ Rob Herring <robh@kernel.org>, Krzysztof Kozlowski <krzk+dt@kernel.org>,
+ Conor Dooley <conor+dt@kernel.org>, linux-arm-msm@vger.kernel.org,
+ linux-gpio@vger.kernel.org, devicetree@vger.kernel.org
+X-Mailer: b4 0.15.2
+
+PMIC_MPP_AMUX_ROUTE_ABUS4 (7) is the last valid value of
+"qcom,amux-route", both in the binding and in the register. The range
+check rejects it, so it cannot be selected. Only reject values above it.
+
+Fixes: cfb24f6ebd38 ("pinctrl: Qualcomm SPMI PMIC MPP pin controller driver")
+Signed-off-by: Stephan Gerhold <stephan.gerhold@linaro.org>
+---
+ drivers/pinctrl/qcom/pinctrl-spmi-mpp.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/pinctrl/qcom/pinctrl-spmi-mpp.c b/drivers/pinctrl/qcom/pinctrl-spmi-mpp.c
+index 7cb83dc79742..9236026430f7 100644
+--- a/drivers/pinctrl/qcom/pinctrl-spmi-mpp.c
++++ b/drivers/pinctrl/qcom/pinctrl-spmi-mpp.c
+@@ -479,7 +479,7 @@ static int pmic_mpp_config_set(struct pinctrl_dev *pctldev, unsigned int pin,
+ 			pad->drive_strength = arg / PMIC_MPP_SINK_STEP_MA - 1;
+ 			break;
+ 		case PMIC_MPP_CONF_AMUX_ROUTE:
+-			if (arg >= PMIC_MPP_AMUX_ROUTE_ABUS4)
++			if (arg > PMIC_MPP_AMUX_ROUTE_ABUS4)
+ 				return -EINVAL;
+ 			pad->amux_input = arg;
+ 			break;

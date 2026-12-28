@@ -1,0 +1,95 @@
+From: Minjun Choi <sbfmt06@gmail.com>
+Date: Mon, 28 Dec 2026 21:15:30 +0900
+Subject: [PATCH net] net: qualcomm: rmnet: fix out-of-bounds write in uplink checksum offload
+Message-ID: <20261228121530.1107-1-sbfmt06@gmail.com>
+
+With MAPv4 uplink checksum offload, rmnet inverts the transport checksum
+field in the packet. It looks for the field behind the IP header, with the
+header length from the packet, and does not check that the field is still
+in the linear data. A packet from a tap device with a virtio_net_hdr can
+have any header length, so rmnet can be made to invert two bytes in struct
+skb_shared_info.
+If that is nr_frags, it goes from 0 to 255, and skb_release_data() releases
+whatever is in frags[], which is not initialized:
+  BUG: kernel NULL pointer dereference, address: 0000000000000008
+  RIP: 0010:skb_release_data+0xc8/0x200
+   consume_skb
+   dummy_xmit
+   dev_hard_start_xmit
+   __dev_queue_xmit
+   rmnet_egress_handler
+   rmnet_vnd_start_xmit
+  Kernel panic - not syncing: Fatal exception in interrupt
+An unprivileged user can do this in a user and network namespace, with
+rmnet on top of a dummy device.
+Use csum_start and csum_offset instead. They were checked when the checksum
+was requested, and for packets from the stack they point to the same field.
+The bug was found, and this fix and changelog were written, with the help
+of an AI assistant (Claude). It was tested in QEMU on x86-64, not with
+Qualcomm hardware: the reproducer does not crash the kernel anymore, and
+valid IPv4 and IPv6 packets with TCP and UDP are sent as before.
+Fixes: 5eb5f8608ef1 ("net: qualcomm: rmnet: Add support for TX checksum offload")
+Cc: stable@vger.kernel.org
+Signed-off-by: Minjun Choi <sbfmt06@gmail.com>
+---
+The reproducer is not posted here, I send it to the maintainers separately.
+ .../ethernet/qualcomm/rmnet/rmnet_map_data.c  | 34 ++++++-------------
+ 1 file changed, 10 insertions(+), 24 deletions(-)
+diff --git a/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c b/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c
+index e4867e5829c..03ee595d6a1 100644
+--- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c
++++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c
+@@ -164,16 +164,16 @@ rmnet_map_ipv6_dl_csum_trailer(struct sk_buff *skb,
+ }
+ #endif
+-static void rmnet_map_complement_ipv4_txporthdr_csum_field(struct iphdr *ip4h)
++/* The hardware wants the pseudo header checksum inverted. Don't look for it
++ * with the header length in the packet, that can point past the data.
++ */
++static void rmnet_map_complement_csum_field(struct sk_buff *skb, u8 protocol)
+ {
+-	void *txphdr;
+-	u16 *csum;
+-
+-	txphdr = (void *)ip4h + ip4h->ihl * 4;
++	__sum16 *csum;
+-	if (ip4h->protocol == IPPROTO_TCP || ip4h->protocol == IPPROTO_UDP) {
+-		csum = (u16 *)rmnet_map_get_csum_field(ip4h->protocol, txphdr);
+-		*csum = ~(*csum);
++	if (protocol == IPPROTO_TCP || protocol == IPPROTO_UDP) {
++		csum = (__sum16 *)(skb_checksum_start(skb) + skb->csum_offset);
++		*csum = ~*csum;
+ 	}
+ }
+@@ -194,24 +194,10 @@ rmnet_map_ipv4_ul_csum_header(struct iphdr *iphdr,
+ 	skb->ip_summed = CHECKSUM_NONE;
+-	rmnet_map_complement_ipv4_txporthdr_csum_field(iphdr);
++	rmnet_map_complement_csum_field(skb, iphdr->protocol);
+ }
+ #if IS_ENABLED(CONFIG_IPV6)
+-static void
+-rmnet_map_complement_ipv6_txporthdr_csum_field(struct ipv6hdr *ip6h)
+-{
+-	void *txphdr;
+-	u16 *csum;
+-
+-	txphdr = ip6h + 1;
+-
+-	if (ip6h->nexthdr == IPPROTO_TCP || ip6h->nexthdr == IPPROTO_UDP) {
+-		csum = (u16 *)rmnet_map_get_csum_field(ip6h->nexthdr, txphdr);
+-		*csum = ~(*csum);
+-	}
+-}
+-
+ static void
+ rmnet_map_ipv6_ul_csum_header(struct ipv6hdr *ipv6hdr,
+ 			      struct rmnet_map_ul_csum_header *ul_header,
+@@ -229,7 +215,7 @@ rmnet_map_ipv6_ul_csum_header(struct ipv6hdr *ipv6hdr,
+ 	skb->ip_summed = CHECKSUM_NONE;
+-	rmnet_map_complement_ipv6_txporthdr_csum_field(ipv6hdr);
++	rmnet_map_complement_csum_field(skb, ipv6hdr->nexthdr);
+ }
+ #else
+ static void
+-- 
+2.43.0

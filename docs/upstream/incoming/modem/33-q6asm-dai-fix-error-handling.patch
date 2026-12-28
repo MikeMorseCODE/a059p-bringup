@@ -1,0 +1,75 @@
+From: Srinivas Kandagatla <srinivas.kandagatla@oss.qualcomm.com>
+Date: Mon, 18 May 2026 09:23:43 +0000
+Subject: [PATCH 1/5] ASoC: qcom: q6asm-dai: do not set stream state in event and trigger callbacks
+Message-ID: <20260518092347.3446946-2-srinivas.kandagatla@oss.qualcomm.com>
+ uHmAnCEVcfpjeAG6bkXfXqmTubXMEpxs7g1cYBp7578dVSyz34JOBIScK7mtFlh2R/4WMOZWndR
+ xd6CBMoLEfOlFyM2FCHtQf2neG47EGfyWjLqJdCq5+qgt+dMF//wgh9g1/44htgAiqM8YEV96th
+ iCg8cbxC0nraOCEr+3iJO/V9t/Mdhx7kQBvXQuhEup+IRDZol9EnZx52/hJFLjiu18go1TwZXap
+ g+XBNEZU28GT+Or2BVN/ZTguGrob6jU6JtOVhanJrQRcXGvQJKrB1UVZ0ywREW3gZ8rU5CAPteY
+ 1S7SND9NbLC4KECVo34jFiqAziiOhALB1pNkvgpGYFUE/DpAB/yN2OuVj+H2FaD2ls0rrdxPm9H
+ m3xL+AsDLhbyyDB9JWw5IdtsMnvS1IWDsTwrgL6QCY20njfRLzHWUv1xSI+xWAMCcqCbYN0jlTf
+ x3Bk2HKrIiax91Q3EPw==
+ a=JbAStetqSzwMeJznSMzCyw==:117 a=ZsC4DHZuhs/kKio7QBcDoQ==:17
+ a=NGcC8JguVDcA:10 a=s4-Qcg_JpJYA:10 a=VkNPw1HP01LnGYTKEx00:22
+ a=u7WPNUs3qKkmUXheDGA7:22 a=yOCtJkima9RkubShWh1s:22 a=VwQbUJbxAAAA:8
+ a=EUspDBNiAAAA:8 a=TpFDhmux8Oo1qIo2-XoA:9 a=uxP6HrT_eTzRwkO_Te1X:22
+ engine=ICAP:2.0.293,Aquarius:18.0.1143,Hydra:6.1.51,FMLib:17.12.100.49
+ definitions=2026-05-18_02,2026-05-15_01,2025-10-01_01
+ suspectscore=0 bulkscore=0 malwarescore=0 impostorscore=0 adultscore=0
+ phishscore=0 clxscore=1011 spamscore=0 lowpriorityscore=0 priorityscore=1501
+ classifier=typeunknown authscore=0 authtc= authcc= route=outbound adjust=0
+ reason=mlx scancount=1 engine=8.22.0-2605130000 definitions=main-2605180090
+
+The q6asm-dai stream state is used by prepare() to decide whether an
+existing stream setup needs to be closed before opening/configuring a new
+one. Updating the state from trigger or asynchronous DSP callbacks can make
+that state stale or incorrect relative to the actual setup lifetime.
+In particular, setting Q6ASM_STREAM_STOPPED on STOP or EOS completion can
+make prepare() believe there is no active setup to close, which can result
+in opening/configuring the same stream more than once.
+Keep stream state updates tied to prepare(), where the stream is actually
+closed and reopened, and stop changing it from trigger and EOS callbacks.
+Fixes: bfbb12dfa144 ("ASoC: qcom: q6asm-dai: perform correct state check before closing")
+Cc: <Stable@vger.kernel.org>
+Closes: https://lore.kernel.org/all/afS7rTHdc9TyIeLx@rdacayan/
+Signed-off-by: Srinivas Kandagatla <srinivas.kandagatla@oss.qualcomm.com>
+---
+ sound/soc/qcom/qdsp6/q6asm-dai.c | 5 -----
+ 1 file changed, 5 deletions(-)
+diff --git a/sound/soc/qcom/qdsp6/q6asm-dai.c b/sound/soc/qcom/qdsp6/q6asm-dai.c
+index 4f8f7db6c3d3..56f0d8913904 100644
+--- a/sound/soc/qcom/qdsp6/q6asm-dai.c
++++ b/sound/soc/qcom/qdsp6/q6asm-dai.c
+@@ -186,7 +186,6 @@ static void event_handler(uint32_t opcode, uint32_t token,
+ 	case ASM_CLIENT_EVENT_CMD_RUN_DONE:
+ 		break;
+ 	case ASM_CLIENT_EVENT_CMD_EOS_DONE:
+-		prtd->state = Q6ASM_STREAM_STOPPED;
+ 		break;
+ 	case ASM_CLIENT_EVENT_DATA_WRITE_DONE: {
+ 		snd_pcm_period_elapsed(substream);
+@@ -341,7 +340,6 @@ static int q6asm_dai_trigger(struct snd_soc_component *component,
+ 				       0, 0, 0);
+ 		break;
+ 	case SNDRV_PCM_TRIGGER_STOP:
+-		prtd->state = Q6ASM_STREAM_STOPPED;
+ 		ret = q6asm_cmd_nowait(prtd->audio_client, prtd->stream_id,
+ 				       CMD_EOS);
+ 		break;
+@@ -555,8 +553,6 @@ static void compress_event_handler(uint32_t opcode, uint32_t token,
+ 			snd_compr_drain_notify(prtd->cstream);
+ 			prtd->notify_on_drain = false;
+-		} else {
+-			prtd->state = Q6ASM_STREAM_STOPPED;
+ 		}
+ 		break;
+@@ -1014,7 +1010,6 @@ static int q6asm_dai_compr_trigger(struct snd_soc_component *component,
+ 				       0, 0, 0);
+ 		break;
+ 	case SNDRV_PCM_TRIGGER_STOP:
+-		prtd->state = Q6ASM_STREAM_STOPPED;
+ 		ret = q6asm_cmd_nowait(prtd->audio_client, prtd->stream_id,
+ 				       CMD_EOS);
+ 		break;
+-- 
+2.47.3

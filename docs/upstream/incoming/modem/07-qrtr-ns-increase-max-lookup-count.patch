@@ -1,0 +1,46 @@
+From: Youssef Samir <youssef.abdulrahman@oss.qualcomm.com>
+Date: Thu, 10 Dec 2026 17:20:07 +0100
+Subject: [PATCH] net: qrtr: ns: Increase the maximum lookup count
+Message-ID: <20261210162007.2679571-1-youssef.abdulrahman@oss.qualcomm.com>
+ YKW73GZEvDSNbgPHOF3HBRS2MHP05wGdEgzFuPq+Q4MVpbILQ8oQkpQmAkq3GOAhyOQV8x7qb2N
+ hXcg8rxuIWtR1IjXWhu0bdg+vthBOs1cC+c4+8xOuNCU/Os01K3PsVlNE/6ST3MWgwzvcKo8+ln
+ HbLN08dfpVNirsgGw71+CO8HJEvFOuzjHwiY6tUCdhf86QKy/UZo7o6UCzGX2DbLr/1KLnI5c9E
+ CvBRPDD2FU9+CAK25SJTDxXmhfHjTc/Y4PxHWXmczvaTie/8+OBB8Jw2W39xiyfah5bKnzEU4un
+ PjJTv+2FIRrJnre6qIEto6u4EKlPZBR7feScx6HH3RD2Jr3ux1h8zt3gT9UvNCis/QVkJn1XA/X
+ mYaEMFKTi0cuTnvHv8Bujc66OOBhuciJeuMjugOo4vPuTt3JFUbIWR1JO9a5GlwqH5W/7ZlCdRy
+ fDj7sfyrJC2iHllXkBw==
+ eHUSMEnYljVQVvShEL0Es1qKYZo2OolEYKnZbgSoEyjdEsEMN1L3XwBlvDhjby8x3IP2nL01L8N
+ atSM4WGwqcscCZX0uZDmIoWpfRGmzQU=
+ a=5HAIKLe1ejAbszaTRHs9Ug==:117 a=dNlqnMcrdpbb+gQrTujlOQ==:17
+ a=pUM-KoujPXoA:10 a=s4-Qcg_JpJYA:10 a=VkNPw1HP01LnGYTKEx00:22
+ a=u7WPNUs3qKkmUXheDGA7:22 a=DJpcGTmdVt4CTyJn9g5Z:22 a=VwQbUJbxAAAA:8
+ a=EUspDBNiAAAA:8 a=lEZcicUrnMNybyKWiBAA:9 a=gYDTvv6II1OnSo0itH1n:22
+ engine=ICAP:2.0.293,Aquarius:18.0.1176,Hydra:6.1.138,FMLib:17.12.100.49
+ definitions=2026-12-09_01,2026-12-09_01,2025-10-01_01
+ impostorscore=0 spamscore=0 bulkscore=0 adultscore=0 lowpriorityscore=0
+ priorityscore=1501 malwarescore=0 clxscore=1015 phishscore=0 suspectscore=0
+ classifier=typeunknown authscore=0 authtc= authcc= route=outbound adjust=0
+ reason=mlx scancount=1 engine=8.22.0-2612040000 definitions=main-2612100064
+
+The current maximum lookups of 128 is not enough for large QAIC deployments
+that can have 384 concurrent lookups done by the userspace to look for the
+advertised services on each node. Increase the limit to 512.
+Fixes: 7fc1c937b6b3 ("net: qrtr: ns: Raise lookup limit to 128")
+Cc: stable@vger.kernel.org
+Signed-off-by: Youssef Samir <youssef.abdulrahman@oss.qualcomm.com>
+---
+ net/qrtr/ns.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/net/qrtr/ns.c b/net/qrtr/ns.c
+index 8209573221a5..3bac0e569612 100644
+--- a/net/qrtr/ns.c
++++ b/net/qrtr/ns.c
+@@ -78,7 +78,7 @@ struct qrtr_node {
+  */
+ #define QRTR_NS_MAX_NODES   512
+ #define QRTR_NS_MAX_SERVERS 256
+-#define QRTR_NS_MAX_LOOKUPS 128
++#define QRTR_NS_MAX_LOOKUPS 512
+ static u16 node_count;
+-- 
+2.43.0

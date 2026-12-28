@@ -1,0 +1,192 @@
+From: patchwork.kernel.org
+X-Patch-Web-URL: https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228084245.50421-4-vladislav.poplavskiy2004@gmail.com/
+X-Patch-State: new
+X-Patch-Date: 2026-12-28
+X-Patch-Title: [v5,3/5] usb: typec: qcom-pmic-typec: start the PD PHY before the port
+X-Patch-Verdict: apply
+
+From patchwork Mon Dec 28 08:43:34 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Vladislav Poplavskiy
+ <vladislav.poplavskiy2004@gmail.com>
+X-Patchwork-Id: 15129794
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.remote-ip=209.85.208.53
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1798447438;
+	b=DkaqB53VYSZqY9FuF8RiWZEwW+u8JHZAcBNZnOomow7AC0N3Tv3M9DCEc1y7WppTHvK0
+	 4IyEckRO13JSyY1XPTSRHsOYU3Pzp0Cw+hGJA7hYlXoVrsYJf2EKxMKlbBUu4zgePWlJ0
+	 +w3ikuIEyluww/9A/VnmuhaWXmqdbvzB7QslCezoe1wWbkA0ig03Jp+XuRN6I+Rs4B310
+	 XQUDlB3UYlW552jeEwaJQ2E6KtAVIwZbfqFzxr8SWaCsveNOkAQVYZkTN8igOUW5LLmbK
+	 srTiqMpqlaSN0S061eTctzibAPFtejpCIRnHONwCo95h/HJYymgmFe6Prx8KBiVa2Cw==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1798447438;
+	h=DMARC-Filter:Received:DKIM-Signature:X-Google-DKIM-Signature:
+	 X-Forwarded-Encrypted:X-Gm-Message-State:X-Gm-Gg:X-Received:Received:
+	 From:To:Cc:Subject:Date:Message-ID:X-Mailer:In-Reply-To:References:
+	 MIME-Version:Content-Transfer-Encoding;
+	bh=Hv6T4KtDfhKuDccijyt0zunLNBhoyBnDlNYKOi+8e30=;
+	b=uwGJnLtAK7KSfAvisertFzWKzIt0cfeDNePM84zgmef5Lh+MsTL0ZQKCPveWuMm9vxZQ
+	 Wob0l3ellFGGht8xO+ft5swzFAcK1GV5KZJBh5wZOpjVLZC0kX9HdzHcXqAKbyDeKMXIt
+	 uWki1MbgJVxM6qfLEHeq4Hi/HbUVe2U+yfK/Wx+o4myYCJxI31Z0F0+8NerrParAqc/sc
+	 SGX3WL9CgxOsSUJzJOOcJpaboOa1d2rfpcN49GcM/mZ/9t7VxjLawjHazgf5BkZvxp3D3
+	 vqYjTHfe87V854iMpQHuJLuPIZJEzqzMZWCkGaUZMWRjiN7qZ116KwDVRfbJaiNOctw==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+	dmarc=pass header.from=gmail.com;
+	spf=pass smtp.mailfrom=gmail.com;
+	dkim=pass header.d=gmail.com header.i=@gmail.com header.a=rsa-sha256
+ header.s=20260707 header.b=S1qhu3Fb;
+	arc=none smtp.remote-ip=209.85.208.53
+Received: from mail-ed1-f53.google.com (mail-ed1-f53.google.com
+ [209.85.208.53])
+	(using TLSv1.3 with cipher TLS_AES_128_GCM_SHA256 (128/128 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 581F9606A683
+	for <linux-arm-msm@vger.kernel.org>; Mon, 28 Dec 2026 08:43:57 +0000 (UTC)
+DMARC-Filter: OpenDMARC Filter v1.4.2 smtp.subspace.kernel.org 581F9606A683
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=gmail.com
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=gmail.com
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=gmail.com header.i=@gmail.com
+ header.a=rsa-sha256 header.s=20260707 header.b=S1qhu3Fb
+Received: by mail-ed1-f53.google.com with SMTP id
+ 4fb4d7f45d1cf-6b47c1a3c74so6258100a12.3
+        for <linux-arm-msm@vger.kernel.org>;
+ Mon, 28 Dec 2026 00:43:57 -0800 (PST)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=gmail.com; s=20260707; t=1798447436; x=1799052236;
+ darn=vger.kernel.org;
+        h=content-transfer-encoding:mime-version:references:in-reply-to
+         :message-id:date:subject:cc:to:from:from:to:cc:subject:date
+         :message-id:reply-to:content-type;
+        bh=Hv6T4KtDfhKuDccijyt0zunLNBhoyBnDlNYKOi+8e30=;
+        b=S1qhu3Fb1HJdBt7NWyY09+oF5YEqVXZ+/GMoUIuhDxMnchBtyeqHCW3nKutkgLAfoQ
+         xIP2E1DnFLaIgfGVTWhU7+sPEC/VhlWYtz40cAqrmM9nnY7TTS7AJRH3wTYF9gKeZR8k
+         le76Dy3hdStWZKNaE2djojRQLPSoMRncDuMr3JXAghf6u41eBh2VEBLstYixRM4P5Oev
+         EfuQbOGN9iGLrKKpvaLuVJMugKoQGKNS8JxDRkFH26nrJpkN9zR67EgPrJXhCd+EWk5b
+         GhxwCIPsUqBt0rzpVDfZefFG/i0l9spRxm38HyvaRejAkzzbnXSYlbpwAODWxftVWUSf
+         7qMQ==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20260707; t=1798447436; x=1799052236;
+        h=content-transfer-encoding:mime-version:references:in-reply-to
+         :message-id:date:subject:cc:to:from:x-gm-gg:x-gm-message-state:from
+         :to:cc:subject:date:message-id:reply-to:content-type;
+        bh=Hv6T4KtDfhKuDccijyt0zunLNBhoyBnDlNYKOi+8e30=;
+        b=OeBK8M/J+A/tcQ1/j6m9q35YlX2g9lItywRXI29LiH+kDoBhmISsqcMb5Es8RkyF+6
+         CaAOpntri/nuUWqQotYW7EdaYOKroStkKxUoRdNhWYvWvpeoFJf2aIsLmEkDwdSi/i9w
+         KaSCmu8OaNQcUzmHRgFkn3bhmE7XCQ+bZ42+NG+TfEsRAMJkbY9ih/+SAiBNignVq03a
+         QsHqUA//LXNOfEfZUIHHTbroF9Kc5QeaRcAQHMj4NCFVaad9gFYO9/PfAqSM8tt2PeC4
+         twHgR17EJ29JC/E3LJX+up80EUWDwLGZGcxcebEGurDRMZKx8wkMTJuh0dPj0urCjPQi
+         hMfQ==
+X-Forwarded-Encrypted: i=1;
+ AL+hErGjBa0e36lqigmzFG6edf5MNREr1mW2WzTHK8ppZix5Z6dpMopCv53dRrlcjqIL3fLnxnN6ksOqw8GzBkDr@vger.kernel.org
+X-Gm-Message-State: AB4q+uGOUC/JExUglAP/bOCxV6fFIAR6QN1uP7LODXkh89fA1D+uGvIV
+	I86vblr5Z+g7+J/ZlY4i/PUl14uYUifiJ+Bl59Af06RhONzVAcb4oDKdYdhnXw==
+X-Gm-Gg: AZFdTZdws84g85wPoFYehfu97fwj7ojIf+28bB11ZocQTYm+TRVhGgsfn+psbfRfx/H
+	oO9n+IsvYVOxPHduHC4RqFVg/O3rauYqnOo8/cq6JyAmLUt4JJEqbYMJSG1J78K48T00PAjrvtJ
+	vy82hsOS6MU2qxi36kVYK5EoSsIEJ9yzz5oT/ClW5uk7mgPH/OxokMVhkTsI3Bjv/dvoJNJ864G
+	ak8jWMokpee9dsrP36fekd2zMaePdFVyM8Vs4mRq4Lm6YvJ4qFYHGG25ix2JN4+kYJ0dIdCUFTa
+	1tdNox58Ov22WjO51dSHvLeKUzBu5eazbYPqxoLu0ItFWYt1HTB4tD8Gc7zbSSa/OPHY58dnucd
+	+LOFFUo4cqPYkKAezJ+AC5Q8VrIRqz3WBPoQsZ/B6x8COZdQk3VekaoQLkeEya5+LCJLtxwPHUy
+	V1Uk2f+hZcv29wqLRkQxCXrcb4jylM1OtMGM8uaSh3oqBDxkPNn8lyDW7ZL9DVatrSYFsMilrtV
+	HQgUKPKAU1e+m7qzuvuFDONhQFgQ07exCc67kFGTCGQ6LwV8m/8JR5FW+Lq0ctJBI3SPeZ7nd97
+	Ue34xcZdo1VuiQkQWWcxY8vnDUpfYqhPpBEMdOFpzpn/hHvl3P1UBAFgy/xpLjFQnOX6HbXw64b
+	7Ecxatw==
+X-Received: by 2002:a05:6402:428f:b0:6d1:7b2c:a87e with SMTP id
+ 4fb4d7f45d1cf-6d300084bfcmr9405209a12.16.1798447435693;
+        Mon, 28 Dec 2026 00:43:55 -0800 (PST)
+Received: from [127.0.0.1] ([188.0.140.52])
+        by smtp.gmail.com with ESMTPSA id
+ 4fb4d7f45d1cf-6d15ff4d300sm6722371a12.32.2026.12.28.00.43.52
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Mon, 28 Dec 2026 00:43:54 -0800 (PST)
+From: Vladislav Poplavskiy <vladislav.poplavskiy2004@gmail.com>
+To: Bryan O'Donoghue <bryan.odonoghue@linaro.org>,
+	Heikki Krogerus <heikki.krogerus@linux.intel.com>,
+	Greg Kroah-Hartman <gregkh@linuxfoundation.org>
+Cc: Konrad Dybcio <konrad.dybcio@oss.qualcomm.com>,
+	Neil Armstrong <neil.armstrong@linaro.org>,
+	linux-usb@vger.kernel.org,
+	linux-arm-msm@vger.kernel.org
+Subject: [PATCH v5 3/5] usb: typec: qcom-pmic-typec: start the PD PHY before
+ the port
+Date: Mon, 28 Dec 2026 13:43:34 +0500
+Message-ID: <20261228084245.50421-4-vladislav.poplavskiy2004@gmail.com>
+X-Mailer: git-send-email 2.50.1
+In-Reply-To: <20261228084245.50421-1-vladislav.poplavskiy2004@gmail.com>
+References: <20261228084245.50421-1-vladislav.poplavskiy2004@gmail.com>
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Post: <mailto:linux-arm-msm@vger.kernel.org>
+List-Help: <mailto:linux-arm-msm+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-arm-msm+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+
+probe() enables the port interrupts before it starts the PD PHY. If a
+cable is already attached, TCPM can enable RX first and
+qcom_pmic_typec_pdphy_start() then resets the PHY under it.
+
+Start the PHY before enabling the port interrupts. Stop them in the
+reverse order.
+
+Fixes: a4422ff22142 ("usb: typec: qcom: Add Qualcomm PMIC Type-C driver")
+Signed-off-by: Vladislav Poplavskiy <vladislav.poplavskiy2004@gmail.com>
+---
+ drivers/usb/typec/tcpm/qcom/qcom_pmic_typec.c | 15 ++++++++-------
+ 1 file changed, 8 insertions(+), 7 deletions(-)
+
+diff --git a/drivers/usb/typec/tcpm/qcom/qcom_pmic_typec.c b/drivers/usb/typec/tcpm/qcom/qcom_pmic_typec.c
+index 58d1e6a..4aa5869 100644
+--- a/drivers/usb/typec/tcpm/qcom/qcom_pmic_typec.c
++++ b/drivers/usb/typec/tcpm/qcom/qcom_pmic_typec.c
+@@ -98,24 +98,25 @@ static int qcom_pmic_typec_probe(struct platform_device *pdev)
+ 		goto fwnode_remove;
+ 	}
+ 
+-	ret = tcpm->port_start(tcpm, tcpm->tcpm_port);
++	/* TCPM can enable RX as soon as the port reports a CC change. */
++	ret = tcpm->pdphy_start(tcpm, tcpm->tcpm_port);
+ 	if (ret)
+ 		goto port_unregister;
+ 
+-	ret = tcpm->pdphy_start(tcpm, tcpm->tcpm_port);
++	ret = tcpm->port_start(tcpm, tcpm->tcpm_port);
+ 	if (ret)
+-		goto port_stop;
++		goto pdphy_stop;
+ 
+ 	ret = devm_drm_dp_hpd_bridge_add(tcpm->dev, bridge_dev);
+ 	if (ret)
+-		goto pdphy_stop;
++		goto port_stop;
+ 
+ 	return 0;
+ 
+-pdphy_stop:
+-	tcpm->pdphy_stop(tcpm);
+ port_stop:
+ 	tcpm->port_stop(tcpm);
++pdphy_stop:
++	tcpm->pdphy_stop(tcpm);
+ port_unregister:
+ 	tcpm_unregister_port(tcpm->tcpm_port);
+ fwnode_remove:
+@@ -128,8 +129,8 @@ static void qcom_pmic_typec_remove(struct platform_device *pdev)
+ {
+ 	struct pmic_typec *tcpm = platform_get_drvdata(pdev);
+ 
+-	tcpm->pdphy_stop(tcpm);
+ 	tcpm->port_stop(tcpm);
++	tcpm->pdphy_stop(tcpm);
+ 	tcpm_unregister_port(tcpm->tcpm_port);
+ 	fwnode_handle_put(tcpm->tcpc.fwnode);
+ }
