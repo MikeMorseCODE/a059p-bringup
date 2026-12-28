@@ -66,7 +66,7 @@ jobs:
           cp toolkit/probe/config-release.aarch64 out/.config
           make -C kernel O="$PWD/out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
           kernel/scripts/config --file out/.config \
-            -e FB_SIMPLE -e DRM_SIMPLEDRM -e FRAMEBUFFER_CONSOLE -e VT -e VT_CONSOLE \
+            -e FB_SIMPLE -e DRM_SIMPLEDRM -e FRAMEBUFFER_CONSOLE -e VT -e VT_CONSOLE -e U_SERIAL_CONSOLE \
             -e SYSFB_SIMPLEFB -e PSTORE -e PSTORE_RAM -e PSTORE_CONSOLE -e PSTORE_PMSG \
             -e F2FS_FS_COMPRESSION -e F2FS_FS_LZ4 -e F2FS_FS_LZ4HC -e F2FS_FS_LZORLE -e F2FS_FS_UNICODE \
             -m GUNYAH_WATCHDOG
@@ -75,7 +75,7 @@ jobs:
                      CONFIG_PHY_QCOM_QMP_UFS CONFIG_QCOM_INLINE_CRYPTO_ENGINE; do
             grep -q "^$sym=y" out/.config || { echo "missing $sym"; exit 1; }
           done
-          for sym in CONFIG_FRAMEBUFFER_CONSOLE CONFIG_VT_CONSOLE CONFIG_PSTORE_RAM; do
+          for sym in CONFIG_FRAMEBUFFER_CONSOLE CONFIG_VT_CONSOLE CONFIG_PSTORE_RAM CONFIG_U_SERIAL_CONSOLE; do
             grep -q "^$sym=y" out/.config || { echo "missing $sym"; exit 1; }
           done
 
@@ -126,6 +126,7 @@ jobs:
           PY
           mkdir -p irfs
           sudo sh -c 'cd irfs && gzip -dc ../base-initramfs.gz | cpio -idm --quiet'
+          sudo cp toolkit/probe/serial.sh irfs/serial.sh
           sudo cp toolkit/probe/initramfs-chroot irfs/init
           sudo chmod 0755 irfs/init
           sudo chown -R "$(id -u):$(id -g)" irfs
@@ -181,10 +182,10 @@ jobs:
           PY
           python3 toolkit/scripts/mkbootimg/mkbootimg.py --header_version 4 \
             --kernel kernel-shim --os_version 16.0.0 --os_patch_level 2025-09 \
-            --cmdline 'console=tty0' -o ufs-probe-boot.img
+            --cmdline 'console=tty0 console=ttyGS0' -o ufs-probe-boot.img
           python3 toolkit/scripts/mkbootimg/mkbootimg.py --header_version 4 \
             --kernel kernel-shim-pmos --os_version 16.0.0 --os_patch_level 2025-09 \
-            --cmdline 'console=tty0' -o pmos-boot.img
+            --cmdline 'console=tty0 console=ttyGS0' -o pmos-boot.img
           test -s ufs-probe-boot.img
           sha256sum ufs-probe-boot.img ufs-probe-payload.img 2>/dev/null || true
           sha256sum ufs-probe-boot.img pmos-boot.img out/.config > SHA256SUMS

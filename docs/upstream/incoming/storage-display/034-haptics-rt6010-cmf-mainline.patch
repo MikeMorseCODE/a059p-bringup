@@ -1,0 +1,814 @@
+From c93f3bf0bbc661213bf1453f83ec70ab95a099df Mon Sep 17 00:00:00 2001
+From: Raj <raj@Rajs-Mac-mini.Dlink>
+Date: Mon, 21 Dec 2026 13:32:58 +0530
+Subject: [PATCH] haptics: RT6010 vibration driver and Phosh feedback
+ (experimental)
+
+Out-of-tree cmf_rt6010 module: force-feedback input device for the
+ICS RT6010 on I2C 0-005f, register sequence from Nothing's GPL haptic
+driver, finite waveform repeats, gain cap and 1.5 s stop. The waveform
+file is copied from the phone's own vendor partition, not distributed.
+Plus load/install scripts, udev rule, boot service, a feedbackd theme
+and an unlock pulse helper. status.md and README: vibration experimental.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ README.md                           |   4 +-
+ docs/status.md                      |   4 +-
+ haptics/.gitignore                  |   9 +
+ haptics/72-cmf-rt6010.rules         |   1 +
+ haptics/Makefile                    |   1 +
+ haptics/README.md                   |  80 ++++++++
+ haptics/build.sh                    |  14 ++
+ haptics/check.sh                    |  10 +
+ haptics/cmf-haptics.service         |  16 ++
+ haptics/cmf-tetris.json             |  11 +
+ haptics/cmf-unlock-feedback.service |  11 +
+ haptics/cmf_rt6010.c                | 301 ++++++++++++++++++++++++++++
+ haptics/install.sh                  |  18 ++
+ haptics/load.sh                     |  33 +++
+ haptics/pulse.c                     |  24 +++
+ haptics/setup-feedback.sh           |  28 +++
+ haptics/unlock.py                   |  72 +++++++
+ 17 files changed, 634 insertions(+), 3 deletions(-)
+ create mode 100644 haptics/.gitignore
+ create mode 100644 haptics/72-cmf-rt6010.rules
+ create mode 100644 haptics/Makefile
+ create mode 100644 haptics/README.md
+ create mode 100755 haptics/build.sh
+ create mode 100755 haptics/check.sh
+ create mode 100644 haptics/cmf-haptics.service
+ create mode 100644 haptics/cmf-tetris.json
+ create mode 100644 haptics/cmf-unlock-feedback.service
+ create mode 100644 haptics/cmf_rt6010.c
+ create mode 100755 haptics/install.sh
+ create mode 100755 haptics/load.sh
+ create mode 100644 haptics/pulse.c
+ create mode 100755 haptics/setup-feedback.sh
+ create mode 100755 haptics/unlock.py
+
+diff --git a/README.md b/README.md
+index 64c6a8a..4cec132 100644
+--- a/README.md
++++ b/README.md
+@@ -21,10 +21,11 @@ The stock bootloader (LK) is **not modified**. You unlock it, flash one partitio
+ | Dual boot | optional Linux/Android boot menu from the same `boot_a` (Volume Down switches, Linux after 3 s) |
+ | Sensors, clock | accelerometer (auto-rotation) and ambient light (auto-brightness); proximity, experimental (patch 0020); MT6685 RTC keeps time offline |
+ | Camera | front camera, experimental: the hardware ISP gives GNOME Snapshot an upright 30 fps preview, photos and video with sound, and it survives locking, closing and long sessions; source in [camera/](camera/) |
++| Vibration | experimental: the RT6010 haptic motor as a force-feedback device for feedbackd and Phosh ([haptics/](haptics/)) |
+ | GPS, USB host | experimental: GPS through the phone's own receiver to GPSD/GeoClue ([gps/](gps/)); automatic USB role switching for a flash drive or hub, phone-powered or charger-powered ([usb/](usb/)) |
+ | Debug | USB serial root console (`ttyGS0`) from the very first boot |
+ 
+-Missing: rear cameras, fingerprint unlock (enrolment works), NFC, vibration. See [docs/status.md](docs/status.md).
++Missing: rear cameras, fingerprint unlock (enrolment works), NFC. See [docs/status.md](docs/status.md).
+ 
+ Windows: an early experiment boots UEFI from the same boot menu and starts Windows 11 Setup from a microSD card, which stops at its driver page. It is not usable; see [docs/windows.md](docs/windows.md).
+ 
+@@ -72,6 +73,7 @@ Start at [docs/guide/README.md](docs/guide/README.md).
+ | `rootfs/` | rootfs build script, package list and the CMF systemd units/scripts (`overlay/`) |
+ | `drivers-oot/` | out-of-tree drivers: MediaTek connectivity patches (Wi-Fi/BT), display IOMMU, Kinibi TEE, test modules |
+ | `camera/`, `gps/`, `usb/` | experimental front camera (hardware ISP), GPS and USB host sources |
++| `haptics/` | the experimental vibration driver (`cmf_rt6010`) and its Phosh feedback setup |
+ | `fingerprint/` | fingerprint enrolment through the phone's own Goodix stack, in a read-only sandbox |
+ | `tools/` | internal-root reservation tools, serial helpers, off-device crash log |
+ | `docs/` | the guide, hardware status, architecture and project history |
+diff --git a/docs/status.md b/docs/status.md
+index 0fe08d4..9fda7d5 100644
+--- a/docs/status.md
++++ b/docs/status.md
+@@ -1,6 +1,6 @@
+ # Hardware status
+ 
+-State on our reference phone (14 December 2026): Ubuntu 26.04 + Phosh 0.54, booted from the internal root. The published patches (0001–0022) build everything below except the camera ISP modules, GPS and USB host mode. Those run on the Stage 105 development images (104i–104k, now 104k-usb2); their source is in [camera/](../camera/), [gps/](../gps/) and [usb/](../usb/). The camera clocks, power domains, display IOMMU camera windows and device tree are in patches 0021–0022 and `kernel/dts/mt6878-cmf-phone-1-camera.dts`. "Works" means it was used, not just probed.
++State on our reference phone (14 December 2026): Ubuntu 26.04 + Phosh 0.54, booted from the internal root. The published patches (0001–0022) build everything below except the camera ISP modules, GPS and USB host mode. Those run on the Stage 105 development images (104i–104k, now 104k-usb2); their source is in [camera/](../camera/), [gps/](../gps/) and [usb/](../usb/). The vibration module is built out of tree against the published kernel from [haptics/](../haptics/). The camera clocks, power domains, display IOMMU camera windows and device tree are in patches 0021–0022 and `kernel/dts/mt6878-cmf-phone-1-camera.dts`. "Works" means it was used, not just probed.
+ 
+ | Component | Status | Notes |
+ |---|---|---|
+@@ -30,7 +30,7 @@ State on our reference phone (14 December 2026): Ubuntu 26.04 + Phosh 0.54, boot
+ | Fingerprint | 🚧 enrolment works, unlock not yet | The phone's own Goodix stack runs from Linux in a read-only sandbox ([fingerprint/](../fingerprint/README.md)): first enrolment on 14 Dec (template kept in RAM until reboot). Kernel: `drivers-oot/goodix-fp`, patches 0023–0025. Next: match test, persistent store, fprintd/PAM. |
+ | NFC | ❌ missing | |
+ | GPS/GNSS | 🚧 experimental | The phone's own MediaTek GNSS receiver runs through the vendor location daemon, taken read-only from the phone's Android vendor partition and run in a sandbox. Its NMEA goes to GPSD and GeoClue, so Linux apps get the location. An outdoor 3D fix has been seen; indoors there is no fix. It runs continuously and uses battery. Source: [gps/](../gps/). |
+-| Vibration | ❌ missing | The motor is driven by an ICS RT6010 haptic chip on I2C bus 0 at 0x5f (stock compatible `ics,haptic_sfdc_rt`, enable on GPIO 38, interrupt on GPIO 9). Mainline has no driver for it, so the kernel config enables none. Next: port the driver from the public GPL kernel source as an out-of-tree module with a force-feedback (`ff-memless`) input device, plus its device tree node. |
++| Vibration | 🚧 experimental | ICS RT6010 haptic controller (I2C bus 0, 0x5f) through the out-of-tree `cmf_rt6010` module: a force-feedback input device used by feedbackd, with Phosh button, keyboard and unlock pulses. The waveform file is copied from the phone's own vendor partition. Pulses are capped at 1.5 s. Source: [haptics/](../haptics/). |
+ | USB OTG / host | 🚧 experimental | Dual-role USB with automatic switching: serial console and charging on a PC, USB host for a flash drive through a hub, either phone-powered (5 V, 500 mA cap, battery above 20%) or charger-powered. USB 2.0 High Speed. Charging from a PC is limited to 500 mA. No PD negotiation, fast charging or HDMI. Automatic switching and reboot checks passed on 14 December. Source: [usb/](../usb/). |
+ 
+ Windows: an experimental UEFI boot reaches the Windows 11 Setup driver page from a microSD card; see [windows.md](windows.md).
+diff --git a/haptics/.gitignore b/haptics/.gitignore
+new file mode 100644
+index 0000000..0d7bf93
+--- /dev/null
++++ b/haptics/.gitignore
+@@ -0,0 +1,9 @@
++*.ko
++*.o
++*.mod
++*.mod.c
++.*.cmd
++Module.symvers
++modules.order
++SHA256SUMS
++pulse
+diff --git a/haptics/72-cmf-rt6010.rules b/haptics/72-cmf-rt6010.rules
+new file mode 100644
+index 0000000..d7cc185
+--- /dev/null
++++ b/haptics/72-cmf-rt6010.rules
+@@ -0,0 +1 @@
++SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="CMF RT6010 haptics", TAG+="uaccess", ENV{FEEDBACKD_TYPE}="vibra"
+diff --git a/haptics/Makefile b/haptics/Makefile
+new file mode 100644
+index 0000000..8ed9063
+--- /dev/null
++++ b/haptics/Makefile
+@@ -0,0 +1 @@
++obj-m := cmf_rt6010.o
+diff --git a/haptics/README.md b/haptics/README.md
+new file mode 100644
+index 0000000..dab91bd
+--- /dev/null
++++ b/haptics/README.md
+@@ -0,0 +1,80 @@
++# Vibration (Stage 105, experimental)
++
++The CMF Phone 1's vibration motor is driven by an **ICS RT6010** haptic controller on I2C bus 0 at address `0x5f`. Mainline Linux has no driver for it. `cmf_rt6010` is a small out-of-tree module that registers a force-feedback input device (`EV_FF` / `FF_RUMBLE`, name `CMF RT6010 haptics`), so **feedbackd** and Phosh can use it like any other vibra motor.
++
++Tested on our reference phone (14 December 2026): pulses felt, button and keyboard feedback in Phosh, a pulse on screen unlock, module unload and reload, and two reboots with automatic start. Zero controller faults throughout.
++
++## How the driver works
++
++- The register sequence and waveform RAM format come from Nothing's GPL kernel source (`drivers/misc/haptic/rt6010.c`, `haptic_drv.c` and their headers).
++- The device tree has no node for the chip. On a `nothing,tetris` machine the module creates the I2C client itself. The bootloader already powers the chip, and the module drives no GPIO.
++- At probe it checks the chip ID (`0x6b`), reads the factory trim (read only; it never programs the efuse) and loads the phone's own waveform file, `/lib/firmware/cmf/haptic_config.bin` (375 bytes, header checked).
++- It plays waveform 0 with **eight finite repeats** (never the controller's infinite loop), caps the gain at 88 of the stock 127, and stops any continuous request after **1.5 seconds**. A protection event or I2C error stops the motor and disables playback until the module is reloaded.
++- `/sys/bus/i2c/devices/0-005f/stats` counts starts, stops, completions and faults.
++- The Android RichTap interface isn't provided.
++
++The waveform file is **not distributed**. On the first run, `load.sh` copies it from your phone's own Android vendor partition through the read-only `cmf-g1-vendor_a` mapping that the [GPS setup](../gps/) creates, and checks its SHA-256. If your phone has a different file, the check stops and nothing is loaded.
++
++## Files
++
++| File | What it does |
++|---|---|
++| `cmf_rt6010.c`, `Makefile`, `build.sh` | the module and its build |
++| `load.sh` | loads the module (copies the waveform file on the first run); run by `cmf-haptics.service` |
++| `install.sh` | installs the module, `load.sh`, `check.sh`, the udev rule and the service to `/opt/cmf-haptics` |
++| `72-cmf-rt6010.rules` | tags the input device `FEEDBACKD_TYPE=vibra` |
++| `check.sh` | checks the device, the udev tag and the fault counters |
++| `cmf-tetris.json`, `setup-feedback.sh` | a feedbackd theme with pulses long enough to feel on this motor |
++| `unlock.py`, `cmf-unlock-feedback.service` | a user service that pulses once when the screen is unlocked |
++| `pulse.c` | a stand-alone 145 ms test pulse |
++
++## Build
++
++On the machine where you built the kernel ([guide step 2](../docs/guide/02-kernel.md)):
++
++```sh
++KSRC=~/linux KOUT=~/linux/out bash haptics/build.sh
++```
++
++This builds `cmf_rt6010.ko`, signs it with that kernel build's key and writes `SHA256SUMS`. The module only loads on the kernel it was built against.
++
++## Install
++
++1. Set up GPS first, or at least the read-only `cmf-g1-vendor_a` mapping it creates. It's only needed for the first run.
++2. Copy this folder, with the built `cmf_rt6010.ko` and `SHA256SUMS`, to the phone. As root, run the first load with the vendor mapping available, then install:
++
++   ```sh
++   unshare -m --propagation private bash load.sh
++   bash install.sh
++   systemctl enable cmf-haptics.service
++   ```
++
++3. Phosh feedback: with your user logged in to Phosh, as root run `bash setup-feedback.sh <username>`.
++
++The theme sets 48 ms pulses for keyboard presses, 74 ms for buttons and 140 ms for unlock, in the quiet profile. The full profile inherits them and silent stays silent. They apply to every app that uses these feedback events. The unlock helper follows the logind graphical session: when `LockedHint` goes from true to false, it waits 135 ms, checks the session is still active and unlocked, then asks feedbackd for one pulse. Waking the display alone doesn't trigger it. It never reads keyboard input or the PIN.
++
++## Check
++
++```sh
++/opt/cmf-haptics/check.sh
++fbcli -E button-pressed -w 1      # as the Phosh user
++```
++
++The `starts` and `stops` counters in `stats` should go up and `faults` should stay at 0. Short pulses can end before the controller reports `done`. For a test without feedbackd, build `cc -Wall -Werror pulse.c -o pulse` and run it as root on the device's `/dev/input/eventN` (find it under `/sys/bus/i2c/devices/0-005f/input/input*/`).
++
++## Remove
++
++As the Phosh user:
++
++```sh
++systemctl --user disable --now cmf-unlock-feedback.service
++gsettings set org.sigxcpu.feedbackd theme default
++```
++
++Then as root: `systemctl disable --now cmf-haptics.service`. The boot image and the Android partitions are never changed.
++
++## Known limits
++
++- feedbackd 0.8.9 logs `FBD_IS_HAPTIC_MANAGER` assertions during `fbcli` tests; the motor and service keep working.
++- A long feedback pattern is cut off after 1.5 s on purpose.
++- Only the original motor variant was tested. The stock device trees also describe a variant with another driver (`ics,haptic_sfdc_rt`). The module refuses a chip that doesn't report ID `0x6b`.
+diff --git a/haptics/build.sh b/haptics/build.sh
+new file mode 100755
+index 0000000..52c8eb9
+--- /dev/null
++++ b/haptics/build.sh
+@@ -0,0 +1,14 @@
++#!/bin/bash
++# Build and sign cmf_rt6010.ko against your kernel build (guide step 2).
++#   KSRC: kernel source tree   KOUT: its build output directory
++# The module is signed with that build's key (KOUT/certs/signing_key.pem),
++# and SHA256SUMS is written for load.sh and install.sh.
++set -euo pipefail
++: "${KSRC:?set KSRC to the kernel source tree}"
++: "${KOUT:?set KOUT to the kernel build output directory}"
++cd "$(dirname "$0")"
++make -C "$KSRC" O="$KOUT" M="$PWD" ARCH=arm64 LLVM=1 W=1 modules
++"$KOUT/scripts/sign-file" sha512 "$KOUT/certs/signing_key.pem" \
++    "$KOUT/certs/signing_key.x509" cmf_rt6010.ko
++modinfo -F vermagic cmf_rt6010.ko
++sha256sum cmf_rt6010.ko > SHA256SUMS
+diff --git a/haptics/check.sh b/haptics/check.sh
+new file mode 100755
+index 0000000..84f9591
+--- /dev/null
++++ b/haptics/check.sh
+@@ -0,0 +1,10 @@
++#!/bin/bash
++set -eu
++dev=/sys/bus/i2c/devices/0-005f
++shopt -s nullglob
++events=("$dev"/input/input*/event*)
++[[ ${#events[@]} == 1 ]]
++event=/dev/input/$(basename "${events[0]}")
++udevadm info -q property "$event" | grep -Fx FEEDBACKD_TYPE=vibra
++cat "$dev/stats"
++grep -q 'faults=0 playing=0 blocked=0' "$dev/stats"
+diff --git a/haptics/cmf-haptics.service b/haptics/cmf-haptics.service
+new file mode 100644
+index 0000000..2e7a7d2
+--- /dev/null
++++ b/haptics/cmf-haptics.service
+@@ -0,0 +1,16 @@
++[Unit]
++Description=CMF Phone 1 RT6010 haptics
++After=local-fs.target systemd-udevd.service
++Before=phosh.service
++ConditionPathExists=/lib/firmware/cmf/haptic_config.bin
++
++[Service]
++Type=oneshot
++RemainAfterExit=yes
++PrivateMounts=yes
++ExecStart=/bin/bash /opt/cmf-haptics/load.sh
++ExecStop=/usr/sbin/rmmod cmf_rt6010
++TimeoutStartSec=15s
++
++[Install]
++WantedBy=multi-user.target
+diff --git a/haptics/cmf-tetris.json b/haptics/cmf-tetris.json
+new file mode 100644
+index 0000000..f754f12
+--- /dev/null
++++ b/haptics/cmf-tetris.json
+@@ -0,0 +1,11 @@
++{
++  "name": "cmf-tetris",
++  "parent-name": "default",
++  "profiles": [
++    {"name": "quiet", "feedbacks": [
++      {"event-name": "key-pressed", "type": "VibraRumble", "duration": 48, "magnitude": 1.0},
++      {"event-name": "button-pressed", "type": "VibraRumble", "duration": 74, "magnitude": 1.0},
++      {"event-name": "cmf-unlocked", "type": "VibraRumble", "duration": 140, "magnitude": 1.0}
++    ]}
++  ]
++}
+diff --git a/haptics/cmf-unlock-feedback.service b/haptics/cmf-unlock-feedback.service
+new file mode 100644
+index 0000000..e4f7ee6
+--- /dev/null
++++ b/haptics/cmf-unlock-feedback.service
+@@ -0,0 +1,11 @@
++[Unit]
++Description=CMF vibration on Phosh screen unlock
++After=dbus.socket
++
++[Service]
++ExecStart=/usr/bin/python3 /opt/cmf-haptics/unlock.py
++Restart=on-failure
++RestartSec=3
++
++[Install]
++WantedBy=default.target
+diff --git a/haptics/cmf_rt6010.c b/haptics/cmf_rt6010.c
+new file mode 100644
+index 0000000..1cfb230
+--- /dev/null
++++ b/haptics/cmf_rt6010.c
+@@ -0,0 +1,301 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* CMF Phone 1 (Tetris, original motor). Register sequence derived from
++ * Nothing's GPL drivers/misc/haptic/{rt6010,haptic_drv}.c.
++ * The device tree has no node for the chip: the module creates the I2C client
++ * at bus 0, address 0x5f itself, only on a "nothing,tetris" machine. The chip
++ * is already powered by the bootloader; no GPIO is driven.
++ */
++#include <linux/module.h>
++#include <linux/i2c.h>
++#include <linux/input.h>
++#include <linux/delay.h>
++#include <linux/firmware.h>
++#include <linux/of.h>
++#include <linux/regmap.h>
++#include <linux/unaligned.h>
++#include <linux/workqueue.h>
++
++#define FW "cmf/haptic_config.bin"
++#define STATUS 0x05
++#define PLAY 0x12
++#define GAIN 0x20
++#define PROTECTION BIT(0)
++#define DONE BIT(3)
++#define TRY(expr) do { int rc_ = (expr); if (rc_) return rc_; } while (0)
++
++struct motor {
++	struct regmap *map;
++	struct delayed_work work;
++	u8 level;
++	bool blocked, playing, fault;
++	unsigned long deadline;
++	unsigned int starts, stops, completions, faults;
++};
++
++/* Read factory trim only. Never issue an efuse programming operation. */
++static int trim(struct regmap *r)
++{
++	unsigned int i, v, ef = 0;
++	static const struct reg_sequence setup[] = {
++		{0x51, 3}, {0x51, 1}, {0x55, 1}, {0x56, 5},
++		{0x57, 8}, {0x2a, 0x0b}, {0x50, 6}, {0x58, 0x58},
++		{0x59, 0x1c}, {0x5a, 0x2c}, {0x5b, 3}, {0x5d, 0x1c},
++	};
++
++	TRY(regmap_write(r, 2, 1));
++	usleep_range(2000, 3000);
++	for (i = 0; i < 4; i++) {
++		TRY(regmap_write(r, 0x68, i));
++		TRY(regmap_write(r, 0x69, 2));
++		TRY(regmap_read_poll_timeout(r, 0x69, v, !(v & 2), 20, 5000));
++		TRY(regmap_read(r, 0x67, &v));
++		ef |= v << (8 * i);
++	}
++	if ((ef >> 30) != 2)
++		return -ENODEV;
++	TRY(regmap_read(r, 0x5e, &v));
++	TRY(regmap_write(r, 0x5e, (v & 0x4f) | ((ef >> 2) & 128) | ((ef >> 4) & 16)));
++	TRY(regmap_write(r, 0x5f, ((ef & 15) << 4) | ((ef >> 4) & 15)));
++	TRY(regmap_write(r, 0x60, ((ef >> 10) & 255) ^ 128));
++	return regmap_multi_reg_write(r, setup, ARRAY_SIZE(setup));
++}
++
++static int ram(struct regmap *r, unsigned int addr, const u8 *data, int len)
++{
++	u8 msg[33] = {0x0a};
++	struct i2c_client *c = to_i2c_client(regmap_get_device(r));
++
++	while (len) {
++		int n = min(len, 32), ret;
++
++		TRY(regmap_write(r, 9, addr >> 8));
++		TRY(regmap_write(r, 8, addr & 255));
++		memcpy(msg + 1, data, n);
++		ret = i2c_master_send(c, msg, n + 1);
++		if (ret != n + 1)
++			return ret < 0 ? ret : -EIO;
++		data += n;
++		addr += n;
++		len -= n;
++	}
++	return 0;
++}
++
++static int program(struct regmap *r, const struct firmware *fw)
++{
++	static const u32 header[] = {0x6b, 0x6c, 0x600, 817, 0x400, 0x420,
++				      0x200, 0x300, 0, 127, 8, 327};
++	static const struct reg_sequence settings[] = {
++		{7, 8}, {0x1f, 4}, {0x1e, 0}, {0x1d, 4}, {0x1c, 0x20},
++		{0x0d, 2}, {0x0c, 0}, {0x0f, 3}, {0x0e, 0},
++		{GAIN, 0}, {0x2e, 3}, {0x2d, 0x31}, {0x11, 1},
++	};
++	/* Finite repetitions of vendor wave zero, never the infinite loop. */
++	static const u8 list[] = {1, 0, 8, 0, 0, 0};
++	unsigned int i, id;
++
++	if (fw->size != 375)
++		return -EINVAL;
++	for (i = 0; i < ARRAY_SIZE(header); i++)
++		if (get_unaligned_le32(fw->data + 4 * i) != header[i])
++			return -EINVAL;
++	TRY(regmap_read(r, 0, &id));
++	if (id != 0x6b)
++		return -ENODEV;
++	TRY(trim(r));
++	TRY(regmap_multi_reg_write(r, settings, ARRAY_SIZE(settings)));
++	TRY(ram(r, 0x420, fw->data + sizeof(header), 327));
++	return ram(r, 0x400, list, sizeof(list));
++}
++
++static int setup_chip(struct device *dev)
++{
++	struct motor *m = dev_get_drvdata(dev);
++	const struct firmware *fw;
++	int ret;
++
++	TRY(request_firmware(&fw, FW, dev));
++	ret = program(m->map, fw);
++	release_firmware(fw);
++	return ret;
++}
++
++static void stop(struct motor *m)
++{
++	int ret = regmap_write(m->map, PLAY, 0);
++
++	if (regmap_write(m->map, GAIN, 0) || ret) {
++		m->fault = true;
++		m->faults++;
++	}
++	if (m->playing)
++		m->stops++;
++	m->playing = false;
++}
++
++static void play_work(struct work_struct *work)
++{
++	struct motor *m = container_of(to_delayed_work(work), struct motor, work);
++	unsigned int status;
++	u8 level = READ_ONCE(m->level);
++
++	if (READ_ONCE(m->blocked) || m->fault)
++		return;
++	if (regmap_read(m->map, STATUS, &status) || (status & PROTECTION))
++		goto fault;
++	if (status & DONE)
++		m->completions++;
++	if (!level || (m->playing && time_after_eq(jiffies, m->deadline))) {
++		stop(m);
++		return;
++	}
++	if (regmap_write(m->map, GAIN, level))
++		goto fault;
++	if (!m->playing || (status & DONE)) {
++		if (regmap_write(m->map, PLAY, 1))
++			goto fault;
++		if (!m->playing)
++			m->deadline = jiffies + msecs_to_jiffies(1500);
++		m->playing = true;
++		m->starts++;
++	}
++	/* A concurrent zero-level request must take priority over the poll. */
++	schedule_delayed_work(&m->work, msecs_to_jiffies(10));
++	return;
++fault:
++	m->fault = true;
++	m->faults++;
++	stop(m);
++	dev_err(regmap_get_device(m->map), "playback disabled after controller fault\n");
++}
++
++static int rumble(struct input_dev *input, void *data, struct ff_effect *effect)
++{
++	struct motor *m = input_get_drvdata(input);
++	unsigned int mag = max(effect->u.rumble.strong_magnitude,
++			       effect->u.rumble.weak_magnitude);
++
++	if (READ_ONCE(m->blocked) || READ_ONCE(m->fault))
++		return 0;
++	WRITE_ONCE(m->level, DIV_ROUND_UP(mag * 88U, 65535));
++	mod_delayed_work(system_percpu_wq, &m->work, 0);
++	return 0;
++}
++
++static ssize_t stats_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct motor *m = dev_get_drvdata(dev);
++
++	return sysfs_emit(buf, "starts=%u stops=%u done=%u faults=%u playing=%u blocked=%u\n",
++		READ_ONCE(m->starts), READ_ONCE(m->stops), READ_ONCE(m->completions),
++		READ_ONCE(m->faults), READ_ONCE(m->playing), READ_ONCE(m->blocked));
++}
++static DEVICE_ATTR_RO(stats);
++
++static void quiesce(void *data)
++{
++	struct motor *m = data;
++
++	WRITE_ONCE(m->blocked, true);
++	cancel_delayed_work_sync(&m->work);
++	WRITE_ONCE(m->level, 0);
++	stop(m);
++}
++
++static int probe(struct i2c_client *c)
++{
++	struct device *dev = &c->dev;
++	static const struct regmap_config cfg = {
++		.reg_bits = 8, .val_bits = 8, .max_register = 0x6b,
++	};
++	struct motor *m;
++	struct input_dev *input;
++
++	m = devm_kzalloc(dev, sizeof(*m), GFP_KERNEL);
++	if (!m)
++		return -ENOMEM;
++	m->map = devm_regmap_init_i2c(c, &cfg);
++	if (IS_ERR(m->map))
++		return PTR_ERR(m->map);
++	i2c_set_clientdata(c, m);
++	INIT_DELAYED_WORK(&m->work, play_work);
++	TRY(setup_chip(dev));
++	TRY(devm_add_action_or_reset(dev, quiesce, m));
++	input = devm_input_allocate_device(dev);
++	if (!input)
++		return -ENOMEM;
++	input->name = "CMF RT6010 haptics";
++	input->id.bustype = BUS_I2C;
++	input_set_capability(input, EV_FF, FF_RUMBLE);
++	input_set_drvdata(input, m);
++	TRY(input_ff_create_memless(input, NULL, rumble));
++	TRY(input_register_device(input));
++	return device_create_file(dev, &dev_attr_stats);
++}
++
++static void remove_client(struct i2c_client *c)
++{
++	device_remove_file(&c->dev, &dev_attr_stats);
++}
++
++static void shutdown_motor(struct i2c_client *c)
++{
++	quiesce(i2c_get_clientdata(c));
++}
++
++static int suspend_motor(struct device *dev)
++{
++	quiesce(dev_get_drvdata(dev));
++	return 0;
++}
++static int resume_motor(struct device *dev)
++{
++	struct motor *m = dev_get_drvdata(dev);
++
++	TRY(setup_chip(dev));
++	WRITE_ONCE(m->blocked, false);
++	return 0;
++}
++static DEFINE_SIMPLE_DEV_PM_OPS(pm, suspend_motor, resume_motor);
++static const struct i2c_device_id ids[] = { {"cmf_rt6010", 0}, {} };
++static struct i2c_driver driver = {
++	.driver = { .name = "cmf_rt6010", .pm = pm_sleep_ptr(&pm) },
++	.shutdown = shutdown_motor, .probe = probe, .remove = remove_client, .id_table = ids,
++};
++static struct i2c_client *client;
++
++static int __init cmf_init(void)
++{
++	struct i2c_board_info info = { I2C_BOARD_INFO("cmf_rt6010", 0x5f) };
++	struct i2c_adapter *bus;
++	int ret;
++
++	if (!of_machine_is_compatible("nothing,tetris"))
++		return -ENODEV;
++	bus = i2c_get_adapter(0);
++	if (!bus)
++		return -ENODEV;
++	ret = i2c_add_driver(&driver);
++	if (ret)
++		goto out;
++	client = i2c_new_client_device(bus, &info);
++	if (IS_ERR(client) || client->dev.driver != &driver.driver) {
++		ret = IS_ERR(client) ? PTR_ERR(client) : -ENODEV;
++		if (!IS_ERR(client))
++			i2c_unregister_device(client);
++		i2c_del_driver(&driver);
++	}
++out:
++	i2c_put_adapter(bus);
++	return ret;
++}
++static void __exit cmf_exit(void)
++{
++	i2c_unregister_device(client);
++	i2c_del_driver(&driver);
++}
++module_init(cmf_init);
++module_exit(cmf_exit);
++MODULE_FIRMWARE(FW);
++MODULE_LICENSE("GPL");
++MODULE_DESCRIPTION("CMF Phone 1 RT6010 force feedback");
+diff --git a/haptics/install.sh b/haptics/install.sh
+new file mode 100755
+index 0000000..84a2ea3
+--- /dev/null
++++ b/haptics/install.sh
+@@ -0,0 +1,18 @@
++#!/bin/bash
++# Install the signed module and the boot service. Run as root from a
++# directory holding cmf_rt6010.ko, SHA256SUMS and the files of this folder.
++set -euo pipefail
++cd "$(dirname "$0")"
++[[ $(id -u) == 0 ]]
++sha256sum -c SHA256SUMS
++install -d /opt/cmf-haptics
++install -m644 cmf_rt6010.ko SHA256SUMS /opt/cmf-haptics/
++install -m755 load.sh check.sh /opt/cmf-haptics/
++install -m644 72-cmf-rt6010.rules /etc/udev/rules.d/
++install -m644 cmf-haptics.service /etc/systemd/system/
++systemd-analyze verify /etc/systemd/system/cmf-haptics.service
++systemctl daemon-reload
++udevadm control --reload
++systemctl start cmf-haptics.service
++udevadm settle
++/opt/cmf-haptics/check.sh
+diff --git a/haptics/load.sh b/haptics/load.sh
+new file mode 100755
+index 0000000..7f68c0f
+--- /dev/null
++++ b/haptics/load.sh
+@@ -0,0 +1,33 @@
++#!/bin/bash
++# Load the RT6010 haptics module. Run as root (cmf-haptics.service does).
++set -euo pipefail
++cd "$(dirname "$0")"
++# Device links can lag local-fs.target during coldplug.
++for attempt in {1..80}; do
++    [[ -d /sys/bus/i2c/devices/i2c-0 ]] && break
++    sleep 0.1
++done
++[[ -d /sys/bus/i2c/devices/i2c-0 ]]
++sha256sum -c SHA256SUMS
++[[ $(modinfo -F vermagic ./cmf_rt6010.ko | cut -d' ' -f1) == "$(uname -r)" ]]
++fw=/lib/firmware/cmf/haptic_config.bin
++fwsum=cc96b784e2343833c316424bfd409c984299701840629e8f7ad6083f059b7da1
++if [[ ! -e $fw ]]; then
++    # First run: copy the waveform from this phone's own Android vendor
++    # partition, through the read-only mapping the GPS setup creates.
++    vendor=/dev/mapper/cmf-g1-vendor_a
++    [[ $(blockdev --getro "$vendor") == 1 ]]
++    d=$(mktemp -d /run/cmf-haptic.XXXXXXXX)
++    trap 'if mountpoint -q "$d"; then umount "$d"; fi; rmdir "$d"' EXIT
++    mount -t erofs -o ro,nodev,nosuid,noexec "$vendor" "$d"
++    echo "$fwsum  $d/firmware/haptic_config.bin" | sha256sum -c -
++    install -D -m 0644 "$d/firmware/haptic_config.bin" "$fw"
++    umount "$d"
++    rmdir "$d"
++    trap - EXIT
++fi
++echo "$fwsum  $fw" | sha256sum -c -
++[[ -z $(lsmod | grep '^cmf_rt6010 ' || true) ]] || exit 0
++[[ ! -e /sys/bus/i2c/devices/0-005f ]]
++insmod ./cmf_rt6010.ko
++cat /sys/bus/i2c/devices/0-005f/stats
+diff --git a/haptics/pulse.c b/haptics/pulse.c
+new file mode 100644
+index 0000000..eaae3c6
+--- /dev/null
++++ b/haptics/pulse.c
+@@ -0,0 +1,24 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#include <linux/input.h>
++#include <fcntl.h>
++#include <stdio.h>
++#include <unistd.h>
++#include <string.h>
++#include <sys/ioctl.h>
++int main(int argc, char **argv)
++{
++	char name[128] = {0};
++	struct ff_effect fx = {.type=FF_RUMBLE, .id=-1, .replay.length=145,
++		.u.rumble.strong_magnitude=0xe000};
++	struct input_event ev = {.type=EV_FF, .value=1};
++	int fd;
++	if (argc != 2) return 2;
++	fd = open(argv[1], O_RDWR|O_CLOEXEC);
++	if (fd<0 || ioctl(fd, EVIOCGNAME(sizeof(name)), name)<0 ||
++	    strcmp(name, "CMF RT6010 haptics")) return 3;
++	if (ioctl(fd, EVIOCSFF, &fx)<0) { perror("upload"); return 4; }
++	ev.code=fx.id;
++	if (write(fd,&ev,sizeof(ev))!=sizeof(ev)) { perror("play"); return 5; }
++	usleep(350000);
++	return close(fd);
++}
+diff --git a/haptics/setup-feedback.sh b/haptics/setup-feedback.sh
+new file mode 100755
+index 0000000..9fa2777
+--- /dev/null
++++ b/haptics/setup-feedback.sh
+@@ -0,0 +1,28 @@
++#!/bin/bash
++# Phosh feedback theme and unlock pulse for one user.
++# Run as root while that user's graphical session is active:
++#   bash setup-feedback.sh <username>
++set -euo pipefail
++cd "$(dirname "$0")"
++user=${1:?usage: setup-feedback.sh <username>}
++uid=$(id -u "$user")
++home=$(getent passwd "$user" | cut -d: -f6)
++fbd-theme-validate cmf-tetris.json
++install -D -m644 unlock.py /opt/cmf-haptics/unlock.py
++usercmd() {
++    runuser -u "$user" -- env XDG_RUNTIME_DIR=/run/user/$uid DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus "$@"
++}
++for dir in feedbackd/themes systemd/user; do
++    usercmd mkdir -p "$home/.config/$dir"
++done
++install -o "$user" -g "$(id -gn "$user")" -m644 cmf-tetris.json "$home/.config/feedbackd/themes/"
++install -o "$user" -g "$(id -gn "$user")" -m644 cmf-unlock-feedback.service "$home/.config/systemd/user/"
++if [[ $(usercmd gsettings get org.sigxcpu.feedbackd theme) == "'cmf-tetris'" ]]; then
++    usercmd gsettings set org.sigxcpu.feedbackd theme default
++    sleep 0.4
++fi
++usercmd gsettings set org.sigxcpu.feedbackd theme cmf-tetris
++usercmd systemctl --user daemon-reload
++usercmd systemctl --user enable cmf-unlock-feedback.service
++usercmd systemctl --user restart cmf-unlock-feedback.service
++usercmd systemctl --user is-active cmf-unlock-feedback.service
+diff --git a/haptics/unlock.py b/haptics/unlock.py
+new file mode 100755
+index 0000000..7497e67
+--- /dev/null
++++ b/haptics/unlock.py
+@@ -0,0 +1,72 @@
++#!/usr/bin/python3
++"""Request feedback on the local graphical session's locked -> unlocked edge."""
++import os
++from gi.repository import Gio, GLib
++
++system = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
++session = Gio.bus_get_sync(Gio.BusType.SESSION, None)
++login = 'org.freedesktop.login1'
++props = 'org.freedesktop.DBus.Properties'
++feedback = 'org.sigxcpu.Feedback'
++user_path = f'/org/freedesktop/login1/user/_{os.getuid()}'
++display = None
++locked = None
++pending = None
++
++
++def get(path, interface, name):
++    return system.call_sync(login, path, props, 'Get',
++                            GLib.Variant('(ss)', (login + '.' + interface, name)),
++                            None, Gio.DBusCallFlags.NONE, 2000, None).unpack()[0]
++
++
++def pulse():
++    global pending
++    pending = None
++    if locked is False and get(display, 'Session', 'Active') and not get(display, 'Session', 'LockedHint'):
++        try:
++            reply = session.call_sync(
++                feedback, '/org/sigxcpu/Feedback', feedback, 'TriggerFeedback',
++                GLib.Variant('(ssa{sv}i)', ('org.cmf.Unlock', 'cmf-unlocked', {}, -1)),
++                None, Gio.DBusCallFlags.NONE, 2000, None)
++            print('Unlock feedback acknowledged', reply.unpack()[0], flush=True)
++        except GLib.Error as exc:
++            print('Unlock feedback failed:', exc.message, flush=True)
++    return GLib.SOURCE_REMOVE
++
++
++def refresh(*args):
++    global display, locked, pending
++    try:
++        sid, path = get(user_path, 'User', 'Display')
++        current = get(path, 'Session', 'LockedHint') if sid else None
++    except GLib.Error:
++        return GLib.SOURCE_CONTINUE
++    if path != display or current != locked:
++        unlock = path == display and locked is True and current is False
++        display, locked = path, current
++        print("Graphical session locked:", locked, flush=True)
++        if pending:
++            GLib.source_remove(pending)
++            pending = None
++        if unlock:
++            pending = GLib.timeout_add(135, pulse)
++    return GLib.SOURCE_CONTINUE
++
++
++def changed(conn, sender, path, interface, member, params, *unused):
++    iface, values, invalid = params.unpack()
++    if path == user_path or path == display:
++        if {'Display', 'LockedHint'}.intersection(set(values) | set(invalid)):
++            refresh()
++
++
++system.signal_subscribe(login, props, 'PropertiesChanged', None, None,
++                        Gio.DBusSignalFlags.NONE, changed)
++session.signal_subscribe('org.gnome.ScreenSaver','org.gnome.ScreenSaver',
++                         'ActiveChanged','/org/gnome/ScreenSaver',None,
++                         Gio.DBusSignalFlags.NONE,refresh)
++refresh()
++GLib.timeout_add(500, refresh)
++GLib.MainLoop().run()
++

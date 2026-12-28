@@ -1,0 +1,125 @@
+From patchwork Thu Oct  8 08:25:18 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Sung Byeongchan <tjdqudcks0424@naver.com>
+X-Patchwork-Id: 14873849
+Received: from cvsmtppost29.nm.naver.com (cvsmtppost29.nm.naver.com
+ [114.111.35.39])
+	(using TLSv1.2 with cipher ECDHE-RSA-AES256-GCM-SHA384 (256/256 bits))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 9A2E14028D6
+	for <linux-arm-msm@vger.kernel.org>; Thu,  8 Oct 2026 08:25:29 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.client-ip=114.111.35.39
+ARC-Seal: i=1; a=rsa-sha256; d=subspace.kernel.org; s=arc-20240116;
+	t=1791447931; cv=none;
+ b=KLl0Y+Y7WQ2hHXwL/LhcbyvPaQgjIlJMj7PYJmHVpQOlqQFCaQEm2ePy9pnnxjk3VWuHndMGN/z2L9Z5NWV4woRV0DJidVvvIW4E+xZuDNrX3h2BnxT4i0Gm2+RWgV6AMQklwcDtMhQW0/g+GpRPGANVzfquXNBgAQHT1s5GrDo=
+ARC-Message-Signature: i=1; a=rsa-sha256; d=subspace.kernel.org;
+	s=arc-20240116; t=1791447931; c=relaxed/simple;
+	bh=ZaFNBI9fd7vodGbEU+jo7hQ4HNN89K1CXiQN6lAy+bQ=;
+	h=From:To:Cc:Subject:Date:Message-ID:MIME-Version;
+ b=Evwb1s6+VH4eN6IaISvsgI4HHJZ8FJDzx/QMdvrQS4w2LN8TsdUS68BQidT8wzAgU/lDuf3qdXVBPl343g57OI/FDdO3DujKj5w44VRaEX03duqNMd40KOUr61DDDP+k8VUTKNF/Txqpl9jgREp0YiNMndSQRm2zaExdREVdRMA=
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=naver.com;
+ spf=pass smtp.mailfrom=naver.com;
+ dkim=pass (2048-bit key) header.d=naver.com header.i=@naver.com
+ header.b=K7IvSy2A; arc=none smtp.client-ip=114.111.35.39
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=naver.com
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=naver.com
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=naver.com header.i=@naver.com
+ header.b="K7IvSy2A"
+Received: from cvsendbo009.nm ([10.112.18.55])
+  by cvsmtppost29.nm.naver.com with ESMTP id wvLPD6m+RJ+NRSJ9NmvMAA
+  for <linux-arm-msm@vger.kernel.org>;
+  Thu, 08 Oct 2026 08:25:27 -0000
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/simple; d=naver.com; s=s20171208;
+	t=1791447927; bh=ZaFNBI9fd7vodGbEU+jo7hQ4HNN89K1CXiQN6lAy+bQ=;
+	h=From:To:Subject:Date:Message-ID:From:Subject:Feedback-ID:
+	 X-Works-Security;
+	b=K7IvSy2AtKHHmxUke2+l9vyeIVLtlt9LoE274rcp7j4uu+XjQ0JvWElKJn9OYRK0Q
+	 KHhv6ex91KySgxHGx1jdi+dRMvvPtuGgr/Qn1j5zuQRNd/nwO9tl2G2se7xvdw4QaU
+	 Oc1NduyHDlgNnwtZS8J2hCg9epLmkBt96u2sVqZ0jrZRoN+TrL95ob5QKVZYH3VbCF
+	 nOt5S9TFahcJSRE1aFvhMZehiFhnaD5m4lW0NcJu+QnFH02p4eLI2pXrrP9O1GuhIw
+	 yNGYfKcMGSpqIVU/m+c1ZXC1luO7bVan8aeT4Vd5uBSHelo44DOADaEXe2dguv/l1V
+	 aTb7fTNEdqUrQ==
+X-Session-ID: whKhY+sxTCOwLYicnlopUw
+X-Works-Send-Opt: OlewpzGdjHmdKHFOMr39Ko3YKHmqjAudFqM9KqMqFxIYkEljxBmwjAg=
+X-Works-Smtp-Source: XqYwFAulFqJZ+HmXKoE9+6E=
+Received: from localhost.localdomain ([115.136.205.4])
+  by cvnsmtp005.nm.naver.com with ESMTP id whKhY+sxTCOwLYicnlopUw
+  for <multiple recipients>
+  (version=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384);
+  Thu, 08 Oct 2026 08:25:27 -0000
+From: Sung Byeongchan <tjdqudcks0424@naver.com>
+To: Manivannan Sadhasivam <mani@kernel.org>
+Cc: linux-arm-msm@vger.kernel.org,
+	netdev@vger.kernel.org
+Subject: [PATCH net] qrtr: make repeated lookups from one client idempotent
+Date: Thu,  8 Oct 2026 17:25:18 +0900
+Message-ID: <20261008082518.347350-1-tjdqudcks0424@naver.com>
+X-Mailer: git-send-email 2.43.0
+Precedence: bulk
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+MIME-Version: 1.0
+
+The QRTR name service counts every NEW_LOOKUP request as a new global row,
+even when one client repeats the same service and instance tuple. An
+unprivileged local socket can fill all 128 rows with duplicates and prevent
+an independent observer from registering a lookup.
+
+Reuse an existing tuple owned by the same node and port. Continue through
+the listing path so a repeated request retains its notification semantics
+without consuming another global row.
+
+An isolated AF_QIPCRTR test blocked an independent observer in all three
+baseline runs. The observer succeeded in all three patched runs. The
+127-row boundary, repeated-listing, and socket-close recovery controls
+retained their expected behavior.
+
+The demonstrated impact is bounded local cross-socket service denial. No
+memory corruption or privilege escalation was observed.
+
+This change was prepared with assistance from OpenAI Codex. I reviewed the
+source change, test results, and this commit message.
+
+Fixes: 5640227d9a21 ("net: qrtr: ns: Limit the maximum number of lookups")
+Assisted-by: OpenAI Codex
+Signed-off-by: Sung Byeongchan <tjdqudcks0424@naver.com>
+---
+ net/qrtr/ns.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/net/qrtr/ns.c b/net/qrtr/ns.c
+index bcb090ee79d49..ae0dc2474e5e9 100644
+--- a/net/qrtr/ns.c
++++ b/net/qrtr/ns.c
+@@ -547,6 +547,14 @@ static int ctrl_cmd_new_lookup(struct sockaddr_qrtr *from,
+ 	if (from->sq_node != qrtr_ns.local_node)
+ 		return -EINVAL;
+ 
++	list_for_each_entry(lookup, &qrtr_ns.lookups, li) {
++		if (lookup->sq.sq_node == from->sq_node &&
++		    lookup->sq.sq_port == from->sq_port &&
++		    lookup->service == service &&
++		    lookup->instance == instance)
++			goto notify;
++	}
++
+ 	if (qrtr_ns.lookup_count >= QRTR_NS_MAX_LOOKUPS) {
+ 		pr_err_ratelimited("QRTR client node exceeds max lookup limit!\n");
+ 		return -ENOSPC;
+@@ -562,6 +570,7 @@ static int ctrl_cmd_new_lookup(struct sockaddr_qrtr *from,
+ 	list_add_tail(&lookup->li, &qrtr_ns.lookups);
+ 	qrtr_ns.lookup_count++;
+ 
++notify:
+ 	memset(&filter, 0, sizeof(filter));
+ 	filter.service = service;
+ 	filter.instance = instance;

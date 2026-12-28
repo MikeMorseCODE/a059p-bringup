@@ -1,11 +1,13 @@
 #!/bin/busybox sh
-# 3a RAM initramfs: USB NCM network to the PC (172.16.42.1) + telnet shell.
+# A059P RAM initramfs: GS0 shell/rootfs, GS1 kernel log.
 /bin/busybox --install -s /bin
 mkdir -p /proc /sys /dev /sys/kernel/config /tmp
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t devtmpfs dev /dev
 mount -t configfs configfs /sys/kernel/config
+. /serial.sh
+[ ! -f /ram-check.sh ] || . /ram-check.sh
 echo "3a initramfs: waiting for the USB controller"
 for i in $(seq 30); do [ -n "$(ls /sys/class/udc 2>/dev/null)" ] && break; sleep 1; done
 G=/sys/kernel/config/usb_gadget/g1
@@ -22,23 +24,19 @@ echo "Nothing Phone 3a" > $G/strings/0x409/product
 echo ACM > $G/configs/c.1/strings/0x409/configuration
 ln -s $G/functions/acm.GS0 $G/configs/c.1/
 ln -s $G/functions/acm.GS1 $G/configs/c.1/
-ls /sys/class/udc | head -1 > $G/UDC
-sleep 2
-# clocal: open() must not wait for DTR/carrier, the PC script never raises it
-stty -F /dev/ttyGS0 raw -echo clocal
+gs0_open || exit 1
+ls /sys/class/udc | head -1 > "$G/UDC"
+gs1_start
 # rootfs from the PC (pmos3a/send-rootfs.py): "SIZE\n" then the tar.gz on the COM port
 mkdir -p /newroot /ram
 mount -t tmpfs -o size=6G tmpfs /ram
 echo "UDC: $(cat $G/UDC)  waiting for rootfs on the USB COM port..."
-# one open for the whole transfer: closing ttyGS0 between the size and the data loses bytes;
-# and termios resets on the last close, so set raw mode on this open fd, not with stty -F before
-exec 3< /dev/ttyGS0
-stty raw -echo -ixon -ixoff -icrnl -inlcr -istrip clocal <&3
-read -r SZ NOW <&3
+gs0_header
 # the PC sends its clock along: the PMIC RTC is read-only and the phone would start at 1970
 [ -n "$NOW" ] && date -s "@$NOW" >/dev/null
 echo "receiving $SZ bytes"
 head -c "$SZ" <&3 > /ram/rootfs
+[ ! -f /ram-check.sh ] || verify_rootfs || exec /return-bootloader
 echo "got $(stat -c %s /ram/rootfs) of $SZ bytes, md5 $(md5sum /ram/rootfs | cut -c1-12)"
 if [ "$(head -c 4 /ram/rootfs)" = hsqs ]; then
 	# squashfs (send-rootfs.py out/rootfs.sqfs): stays compressed in RAM, writes go to a tmpfs
@@ -60,8 +58,8 @@ fi
 	umount /sys/kernel/config 2>/dev/null
 	mkdir -p /newroot/dev /newroot/proc /newroot/sys
 	mount --bind /dev /newroot/dev; mount --bind /proc /newroot/proc; mount --bind /sys /newroot/sys
-	setsid chroot /newroot /bin/sh -i </dev/ttyGS0 >/dev/ttyGS0 2>&1 &
+	setsid chroot /newroot /bin/sh -i <&3 >&3 2>&1 &
 	exec sleep 3600
 }
 echo "rootfs failed"
-exec sh
+exec sh -i <&3 >&3 2>&1

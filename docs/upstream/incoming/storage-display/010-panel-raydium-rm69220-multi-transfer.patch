@@ -1,0 +1,164 @@
+From patchwork Thu Dec  3 05:10:11 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Hsieh Hung-En <hungen3108@gmail.com>
+X-Patchwork-Id: 15049205
+Received: from gabe.freedesktop.org (gabe.freedesktop.org [131.252.210.177])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id ED0F7606A322
+	for <dri-devel@archiver.kernel.org>; Thu,  3 Dec 2026 05:10:40 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=gmail.com header.i=@gmail.com
+ header.a=rsa-sha256 header.s=20260707 header.b=nXU4s0Es
+Received: from gabe.freedesktop.org (localhost [127.0.0.1])
+	by gabe.freedesktop.org (Postfix) with ESMTP id 58D4C10E16E;
+	Thu,  3 Dec 2026 05:10:35 +0000 (UTC)
+Received: from mail-pf1-f179.google.com (mail-pf1-f179.google.com
+ [209.85.210.179])
+ by gabe.freedesktop.org (Postfix) with ESMTPS id D0EF410E16E
+ for <dri-devel@lists.freedesktop.org>; Thu,  3 Dec 2026 05:10:29 +0000 (UTC)
+Received: by mail-pf1-f179.google.com with SMTP id
+ d2e1a72fcca58-8b271e573adso6068865b3a.2
+ for <dri-devel@lists.freedesktop.org>; Wed, 02 Dec 2026 21:10:29 -0800 (PST)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+ d=gmail.com; s=20260707; t=1796274629; x=1796879429;
+ darn=lists.freedesktop.org;
+ h=content-transfer-encoding:mime-version:references:in-reply-to
+ :message-id:date:subject:cc:to:from:from:to:cc:subject:date
+ :message-id:reply-to:content-type;
+ bh=iwTbBF1qBq8V7ennDDVaNzm0QM8H7XHfLab4ese/Ogc=;
+ b=nXU4s0EsSZJEuREtenhk0grwY0/RHEX1vK9G1ozAGnCU3B9qVYgQTRU00Ca0o48vSA
+ To7Y57bab2pZZQ6Fv52/RdwGwfQEoVA5YXGXnoQJbWy2Inr98nVDOsudx6P7tzwFx7NV
+ CCEBxad4N/U98qSPPXMJgm6AF/9mrCdjFPSN+nsujrblV3bcW5hzvuhr0KyvBJr6T3Im
+ JiBv+dIYp939ClSAB9a2Tm7E1O5E+uzOGCaHLfz4orhZBIPAVkhFakxz5encqtP8762Y
+ lXrHl4+BDwiYJnAMDL/kNYvHlYmsCZ+pyHk1AM5HyQo2Ysw/DJyHHjrhuJ7iBPv47c3Z
+ /5HQ==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+ d=1e100.net; s=20260707; t=1796274629; x=1796879429;
+ h=content-transfer-encoding:mime-version:references:in-reply-to
+ :message-id:date:subject:cc:to:from:x-gm-gg:x-gm-message-state:from
+ :to:cc:subject:date:message-id:reply-to:content-type;
+ bh=iwTbBF1qBq8V7ennDDVaNzm0QM8H7XHfLab4ese/Ogc=;
+ b=C8wRj1JNZCY/78JhgySKuHmxdb+F+o7R8FT+5e1c7uVNWoWf4TaXhCpoQF+3oXyWoS
+ SgBzvNQ2kfQM8pK8+ZUi89MXdVJuxgprAvL/3RjcGrlCHtTiWFklzDzxXDWNkDk5AU4I
+ eaeOraW76gqeCQAl6Pb4BS9617sDvzElOwxk8H2G1GbPbpIXFFEGNEMHi5ofel3nQSpv
+ TyCJwLSiQ6jGo6q80dzrqPLZ1uzdBdxEdlzrsG4quqS6/TK+Qec24j0x+2L/bHOUYNwF
+ Qta9EcKIS1PFBT6ItMDWUOow+PxSOeUViqMkCpT4O/vLcC53jn68jlF1dskmYiT2pCGf
+ JmQA==
+X-Forwarded-Encrypted: i=1;
+ AL+hErH3wvZtQArwAV2fzPOnILeRmtG2vOYaPHDnjcQtW52TJlPCyTAPusARWpNY59JrHCtQLmvVLCqiM8U=@lists.freedesktop.org
+X-Gm-Message-State: APuU4Z+sM281Ap3YGpv/nYIU9NZHVJZuMPioI4X3aLOo2DivzCqSkxgI
+ CLH6I+ooJRlGU+usTbevsPNP2+znQb3hVOD+ElmhnoZ2pqKNO98XxZQ4
+X-Gm-Gg: AZFdTZfbEDwkJixGlY97rz5gCEy0kPmFgFm3AyVW1vCwSsLvJtJ4Y+uZGYAVaYMwJ0h
+ 0HVYbFkurgFiq7wuJhg5kGi4akVJszihNB3uQMIEwCGCx7nbaxIABvY9y8VCUhTusUI2DXfElHs
+ 3trsxRM53QSdbDuoPPiTeJRNHMcBmIc98PguCmMRAs/hv3qIvp2WrEw5uG/h8oTQ8ourZvf34Du
+ UqB61vgi0I7i/ZSNSPEsgpSDbYGbSy8uddlZEv/Y/3KsgwWdiwnOQg4BAfNc/VOuctWGI7d0Zco
+ ICoz7adO7lzoaH0BwHc1SMZBWHbr4T4Yxb7+asYagFtmTHpveknAT1QvYX3bBZpXjxaqpahFASM
+ x3/pmuIPS7DbyWUYh4UKdjAVpz1yC5cms6mHu5pB/KDblWU1uYDngEPhmJB27db3ThRIoPEIaHW
+ jFYvEfWQVXlk46k4+fGGJvTZjAaqLx/KjLk4zd8b2KCy5SkSMlpGouX3BW5g9wffCoaDHC35RVA
+ GO0+XDofCpLv2b2l0Mlan8XocTqCKjq92MjqDCrX7Ttsi/4iLuqydeORHngWL3vV2S9mQaQZP5s
+ h5VnZ3DaowYnLexAUz1cfmSN6A8zD/f8rrv1dYwi3DLL678ru7j4aj4k+Rq6pgzlwRqFfgnlF7N
+ IOkmux+VKHjAHU4EwBzjxFgPBi/erOWPGvUJFZokdUg==
+X-Received: by 2002:a05:6300:6d8a:20b0:409:7f7a:2933 with SMTP id
+ adf61e73a8af0-4097f7a29aemr18830372637.19.1796274629318;
+ Wed, 02 Dec 2026 21:10:29 -0800 (PST)
+Received: from NB150512.ADVANTECH.CORP (180-177-145-62.dynamic.kbronet.com.tw.
+ [180.177.145.62]) by smtp.gmail.com with ESMTPSA id
+ d2e1a72fcca58-8c87077fe3fsm23721870b3a.4.2026.12.02.21.10.26
+ (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+ Wed, 02 Dec 2026 21:10:29 -0800 (PST)
+From: Hsieh Hung-En <hungen3108@gmail.com>
+To: neil.armstrong@linaro.org, jesszhan0024@gmail.com, dianders@chromium.org,
+ akoskovich@pm.me, luca.weiss@fairphone.com
+Cc: dmitry.baryshkov@oss.qualcomm.com, maarten.lankhorst@linux.intel.com,
+ mripard@kernel.org, tzimmermann@suse.de, airlied@gmail.com,
+ simona@ffwll.ch, dri-devel@lists.freedesktop.org,
+ linux-kernel@vger.kernel.org, Hsieh Hung-En <hungen3108@gmail.com>
+Subject: [PATCH 3/3] drm/panel: raydium-rm69220: Use mipi_dsi_*_multi() in
+ prepare()
+Date: Thu,  3 Dec 2026 13:10:11 +0800
+Message-ID: <20261203051011.447841-4-hungen3108@gmail.com>
+X-Mailer: git-send-email 2.43.0
+In-Reply-To: <20261203051011.447841-1-hungen3108@gmail.com>
+References: <20261203051011.447841-1-hungen3108@gmail.com>
+X-Archived-By: <archiver.kernel.org>
+MIME-Version: 1.0
+X-BeenThere: dri-devel@lists.freedesktop.org
+X-Mailman-Version: 2.1.29
+Precedence: list
+List-Id: Direct Rendering Infrastructure - Development
+ <dri-devel.lists.freedesktop.org>
+List-Archive: <https://lists.freedesktop.org/archives/dri-devel>
+List-Post: <mailto:dri-devel@lists.freedesktop.org>
+List-Help: <mailto:dri-devel-request@lists.freedesktop.org?subject=help>
+List-Subscribe: <https://lists.freedesktop.org/mailman/listinfo/dri-devel>,
+ <mailto:dri-devel-request@lists.freedesktop.org?subject=subscribe>
+Sender: "dri-devel" <dri-devel-bounces@lists.freedesktop.org>
+X-Spam-Status: No, score=-15.8 required=3.0 tests=BAYES_00,DKIM_SIGNED,
+	DKIM_VALID,DKIM_VALID_AU,FREEMAIL_FORGED_FROMDOMAIN,FREEMAIL_FROM,
+	HEADER_FROM_DIFFERENT_DOMAINS,INCLUDES_CR_TRAILER,INCLUDES_PATCH,
+	MAILING_LIST_MULTI,SPF_HELO_NONE,SPF_PASS,USER_AGENT_GIT
+	autolearn=unavailable autolearn_force=no version=4.0.1
+X-Spam-Checker-Version: SpamAssassin 4.0.1 (2024-03-26) on
+	aws-us-west-2-korg-listserv-alma10-1
+
+Replace the deprecated mipi_dsi_picture_parameter_set() call in
+raydium_rm69220_prepare() with mipi_dsi_picture_parameter_set_multi(),
+as suggested in Documentation/gpu/todo.rst. Also convert the subsequent
+mipi_dsi_compression_mode() and msleep(28) calls to
+mipi_dsi_compression_mode_multi() and mipi_dsi_msleep() so the whole
+DSC setup sequence shares one mipi_dsi_multi_context and a single
+error check.
+
+The _multi() helpers log transfer errors automatically, removing the
+need for the manual dev_err() calls. As before, the 28ms delay is
+skipped on failure. The command sequence and error cleanup path are
+unchanged.
+
+Signed-off-by: Hsieh Hung-En <hungen3108@gmail.com>
+---
+ drivers/gpu/drm/panel/panel-raydium-rm69220.c | 18 ++++++------------
+ 1 file changed, 6 insertions(+), 12 deletions(-)
+
+diff --git a/drivers/gpu/drm/panel/panel-raydium-rm69220.c b/drivers/gpu/drm/panel/panel-raydium-rm69220.c
+index 3030f8b89760..ce680fb38798 100644
+--- a/drivers/gpu/drm/panel/panel-raydium-rm69220.c
++++ b/drivers/gpu/drm/panel/panel-raydium-rm69220.c
+@@ -218,6 +218,7 @@ static int raydium_rm69220_off(struct raydium_rm69220 *ctx)
+ static int raydium_rm69220_prepare(struct drm_panel *panel)
+ {
+ 	struct raydium_rm69220 *ctx = to_raydium_rm69220(panel);
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
+ 	struct device *dev = &ctx->dsi->dev;
+ 	struct drm_dsc_picture_parameter_set pps;
+ 	int ret;
+@@ -237,20 +238,13 @@ static int raydium_rm69220_prepare(struct drm_panel *panel)
+ 	}
+ 
+ 	drm_dsc_pps_payload_pack(&pps, &ctx->dsc);
++	mipi_dsi_picture_parameter_set_multi(&dsi_ctx, &pps);
++	mipi_dsi_compression_mode_multi(&dsi_ctx, true);
++	mipi_dsi_msleep(&dsi_ctx, 28);
+ 
+-	ret = mipi_dsi_picture_parameter_set(ctx->dsi, &pps);
+-	if (ret < 0) {
+-		dev_err(dev, "failed to transmit PPS: %d\n", ret);
+-		goto err;
+-	}
+-
+-	ret = mipi_dsi_compression_mode(ctx->dsi, true);
+-	if (ret < 0) {
+-		dev_err(dev, "failed to enable compression mode: %d\n", ret);
++	ret = dsi_ctx.accum_err;
++	if (ret)
+ 		goto err;
+-	}
+-
+-	msleep(28);
+ 
+ 	return 0;
+ 

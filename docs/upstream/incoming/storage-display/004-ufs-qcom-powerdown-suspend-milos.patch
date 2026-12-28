@@ -1,0 +1,116 @@
+From patchwork Mon Oct  5 17:02:06 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Alexander Koskovich <AKoskovich@pm.me>
+X-Patchwork-Id: 14868420
+Received: from mail-24416.protonmail.ch (mail-24416.protonmail.ch
+ [109.224.244.16])
+	(using TLSv1.2 with cipher ECDHE-RSA-AES256-GCM-SHA384 (256/256 bits))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id D8A8830B529
+	for <linux-arm-msm@vger.kernel.org>; Mon,  5 Oct 2026 17:02:19 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.client-ip=109.224.244.16
+ARC-Seal: i=1; a=rsa-sha256; d=subspace.kernel.org; s=arc-20240116;
+	t=1791219741; cv=none;
+ b=kZHwwmywIiA77LPh4/oJ17hPvyqx4O2j0BG7drjZUkqf+xj9y222Q58SGnUddh06SmJm88jOjzjPdT+F1xf+fGwFjgo+C1GwzSgBiszNe7TVGUar/Wh3OzdxBe2n10b0jkrUXQVCX64NzfTHxyUvpun9kEgl5uPeitn1777ivNA=
+ARC-Message-Signature: i=1; a=rsa-sha256; d=subspace.kernel.org;
+	s=arc-20240116; t=1791219741; c=relaxed/simple;
+	bh=t/yEb69NqJwxXnY2yzDPMyvnZIr+lmNinV/kM6eADoc=;
+	h=Date:To:From:Cc:Subject:Message-ID:MIME-Version:Content-Type;
+ b=HXzURK/dFq/wWgs+Cq0aoLZlg7jJr4RJy2IfBj0O4jShcl5UX6FBgeNM8lDuyUeCO1eFecsHhIz5CBjoYJm5LdEEiatSTMfu4AdQ06nfiIy3Nhhbs8de6riO2A+nlI6l4neIPBwMxtXzALEsx9D/RXICz7QJJ+o9yP5JAtGLIRQ=
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+ dmarc=pass (p=quarantine dis=none) header.from=pm.me;
+ spf=pass smtp.mailfrom=pm.me;
+ dkim=pass (2048-bit key) header.d=pm.me header.i=@pm.me header.b=iHpcz3Jd;
+ arc=none smtp.client-ip=109.224.244.16
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=quarantine dis=none) header.from=pm.me
+Authentication-Results: smtp.subspace.kernel.org; spf=pass smtp.mailfrom=pm.me
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=pm.me header.i=@pm.me header.b="iHpcz3Jd"
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=pm.me;
+	s=protonmail3; t=1791219731; x=1791478931;
+	bh=t/yEb69NqJwxXnY2yzDPMyvnZIr+lmNinV/kM6eADoc=;
+	h=Date:To:From:Cc:Subject:Message-ID:Feedback-ID:From:To:Cc:Date:
+	 Subject:Reply-To:Feedback-ID:Message-ID:BIMI-Selector;
+	b=iHpcz3Jd7cuaTlXtlgEFIdxXp75oLf09jOLK+Z5B9oJEcnkip6yFmjCqzU3spAh+s
+	 isNGiJKpK7FMEkqV9L6lxvJyEarjcB3Qwpx9TDU/L6gSO4yWwSn5TdJD43LNL24Xhj
+	 ELFRiT+i7Oh/AYhwMUwd/79XPqXIhZkxI/geG7Oz3+FX5xnotAMqtfuyIgnnyMlE9q
+	 COPg5vlL43jE6hmU0FBIgx3J5Sr6iWLXszcgdxv7yGxWtoWgDFTJ+c1B8ezvvMFjVN
+	 MKqzs5C6wuWPsu2JNkxYrPkdcpvVNkgJ6gxeB6CAOH5hxSPn2paNbu1dU3yNB2XQGn
+	 55smCSXyd70lg==
+Date: Mon, 05 Oct 2026 17:02:06 +0000
+To: Manivannan Sadhasivam <mani@kernel.org>,
+ "James E.J. Bottomley" <James.Bottomley@HansenPartnership.com>,
+ "Martin K. Petersen" <mkp@kernel.org>,
+ Abel Vesa <abel.vesa@oss.qualcomm.com>,
+ Konrad Dybcio <konrad.dybcio@oss.qualcomm.com>,
+ Luca Weiss <luca.weiss@fairphone.com>,
+ Bjorn Andersson <andersson@kernel.org>,
+ Dmitry Baryshkov <dmitry.baryshkov@oss.qualcomm.com>
+From: Alexander Koskovich <akoskovich@pm.me>
+Cc: linux-arm-msm@vger.kernel.org, linux-scsi@vger.kernel.org,
+ linux-kernel@vger.kernel.org, Alexander Koskovich <akoskovich@pm.me>
+Subject: [PATCH] scsi: ufs: qcom: Power down UFS during system suspend on
+ Milos
+Message-ID: <20261005-milos-ufs-suspend-v1-1-a6f8b89d5b63@pm.me>
+Feedback-ID: 37836894:user:proton
+X-Pm-Message-ID: ce9a58eb4e9744b4aff0606b7f060f3d44db0ca5
+Precedence: bulk
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+MIME-Version: 1.0
+
+On Milos the UFS PHY GDSC is turned off on every system suspend and the
+PHY loses its register state, so exiting hibern8 on resume fails:
+
+ufshcd-qcom 1d84000.ufshc: pwr ctrl cmd 0x18 with (MIBattribute 0x0, mode 0x0) failed, host upmcrs:0x5
+ufshcd-qcom 1d84000.ufshc: ufshcd_uic_hibern8_exit: hibern8 exit failed. ret = 5
+ufshcd-qcom 1d84000.ufshc: __ufshcd_wl_resume: hibern8 exit failed 5
+
+Set no_phy_retention so the controller and device are powered down
+during system suspend and the link is brought up again on resume.
+
+Fixes: 04bb37433330 ("arm64: dts: qcom: milos: Add UFS nodes")
+Signed-off-by: Alexander Koskovich <akoskovich@pm.me>
+Tested-by: Jorijn van der Graaf <jorijnvdgraaf@catcrafts.net>
+---
+ drivers/ufs/host/ufs-qcom.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+
+---
+base-commit: bf1ee2bd5c2da8992f33c8950ef194aaff74ed6c
+change-id: 20261005-milos-ufs-suspend-7dd7439543a6
+
+Best regards,
+--  
+Alexander Koskovich <akoskovich@pm.me>
+
+diff --git a/drivers/ufs/host/ufs-qcom.c b/drivers/ufs/host/ufs-qcom.c
+index 7e6cb6dc42d1..e979850c05cb 100644
+--- a/drivers/ufs/host/ufs-qcom.c
++++ b/drivers/ufs/host/ufs-qcom.c
+@@ -3033,6 +3033,10 @@ static void ufs_qcom_remove(struct platform_device *pdev)
+ 		platform_device_msi_free_irqs_all(hba->dev);
+ }
+ 
++static const struct ufs_qcom_drvdata ufs_qcom_milos_drvdata = {
++	.no_phy_retention = true,
++};
++
+ static const struct ufs_qcom_drvdata ufs_qcom_sm8550_drvdata = {
+ 	.quirks = UFSHCD_QUIRK_BROKEN_LSDBS_CAP,
+ 	.no_phy_retention = true,
+@@ -3044,6 +3048,7 @@ static const struct ufs_qcom_drvdata ufs_qcom_sa8255p_drvdata = {
+ 
+ static const struct of_device_id ufs_qcom_of_match[] __maybe_unused = {
+ 	{ .compatible = "qcom,ufshc" },
++	{ .compatible = "qcom,milos-ufshc", .data = &ufs_qcom_milos_drvdata },
+ 	{ .compatible = "qcom,sm8550-ufshc", .data = &ufs_qcom_sm8550_drvdata },
+ 	{ .compatible = "qcom,sm8650-ufshc", .data = &ufs_qcom_sm8550_drvdata },
+ 	{ .compatible = "qcom,sa8255p-ufshc", .data = &ufs_qcom_sa8255p_drvdata },

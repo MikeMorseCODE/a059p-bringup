@@ -1,0 +1,13 @@
+# Kernel patches for the RAM boot image, applied in order on BASE_COMMIT.
+# Paths are relative to the repository root. Append new ones after the board
+# override. scripts/build-ram-boot.sh stops on the first that does not apply.
+docs/upstream/incoming/power/pd-charger/20260820-02-typec-disable-cc-debounce-on-stop.patch
+docs/upstream/incoming/power/fuel-gauge/20260727-02-battmgr-terminate-fw-strings.patch
+docs/upstream/incoming/power/fuel-gauge/20260731-03-battmgr-uaf-on-remove.patch
+docs/upstream/incoming/power/fuel-gauge/20261007-05-battmgr-usb-input-current-limit.patch
+docs/upstream/incoming/power/fuel-gauge/20261012-07-battmgr-usb-adap-type.patch
+docs/upstream/incoming/power/fuel-gauge/20261013-08-battmgr-notify-supplies-online.patch
+docs/upstream/incoming/power/fuel-gauge/20261118-15-battmgr-negative-temperature.patch
+docs/upstream/incoming/power/battery-thermal/20260722-01-adc-tm5-gen3-pmic5-gen3-support.patch
+probe/nura-frogger-milos-7.2.patch
+0001-arm64-dts-qcom-milos-enable-ufs.patch

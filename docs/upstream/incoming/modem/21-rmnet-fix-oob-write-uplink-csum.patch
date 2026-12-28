@@ -1,0 +1,230 @@
+From patchwork Mon Dec 28 12:15:30 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Minjun Choi <sbfmt06@gmail.com>
+X-Patchwork-Id: 15130156
+X-Patchwork-Delegate: kuba@kernel.org
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.remote-ip=209.85.210.171
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1798460168;
+	b=VtuwYL/KkzLLAlioganE32Hv7HRot88ihE+gO3IdbF0aaG9i7vI+QGvtOACEgmjFa8pU
+	 MMRdPPtL0hA7xT0YmFWBA00BrPbbbVfx1wlDByMReJgMpnzp5Bo0sULX2unH/w4Ekdtoh
+	 sdusVrYkFrFI3teH99d8Ml0Kg6FDUu63ld6ccUuYnrh38pAQuYbL644LSWHmcr/7EhNRq
+	 ynaiq47Uol7aFGXgrDLR4BLwgo6BGLbAjVgPUj0M73UT/jAWFy0Y9DJno3uW0dRe/yl7Y
+	 EGwq0GZ3aclk/KGmU3F3o7BxvCiEuNLw2vslVKGIfwVpM9L6QHZye3Wcf164NwJALBQ==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1798460168;
+	h=DMARC-Filter:Received:DKIM-Signature:X-Google-DKIM-Signature:
+	 X-Forwarded-Encrypted:X-Gm-Message-State:X-Gm-Gg:X-Received:Received:
+	 From:To:Cc:Subject:Date:Message-ID:X-Mailer:MIME-Version:
+	 Content-Transfer-Encoding;
+	bh=JMRbjZ4b2PRiN4XcOdYSvFZxLqF37NyxUp82/N4yHMQ=;
+	b=zbMQrtxy9HRrLk1QvDudhsL1owRZ2g2D9j1zY/Y8hiW1uUnRs/dUyhCQqidT8FexXBhv
+	 YLGGNI8Jrax6PmBOI6rMf5bOBoyKjQAYA9mLiAK9sC46PFkAjA1hGDc17saPpuLwk15jx
+	 56+3WxZp4MUSjPOjwheUpopXBb8+jE2w4Wuj0WfpStTtjfHad9baYohzaAuPKby/mSWLR
+	 No6K9ZwtJtKwUGS4zLdvEn4ji5JxCimW35yQ2C+rPtahPpx3yGmSnRMqrzWwk0KVKgXhi
+	 OVzuuMijT/D3ASIcR85HdA5QatsPHfjTXvLcb+PfyKDzv6ibUPhnBXzx+8p0Q1+iHog==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+	dmarc=pass header.from=gmail.com;
+	spf=pass smtp.mailfrom=gmail.com;
+	dkim=pass header.d=gmail.com header.i=@gmail.com header.a=rsa-sha256
+ header.s=20260707 header.b=wtdmpgZZ;
+	arc=none smtp.remote-ip=209.85.210.171
+Received: from mail-pf1-f171.google.com (mail-pf1-f171.google.com
+ [209.85.210.171])
+	(using TLSv1.3 with cipher TLS_AES_128_GCM_SHA256 (128/128 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id CEE35606A682
+	for <netdev@vger.kernel.org>; Mon, 28 Dec 2026 12:16:07 +0000 (UTC)
+DMARC-Filter: OpenDMARC Filter v1.4.2 smtp.subspace.kernel.org CEE35606A682
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=gmail.com
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=gmail.com
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=gmail.com header.i=@gmail.com
+ header.a=rsa-sha256 header.s=20260707 header.b=wtdmpgZZ
+Received: by mail-pf1-f171.google.com with SMTP id
+ d2e1a72fcca58-8f2a3f8942aso806858b3a.1
+        for <netdev@vger.kernel.org>; Mon, 28 Dec 2026 04:16:07 -0800 (PST)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=gmail.com; s=20260707; t=1798460167; x=1799064967;
+ darn=vger.kernel.org;
+        h=content-transfer-encoding:mime-version:message-id:date:subject:cc
+         :to:from:from:to:cc:subject:date:message-id:reply-to:content-type;
+        bh=JMRbjZ4b2PRiN4XcOdYSvFZxLqF37NyxUp82/N4yHMQ=;
+        b=wtdmpgZZXMGtYHHmurzetGPpP5YseFKcd+uTH0x0Lbu6N7wWJLYdAR0t6nrivGg2gm
+         p1NL+yhAa1tkCDy5w6OA8bkIP4k/GkNhOinkUmsCVFNaov2rLo/iihpz3i8i/fvkjhEO
+         Z73ZzceOM5xMODfoAaVK0QpW9527dFSH4b8XaIRd0lzHuHoGP6IIOmn0mdSToZcgeDCt
+         5RKApRkMCshqmFGl63P+nGjEO4ymbXX9/ceRCrE1mDiRGxHvIbp0rn7Fygu2gWkLflnI
+         Yh6xJvPA+kdsWmN7OfQH4c0lrBACofOBaeh9qJIYXDDp9AvM+T/6QQhKGTK+Byr+G8Jt
+         1KQg==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20260707; t=1798460167; x=1799064967;
+        h=content-transfer-encoding:mime-version:message-id:date:subject:cc
+         :to:from:x-gm-gg:x-gm-message-state:from:to:cc:subject:date
+         :message-id:reply-to:content-type;
+        bh=JMRbjZ4b2PRiN4XcOdYSvFZxLqF37NyxUp82/N4yHMQ=;
+        b=z5qvednkqiEE2o8iQE98ja3vzYtSWWXULo3iOfm6ugK7d6X23D/BDSeK7pXU1gcXat
+         rDDiNnfqgPo4AJfTznR1cC0ccbqn6mWV0kOJKfiT/iPpo9zQ8Vcl2VJEHgI3fu6l+Eoy
+         WPbiAFeDVD/kJuVOB1DgsSCctjWDN8qO9XBFzAK8mTRL4uNInvMAUFhdk9Q8Qt1NFbvw
+         ZUeUIpcOaZ4oIBcRcyCIsbKhnkk6LGVTT+k96Y3rN76Q9WrAdTHiJqJdF2yKcuVAVF4g
+         zdEh/0uIKWjkv8baGVMM92Dh1XNeHayyNXjxprCk/vs3jtKhjbT5ZLu5xeBP0XSzDvHF
+         uniQ==
+X-Forwarded-Encrypted: i=1;
+ AL+hErGqQ23V7OOFkPFZbEqLtQTDNNhWGsbxdelvTBAWaUiz1eRV/SYjBa1mhIFJTjbB+p/sDeedPxM=@vger.kernel.org
+X-Gm-Message-State: AB4q+uGDAhuVPMloiLnwYyyKpe0yS6WQR7YXoJsaq0bGUzRzK4biBIPU
+	EM2/xcTRCQIv5OAtqHlpHLkrkbpKmBYgReR4x3VSILp8hIMJT/yxisQl
+X-Gm-Gg: AZFdTZe4S3+pBiIxdeASA7FTlHqfxbByyJEBF3A5TTRBFGyznbU/vnMZsTPOVyLqLJl
+	X6aJkx9RlqZNGEU5UP/6t14lPCBJi2bQ0ZGsUKN0DAIuUUA4E42+WEbrXBWvEsnG2zBkT2E/QML
+	JAvUSP1E0nSuABtCAr/R8CG9Y/M1RmTiSrehiqUjjylPJr2SikmckoBQXIAv9/pGwuyiNnwIclG
+	DUVT02zVAIH9BmXeJgfcjKPA55jNAlEDwYDPeOLvkwFUfQy5zv8gLy6N71FfdUUHlmb5KHiiDIt
+	7P/KmpC6eYDdUVrHUaO2V9UguW2Bk6zafGyayhA5x7DbQmtw+M/fCVu+wAiQDPXDEiKGx4caq6n
+	IklWMVKPNVWer4IMf4pce9vAc1Kkjee/7EqvYEzLs3oMFz672kmJ+8HENX+Jr9j9jL8zwuj/iNh
+	eAs/NEU8oE1/pVVd9loyTBydjnS/TZCRUYp7CU/t9QxhTOvWfZjyu/Mz6+S/ERJD2ekA0Kgh+yM
+	A95Mn+jS6kCD5Ty2bm2Ev0vtKg/9Pmx1QkOfZpdHialRLpjkW74bDn8o8iObHnpaD+K/Ss2UyR8
+	kH+vuc3VkAz4wIUKH9ghgEBoWqsPdo+oWsrPIbVMDgDfOZUm+jhmXsY0LbeF1OjMUA==
+X-Received: by 2002:a17:903:1c3:b0:2f7:31f2:4816 with SMTP id
+ d9443c01a7336-2f772325dd3mr175491845ad.38.1798460166999;
+        Mon, 28 Dec 2026 04:16:06 -0800 (PST)
+Received: from WIN-3OK2JT0I48R ([124.56.48.153])
+        by smtp.gmail.com with ESMTPSA id
+ d9443c01a7336-2f58a212449sm181495115ad.25.2026.12.28.04.16.03
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Mon, 28 Dec 2026 04:16:06 -0800 (PST)
+From: Minjun Choi <sbfmt06@gmail.com>
+To: Subash Abhinov Kasiviswanathan
+ <subash.a.kasiviswanathan@oss.qualcomm.com>,
+	Sean Tranchetti <sean.tranchetti@oss.qualcomm.com>
+Cc: Andrew Lunn <andrew+netdev@lunn.ch>,
+	"David S . Miller" <davem@davemloft.net>,
+	Eric Dumazet <edumazet@kernel.org>,
+	Jakub Kicinski <kuba@kernel.org>,
+	Paolo Abeni <pabeni@redhat.com>,
+	Simon Horman <horms@kernel.org>,
+	netdev@vger.kernel.org,
+	Minjun Choi <sbfmt06@gmail.com>,
+	stable@vger.kernel.org
+Subject: [PATCH net] net: qualcomm: rmnet: fix out-of-bounds write in uplink
+ checksum offload
+Date: Mon, 28 Dec 2026 21:15:30 +0900
+Message-ID: <20261228121530.1107-1-sbfmt06@gmail.com>
+X-Mailer: git-send-email 2.56.1.windows.2
+X-Mailing-List: netdev@vger.kernel.org
+List-Id: <netdev.vger.kernel.org>
+List-Post: <mailto:netdev@vger.kernel.org>
+List-Help: <mailto:netdev+help@vger.kernel.org>
+List-Subscribe: <mailto:netdev+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:netdev+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:netdev+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+X-Patchwork-Delegate: kuba@kernel.org
+
+With MAPv4 uplink checksum offload, rmnet inverts the transport checksum
+field in the packet. It looks for the field behind the IP header, with the
+header length from the packet, and does not check that the field is still
+in the linear data. A packet from a tap device with a virtio_net_hdr can
+have any header length, so rmnet can be made to invert two bytes in struct
+skb_shared_info.
+
+If that is nr_frags, it goes from 0 to 255, and skb_release_data() releases
+whatever is in frags[], which is not initialized:
+
+  BUG: kernel NULL pointer dereference, address: 0000000000000008
+  RIP: 0010:skb_release_data+0xc8/0x200
+   consume_skb
+   dummy_xmit
+   dev_hard_start_xmit
+   __dev_queue_xmit
+   rmnet_egress_handler
+   rmnet_vnd_start_xmit
+  Kernel panic - not syncing: Fatal exception in interrupt
+
+An unprivileged user can do this in a user and network namespace, with
+rmnet on top of a dummy device.
+
+Use csum_start and csum_offset instead. They were checked when the checksum
+was requested, and for packets from the stack they point to the same field.
+
+The bug was found, and this fix and changelog were written, with the help
+of an AI assistant (Claude). It was tested in QEMU on x86-64, not with
+Qualcomm hardware: the reproducer does not crash the kernel anymore, and
+valid IPv4 and IPv6 packets with TCP and UDP are sent as before.
+
+Fixes: 5eb5f8608ef1 ("net: qualcomm: rmnet: Add support for TX checksum offload")
+Cc: stable@vger.kernel.org
+Signed-off-by: Minjun Choi <sbfmt06@gmail.com>
+---
+The reproducer is not posted here, I send it to the maintainers separately.
+ .../ethernet/qualcomm/rmnet/rmnet_map_data.c  | 34 ++++++-------------
+ 1 file changed, 10 insertions(+), 24 deletions(-)
+
+diff --git a/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c b/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c
+index e4867e5829c..03ee595d6a1 100644
+--- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c
++++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c
+@@ -164,16 +164,16 @@ rmnet_map_ipv6_dl_csum_trailer(struct sk_buff *skb,
+ }
+ #endif
+ 
+-static void rmnet_map_complement_ipv4_txporthdr_csum_field(struct iphdr *ip4h)
++/* The hardware wants the pseudo header checksum inverted. Don't look for it
++ * with the header length in the packet, that can point past the data.
++ */
++static void rmnet_map_complement_csum_field(struct sk_buff *skb, u8 protocol)
+ {
+-	void *txphdr;
+-	u16 *csum;
+-
+-	txphdr = (void *)ip4h + ip4h->ihl * 4;
++	__sum16 *csum;
+ 
+-	if (ip4h->protocol == IPPROTO_TCP || ip4h->protocol == IPPROTO_UDP) {
+-		csum = (u16 *)rmnet_map_get_csum_field(ip4h->protocol, txphdr);
+-		*csum = ~(*csum);
++	if (protocol == IPPROTO_TCP || protocol == IPPROTO_UDP) {
++		csum = (__sum16 *)(skb_checksum_start(skb) + skb->csum_offset);
++		*csum = ~*csum;
+ 	}
+ }
+ 
+@@ -194,24 +194,10 @@ rmnet_map_ipv4_ul_csum_header(struct iphdr *iphdr,
+ 
+ 	skb->ip_summed = CHECKSUM_NONE;
+ 
+-	rmnet_map_complement_ipv4_txporthdr_csum_field(iphdr);
++	rmnet_map_complement_csum_field(skb, iphdr->protocol);
+ }
+ 
+ #if IS_ENABLED(CONFIG_IPV6)
+-static void
+-rmnet_map_complement_ipv6_txporthdr_csum_field(struct ipv6hdr *ip6h)
+-{
+-	void *txphdr;
+-	u16 *csum;
+-
+-	txphdr = ip6h + 1;
+-
+-	if (ip6h->nexthdr == IPPROTO_TCP || ip6h->nexthdr == IPPROTO_UDP) {
+-		csum = (u16 *)rmnet_map_get_csum_field(ip6h->nexthdr, txphdr);
+-		*csum = ~(*csum);
+-	}
+-}
+-
+ static void
+ rmnet_map_ipv6_ul_csum_header(struct ipv6hdr *ipv6hdr,
+ 			      struct rmnet_map_ul_csum_header *ul_header,
+@@ -229,7 +215,7 @@ rmnet_map_ipv6_ul_csum_header(struct ipv6hdr *ipv6hdr,
+ 
+ 	skb->ip_summed = CHECKSUM_NONE;
+ 
+-	rmnet_map_complement_ipv6_txporthdr_csum_field(ipv6hdr);
++	rmnet_map_complement_csum_field(skb, ipv6hdr->nexthdr);
+ }
+ #else
+ static void
