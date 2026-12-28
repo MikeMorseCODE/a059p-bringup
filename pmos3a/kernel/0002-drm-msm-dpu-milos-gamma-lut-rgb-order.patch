@@ -1,29 +1,46 @@
-drm/msm/dpu: milos gamma LUT channel order is R, G, B
+drm/msm/dpu: scope RGB gamma LUT order to Nothing Phone (3a)
 
-KWin's night light (GAMMA_LUT) turned the screen blue on the Nothing Phone (3a).
+KWin night light was reported blue on Asteroids. Keep the experimental
+RGB mapping local to this board and preserve the existing GBR order elsewhere.
 ---
---- a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c	2026-10-29 16:10:28.759532035 +0300
-+++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c	2026-10-29 16:10:29.196994540 +0300
-@@ -829,14 +829,18 @@
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
+@@ -8,4 +8,5 @@
+ 
+ #define pr_fmt(fmt)	"[drm:%s:%d] " fmt, __func__, __LINE__
++#include <linux/of.h>
+ #include <linux/sort.h>
+ #include <linux/debugfs.h>
+@@ -822,4 +823,5 @@
+ 	int i;
+ 	u32 val_even, val_odd;
++	u32 *red = gc_lut->c2, *green = gc_lut->c0, *blue = gc_lut->c1;
+ 
+ 	lut = (struct drm_color_lut *)state->gamma_lut->data;
+@@ -827,4 +829,11 @@
+ 	if (!lut)
+ 		return;
++
++	/* Asteroids uses RGB instead of the default GBR table order. */
++	if (of_machine_is_compatible("nothing,asteroids")) {
++		red = gc_lut->c0;
++		green = gc_lut->c1;
++		blue = gc_lut->c2;
++	}
  
  	/* Pack 1024 10-bit entries in 512 32-bit registers */
- 	for (i = 0; i < PGC_TBL_LEN; i++) {
-+		/*
-+		 * milos (DPU 10.2): the GC tables are c0 = red, c1 = green, c2 = blue; the green,
-+		 * blue, red order of older DPUs turned KWin's night light blue
-+		 */
-+		val_even = drm_color_lut_extract(lut[i * 2].red, 10);
-+		val_odd = drm_color_lut_extract(lut[i * 2 + 1].red, 10);
-+		gc_lut->c0[i] = val_even | (val_odd << 16);
+@@ -832,11 +841,11 @@
  		val_even = drm_color_lut_extract(lut[i * 2].green, 10);
  		val_odd = drm_color_lut_extract(lut[i * 2 + 1].green, 10);
 -		gc_lut->c0[i] = val_even | (val_odd << 16);
-+		gc_lut->c1[i] = val_even | (val_odd << 16);
++		green[i] = val_even | (val_odd << 16);
  		val_even = drm_color_lut_extract(lut[i * 2].blue, 10);
  		val_odd = drm_color_lut_extract(lut[i * 2 + 1].blue, 10);
 -		gc_lut->c1[i] = val_even | (val_odd << 16);
--		val_even = drm_color_lut_extract(lut[i * 2].red, 10);
--		val_odd = drm_color_lut_extract(lut[i * 2 + 1].red, 10);
- 		gc_lut->c2[i] = val_even | (val_odd << 16);
++		blue[i] = val_even | (val_odd << 16);
+ 		val_even = drm_color_lut_extract(lut[i * 2].red, 10);
+ 		val_odd = drm_color_lut_extract(lut[i * 2 + 1].red, 10);
+-		gc_lut->c2[i] = val_even | (val_odd << 16);
++		red[i] = val_even | (val_odd << 16);
  	}
  
