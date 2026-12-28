@@ -3,7 +3,7 @@
 Tooling and development work for mainline Linux / postmarketOS on the **Nothing Phone (3a) Pro** (`A059P`, Qualcomm SM7635 / "Milos").
 
 > [!WARNING]
-> **Experimental — NOT BOOT-READY.** A mainline kernel Image, A059P device tree, and initial initramfs have been built on the host, but no successful mainline Linux boot has been demonstrated on the phone. Compilation and schema validation do not establish runtime hardware support.
+> **Experimental — RAM-boot bring-up only; not an installable or daily-use system.** Mainline Linux has been booted on A059P to an initramfs/test shell using both the released reference kernel and a kernel built from source by this repository's CI workflow. The RAM-boot path has also demonstrated the framebuffer console, USB serial shell, and read-only enumeration of the six UFS LUNs. This does not establish a complete, reliable postmarketOS installation, full phone hardware support, or a verified persistent boot chain. Do not flash these experimental artifacts.
 
 **Current development status:** [DEVELOPMENT-STATUS.md](DEVELOPMENT-STATUS.md)
 
@@ -19,7 +19,7 @@ Tooling and development work for mainline Linux / postmarketOS on the **Nothing 
 | Milestone 7 reproducibility | Final clean-checkout rebuild and matching hash record pending |
 | Milestone 8 UFS dependency audit | **Probed on hardware: UFS binds, six LUNs and GPT enumerate, no probe defer.** Working image: release `probe-2026-12-28` |
 | Bootloader handoff / recovery | Not yet verified on this device |
-| Mainline Linux boot on A059P | Kernel boots to initramfs on hardware via the released reference kernel and via the CI-built kernel. CI builds a RAM-only `boot.img` on every push; see `docs/upstream/APPLIED.md` |
+| Mainline Linux boot on A059P | Manually demonstrated to an initramfs/test shell with both the released reference kernel and the CI-built source kernel; CI builds and checks the RAM-only `boot.img` but does not operate the phone |
 
 See [the development status report](DEVELOPMENT-STATUS.md) for completed work, active milestones, and limitations.
 
@@ -119,8 +119,8 @@ The regression suite uses stubbed `mkinitfs`, `dmesg`, `blkid`, framebuffer targ
 
 ## Project boundaries and safety
 
-- No claim of successful A059P Linux boot is made.
-- No device-side execution test has yet been demonstrated.
+- A temporary RAM boot to an initramfs/test shell has been demonstrated; this is not an installed or daily-use system.
+- CI builds and checks artifacts but does not run a phone; hardware results come from separate manual tests.
 - Do not flash experimental artifacts or modify stock boot images, partitions, or bootloader state based solely on host build results.
 - Keep the initramfs-only firstboot configuration separate from later UFS-enabled work.
 - Keep device-specific changes and validation evidence documented and reviewable.
