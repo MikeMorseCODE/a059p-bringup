@@ -6,8 +6,8 @@ on a phone. What to do first: [TEST-PLAN.md](TEST-PLAN.md).
 
 ## Why
 
-The two TFA9873 amplifiers have no DSP. Stock Android protects the speakers in the ADSP with sense data
-and calibration that are not available here. Without it, loud audio can destroy a speaker.
+The two TFA9873 amplifiers have no DSP. Stock Android protects the speakers in the ADSP with a vendor
+library, sense data and calibration, none of which is used here. Without it, loud audio can destroy a speaker.
 
 ## Path
 
@@ -66,6 +66,10 @@ Phone (1). The estimate behind them assumes the worst case of 15 V at full scale
 | `kernel/modules/` | amplifier driver, overlay loader |
 | `dts/`, `topology/` | two overlays (bus only; amplifiers and card), one-stream topology |
 | `tools/`, `ci/` | test stages, test signals, module checks |
+
+The release's `snd-q6apm.ko` is not the plain build: the reference port added vendor module loading to it
+(its patch 0003). That patch appends one field to `struct q6apm`, which nothing here looks into, so the
+shared structures should match. CI checks symbol names, not structure layouts.
 
 Modules go with exactly `7.2.0-gae506b2c9129-dirty`. The patches change the source but not the release
 string, which is why CI uses `git apply` and never commits.

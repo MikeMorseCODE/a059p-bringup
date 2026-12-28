@@ -4,13 +4,47 @@
 
 The modules are built without a full kernel build, so modpost cannot tell whether every symbol will
 be there. Look for each undefined one in: the modules themselves, the exports of the stock modules
-they sit on (by source), and the strings of the released Image."""
+they sit on (by source), and the export table of the released Image."""
+import array
 import pathlib
 import re
 import subprocess
 import sys
 
-image = pathlib.Path(sys.argv[1]).read_bytes()
+
+def image_exports(b):
+    """The names in __ksymtab: struct kernel_symbol is three 32-bit offsets relative to themselves:
+    value, name, namespace. The table is a run of entries whose second field leads to a name."""
+    word = array.array('i', b[:len(b) // 4 * 4])
+    ident = re.compile(rb'[A-Za-z_][A-Za-z0-9_.]*\0')
+
+    def name(i):
+        t = 4 * i + word[i] if 0 <= i < len(word) else -1
+        m = ident.match(b, t) if 0 <= t < len(b) else None
+        return m.group()[:-1].decode() if m else None
+
+    # these two are exported by every kernel: start there and walk both ways
+    seeds = set()
+    for known in (b'_printk\0', b'__kmalloc_noprof\0'):
+        at = {m.start() for m in re.finditer(re.escape(known), b)}
+        seeds |= {i for i, v in enumerate(word) if 4 * i + v in at and name(i - 3) and name(i + 3)}
+    out = set()
+    for seed in seeds:
+        run = set()
+        for step in (-3, 3):
+            i = seed
+            while (n := name(i)):
+                run.add(n)
+                i += step
+        if len(run) > 1000:
+            out |= run
+    return out
+
+
+image = image_exports(pathlib.Path(sys.argv[1]).read_bytes())
+print(len(image), 'symbols exported by the Image')
+if len(image) < 5000:
+    sys.exit('export table not found')
 src = pathlib.Path(sys.argv[2])
 mods = sys.argv[3:]
 # modules of the release that stay as they are
@@ -36,7 +70,7 @@ for m in mods:
             where['own'].append(name)
         elif name in stock:
             where['stock module'].append(name)
-        elif b'\0' + name.encode() + b'\0' in image:
+        elif name in image:
             where['Image'] += 1
         else:
             bad.append(f'{pathlib.Path(m).name}: {name}')
