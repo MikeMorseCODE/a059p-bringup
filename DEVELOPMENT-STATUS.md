@@ -3,7 +3,7 @@
 **Device:** Nothing Phone (3a) Pro (A059P)  
 **Platform:** Qualcomm SM7635 / Milos  
 **Project status:** Active development — not boot-ready  
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 
 ## Progress
 
@@ -53,7 +53,7 @@ Kernel compilation has completed. A reproducible firstboot DTB build and matchin
 
 Investigating controller and PHY dependencies, including clocks, resets, regulators, power domains, interconnects, IOMMU, and pinctrl. The initramfs-only configuration remains separate from any subsequent UFS-enabled configuration.
 
-**UFS now probes on hardware.** The stock DT, supplies, current limits, reset GPIO and GPT are captured, and a RAM-only probe boot enumerated the controller, PHY and all six LUNs with no defer. The board override is correct. The CI-built kernel still hangs before console while the reference release kernel boots; that toolchain difference is the current blocker. Remaining work is the ICE/key-manager path and a working CI build.
+**UFS now probes on hardware.** The stock DT, supplies, current limits, reset GPIO and GPT are captured, and a RAM-only probe boot enumerated the controller, PHY and all six LUNs with no defer. The board override is correct. The CI image with the released kernel boots to a visible framebuffer console, a USB shell and read-only mounts of the stock dynamic partitions. The kernel built from source has not booted yet; CI now builds it with the released kernel's own config and GCC, untested on hardware.
 
 **Milestone 8B — UFS probe payload (CI)**
 
@@ -76,9 +76,9 @@ This is a build-host result only. It does not establish that the probe payload b
 
 ## Important limitations
 
-No successful mainline Linux boot has been demonstrated on the A059P.
+Mainline Linux 7.2 boots on the A059P from RAM only (`fastboot boot`) to a root shell in a small Alpine rootfs. There is no installed system, and postmarketOS itself has not been booted.
 
-No stock boot images or partitions have been modified as part of the current firstboot investigation. Android remote processors have not been stopped or modified. No flashing or device boot attempt was performed for this milestone.
+No stock boot images or partitions have been modified as part of the current firstboot investigation. Android remote processors have not been stopped or modified. Nothing has been flashed; every device boot was a temporary RAM boot.
 
 Kernel compilation, DTB inspection, checksum verification, and host-side tests are not evidence of successful hardware operation or a verified bootloader handoff.
 

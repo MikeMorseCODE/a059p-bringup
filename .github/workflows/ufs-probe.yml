@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: a059p-ufs-probe
+  group: a059p-ufs-probe-${{ inputs.build }}
   cancel-in-progress: true
 
 jobs:
@@ -47,7 +47,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             bc bison build-essential cpio device-tree-compiler flex \
-            libelf-dev libssl-dev clang lld llvm python3 rsync \
+            libelf-dev libssl-dev gcc-aarch64-linux-gnu clang lld llvm python3 rsync \
             dosfstools mtools gzip
 
       - name: Apply Nura base patch
@@ -62,13 +62,14 @@ jobs:
       - name: Configure
         run: |
           mkdir -p out
-          cp toolkit/probe/config-milos.aarch64 out/.config
-          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 olddefconfig
+          # IKCONFIG from the released kernel that boots on the Pro (GCC, no LTO)
+          cp toolkit/probe/config-release.aarch64 out/.config
+          make -C kernel O="$PWD/out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
           kernel/scripts/config --file out/.config \
             -e FB_SIMPLE -e DRM_SIMPLEDRM -e FRAMEBUFFER_CONSOLE -e VT -e VT_CONSOLE \
             -e SYSFB_SIMPLEFB -e PSTORE -e PSTORE_RAM -e PSTORE_CONSOLE -e PSTORE_PMSG \
             -e F2FS_FS_COMPRESSION -e F2FS_FS_LZ4 -e F2FS_FS_LZ4HC -e F2FS_FS_LZORLE -e F2FS_FS_UNICODE
-          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 olddefconfig
+          make -C kernel O="$PWD/out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
           for sym in CONFIG_ARCH_QCOM CONFIG_SCSI_UFS_QCOM \
                      CONFIG_PHY_QCOM_QMP_UFS CONFIG_QCOM_INLINE_CRYPTO_ENGINE; do
             grep -q "^$sym=y" out/.config || { echo "missing $sym"; exit 1; }
@@ -80,14 +81,14 @@ jobs:
       - name: Build Image and DTB
         if: inputs.build == 'source'
         run: |
-          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 -j"$(nproc)" \
+          make -C kernel O="$PWD/out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" \
             Image qcom/milos-nothing-asteroids.dtb
           test -s out/arch/arm64/boot/Image
           test -s out/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dtb
 
       - name: Build f2fs module
         run: |
-          KBUILD_MODPOST_WARN=1 make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 -j"$(nproc)" fs/f2fs/f2fs.ko
+          KBUILD_MODPOST_WARN=1 make -C kernel O="$PWD/out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" fs/f2fs/f2fs.ko
           test -s out/fs/f2fs/f2fs.ko
 
       - name: Fetch reference kernel
@@ -101,7 +102,11 @@ jobs:
           import struct
           b = open('ref.img','rb').read()
           ksize = struct.unpack_from('<I', b, 8)[0]
-          open('out/arch/arm64/boot/Image','wb').write(b[4096:4096+ksize])
+          # The boot image's "kernel" is shim + DTB + Image + ramdisk; take only the Image.
+          # Wrapping the whole payload nests two shims and hangs the phone.
+          p = b[4096:4096+ksize]
+          k_off, k_size = struct.unpack_from('<2Q', p, 72)
+          open('out/arch/arm64/boot/Image','wb').write(p[k_off:k_off+k_size])
           PY
           test -s out/arch/arm64/boot/Image
       - name: Build probe initramfs
@@ -156,6 +161,8 @@ jobs:
           dtb = pad(Path("probe.dtb").read_bytes())
           k = Path("out/arch/arm64/boot/Image").read_bytes()
           rd = Path("initramfs.gz").read_bytes()
+          if k[:2] != b"MZ" or k[56:60] != b"ARMd":
+              raise SystemExit("out/arch/arm64/boot/Image is not a bare arm64 EFI Image")
           kp = pad(k)
           struct.pack_into("<Q", shim, 64, len(shim))
           struct.pack_into("<Q", shim, 72, len(shim) + len(dtb))

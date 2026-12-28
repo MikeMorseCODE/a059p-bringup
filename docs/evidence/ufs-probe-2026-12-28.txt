@@ -86,3 +86,29 @@ transfers fine.
 
 Mounting `/dev/sda13` (userdata, FBE) dropped USB once; retry with the ICE key
 path later.
+
+## Corrections and stock partition mounts (2026-12-28, later)
+
+CI "release" images hung because the workflow used the reference boot image's
+whole payload (shim + DTB + Image + ramdisk) as the kernel, nesting two shims.
+The shim load address was not shown to be the cause: the images compared at the
+time also differed in that nested payload. With the bare Image extracted, the
+same shim, DTB and initramfs boot, show the kernel console on the panel
+(simpledrm) and bring up both ACM ports.
+
+The hang of the source-built kernel is a separate, open problem. That build used
+Clang ThinLTO without SYSFB; the released kernel is GCC without LTO and with SYSFB.
+
+`sda13` (userdata) has no f2fs magic at offset 1024 while `sda11` (metadata)
+does. That is consistent with Android metadata encryption, so the raw partition
+cannot be mounted; it is not a missing f2fs feature.
+
+`super` (sda6), slot 0: every logical partition is one linear extent, so a
+read-only loop device at the extent offset is enough, without device-mapper.
+Start sectors (512 B): odm 2048, product 6424, system 5179368,
+system_dlkm 6933008, system_ext 6950816, vendor 8973320, vendor_dlkm 12267816.
+All have the ext4 magic. vendor, system, odm and vendor_dlkm were mounted with
+`-o ro,noload`.
+
+Run `blockdev --setro` on the disks and partitions first: f2fs may write during
+recovery even when mounted `ro`. The earlier metadata mount did not do this.
