@@ -36,3 +36,18 @@ TFE/CSID x3 (csid0 at 0xac62000, cpas top 0xac13000), CSIPHY v2.2.1 x4, TPG 1031
 5. camss node + sensor endpoints in an overlay (later: binding yaml for upstreaming). (1-2 d)
 6. **Milestone 1:** one sensor -> CSIPHY -> CSID0 -> TFE0 RDI0 -> RAW10 capture with yavta. (2-5 d)
 7. Other sensors; libcamera simple pipeline + soft ISP for usable pictures.
+
+## Resource check against the Milos 7.3 work
+
+Run `DTS_TREE=/path/to/milos-7.2.y bash pmos3a/check-camss.sh`. The script
+imports only the disabled CAMSS node from the pinned
+[Milos 7.3 tree](https://github.com/milos-mainline/linux/tree/9a87e74770713cc3b4115f1fd027e5e930d0f7e0)
+and applies it to the 7.2 RAM board offline. Pass the pinned milos.dtsi as
+the first argument to use a local copy.
+
+That tree already has `vfe_ops_665` and CAMSS_MILOS. Its VFE bases are
+**CSID + 0x1800**, superseding the +0x1000 guess above for this driver.
+Do not add 0x1800 again in register accessors. The generated DTB checks
+three CSID/VFE pairs and four PHYs. It does not backport the driver or
+enable hardware. Verify the two 0.9 V and two 1.2 V CSIPHY supplies against
+the phone's ABL tree and identify the sensors before connecting endpoints.
