@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// Experimental full-duplex graph. No TFA devices or speaker routes.
+/dts-v1/;
+/plugin/;
+
+#include "a059p-mic-codec.dtsi"
+#include "a059p-mic-capture-link.dtsi"
+
+&{/} {
+	sound {
+		compatible = "qcom,milos-sndcard";
+		model = "Nothing-Phone-3a";
+
+		wcd-playback-dai-link {
+			link-name = "WCD Playback";
+			codec {
+				sound-dai = <&wcd9378_tx 0>, <&swr1 0>, <&lpass_rxmacro 0>;
+			};
+			cpu {
+				sound-dai = <&q6apmbedai RX_CODEC_DMA_RX_0>;
+			};
+			platform {
+				sound-dai = <&q6apm>;
+			};
+		};
+	};
+};

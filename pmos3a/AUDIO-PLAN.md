@@ -11,7 +11,7 @@ until protection is loaded and visible in the amp's registers, and hard volume c
 - Audio path (as on the 4a): LPASS -> Primary MI2S (gpio15 sck, 16 data0, 17 data1, 18 ws) ->
   amps, with IV feedback back over Primary MI2S TX. Nura's machine driver "qcom,milos-sndcard"
   is in our kernel; its AudioReach topology source is upstream-4a/audio/Nothing-Phone-4a.m4.
-- WCD9378 codec (headset, mics, earpiece?) has no mainline driver: out of scope.
+- WCD9378 mobile mode needs a backport on 7.2. See the separate experiments below.
 - Driver: NXP tfa98xx (GPL) is in Nothing's sm7635 kernel repo after all, under
   vendor/qcom/opensource/audio-kernel/asoc/codecs/tfa98xx (with TFA9873 B0 support; the mt6878
   tree's copy lacks the 9873). Built there with TFA_NON_DSP_SOLUTION: the driver only sets up the
@@ -61,3 +61,23 @@ C. **First sound.** Volume capped in three places: topology gain, ALSA softvol c
    amp profile. 1 kHz sine at -40 dBFS for 1 s, then read status (temperature, OCP, protection);
    raise level in small steps only with a clean status. No music / full volume before that.
 D. **Daily use.** UCM like Nura's 4a, Phosh volume with a hard ceiling.
+
+## WCD9378 experiments
+
+Use a local checkout of [the mobile-mode backport](https://github.com/MikeMorseCODE/a059p-bringup/tree/2d458b44565f48bd814fdc4d842305707b658008/audio/mic)
+containing that commit and a milos-7.2.y DT tree (tested at ae506b2c9129).
+
+```sh
+DTS_TREE=/path/to/linux bash pmos3a/audio/check-wcd9378.sh /path/to/a059p-bringup
+```
+
+This resolves the two SoundWire slaves in three alternative test trees under
+`out/check`. The headset variant adds RX_CODEC_DMA_RX_0 to the capture link
+using the local Nothing-Phone-3a topology. Neither the scripts nor the default
+boot install these trees. The overlays are mutually exclusive with the speaker card.
+
+The codec supplies, reset GPIO, mic bias and port map come from **Pro** data.
+Compare them with the regular 3a's ABL tree before loading anything. The pinned
+mobile driver patches and their paging support are required. Check enumeration
+and register defaults before capture. Headset jack detection, analog routing
+and actual audio remain unverified.
