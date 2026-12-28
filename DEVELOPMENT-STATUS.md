@@ -53,7 +53,7 @@ Kernel compilation has completed. A reproducible firstboot DTB build and matchin
 
 Investigating controller and PHY dependencies, including clocks, resets, regulators, power domains, interconnects, IOMMU, and pinctrl. The initramfs-only configuration remains separate from any subsequent UFS-enabled configuration.
 
-**UFS now probes on hardware.** The stock DT, supplies, current limits, reset GPIO and GPT are captured, and a RAM-only probe boot enumerated the controller, PHY and all six LUNs with no defer. The board override is correct. The CI image with the released kernel boots to a visible framebuffer console, a USB shell and read-only mounts of the stock dynamic partitions. The kernel built from source has not booted yet; CI now builds it with the released kernel's own config and GCC, untested on hardware.
+**UFS now probes on hardware.** The stock DT, supplies, current limits, reset GPIO and GPT are captured, and a RAM-only probe boot enumerated the controller, PHY and all six LUNs with no defer. The board override is correct. The CI image with the released kernel boots to a visible framebuffer console, a USB shell and read-only mounts of the stock dynamic partitions. The kernel built from source in CI, with the released kernel's config and GCC, now boots to the test shell as well.
 
 **Milestone 8B — UFS probe payload (CI)**
 
