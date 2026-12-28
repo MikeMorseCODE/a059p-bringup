@@ -1,0 +1,36 @@
+#!/bin/sh
+# One manual suspend-to-idle cycle. Never select deep sleep or enable autosuspend.
+set -eu
+cd /sys
+rtc=class/rtc/rtc0
+alarm=$rtc/wakealarm
+fail() { echo "$*" >&2; exit 1; }
+case "${1:-check}" in check|once) ;; *) fail 'usage: 3a-s2idle [check|once]' ;; esac
+grep -qw freeze power/state || fail 'kernel lacks freeze'
+[ -r "$alarm" ] && [ -w "$alarm" ] || fail 'missing RTC wake alarm'
+[ "$(cat "$rtc/device/power/wakeup")" = enabled ] || fail 'RTC wake disabled'
+[ -z "$(cat "$alarm")" ] || fail 'RTC already in use'
+[ -r power/wakeup_count ] || fail 'missing wakeup_count'
+echo "Available states: $(cat power/state)"
+[ "${1:-check}" = once ] || exit 0
+
+# Use RTC time, not the PC-provided wall clock. Preserve unrelated alarms.
+start=$(cat "$rtc/since_epoch")
+deadline=$((start + 15))
+cleanup() {
+    if [ "$(cat "$alarm")" = "$deadline" ]; then echo 0 > "$alarm"; fi
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM HUP
+echo "$deadline" > "$alarm"
+[ "$(cat "$alarm")" = "$deadline" ] || fail 'could not verify RTC alarm'
+echo "3a: trying s2idle until RTC $deadline" > /dev/kmsg
+count=$(cat power/wakeup_count)
+[ "$(cat "$rtc/since_epoch")" -lt "$((deadline - 2))" ] || fail 'alarm too close'
+echo "$count" > power/wakeup_count
+echo freeze > power/state
+echo "Returned after $(($(cat "$rtc/since_epoch") - start)) RTC seconds"
+if [ -r power/pm_wakeup_irq ]; then cat power/pm_wakeup_irq || true; fi
+if [ -d power/suspend_stats ]; then
+    grep -H . power/suspend_stats/* 2>/dev/null || true
+fi

@@ -223,6 +223,9 @@ fi
 chroot $W rc-update del hwclock boot >/dev/null 2>&1 || true
 # no system suspend: the phone does not come back from deep sleep yet (it fell back to Android);
 # screen-off still works, the SoC just stays up
+# Manual diagnostics only. 3a-s2idle check is read-only. The explicit "once"
+# mode arms a 15 s RTC alarm, but an untested resume can still lose this RAM boot.
+install -D -m 755 "$P/3a-s2idle" "$W/usr/local/sbin/3a-s2idle"
 mkdir -p $W/etc/elogind/sleep.conf.d
 printf '[Sleep]\nAllowSuspend=no\nAllowHibernation=no\nAllowHybridSleep=no\nAllowSuspendThenHibernate=no\n' \
 	> $W/etc/elogind/sleep.conf.d/3a-no-suspend.conf
