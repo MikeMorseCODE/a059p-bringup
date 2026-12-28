@@ -32,7 +32,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: milos-mainline/linux
-          ref: milos-7.3.y
+          ref: ae506b2c9129a5a4462cb1afa08239c80dd36b81
           path: kernel
           fetch-depth: 1
 
@@ -43,6 +43,10 @@ jobs:
             bc bison build-essential cpio device-tree-compiler flex \
             libelf-dev libssl-dev clang lld llvm python3 rsync \
             dosfstools mtools gzip
+
+      - name: Apply Nura base patch
+        run: |
+          git -C kernel apply "$GITHUB_WORKSPACE/toolkit/probe/nura-frogger-milos-7.2.patch"
 
       - name: Apply UFS board override
         run: |
