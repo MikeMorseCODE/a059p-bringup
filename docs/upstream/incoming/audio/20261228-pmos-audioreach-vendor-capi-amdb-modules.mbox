@@ -1,3 +1,8 @@
+From nobody Mon Sep 17 00:00:00 2001
+From: qu33rl1nk <qu33rl1nk@pmos-nothing-phone-3a>
+Date: Sun, 28 Dec 2026 00:00:00 +0000
+Subject: [PATCH] ASoC: qcom: audioreach: register and calibrate vendor CAPI modules from firmware
+
 ASoC: qcom: audioreach: register and calibrate vendor CAPI modules from firmware
 
 AMDB registration (qcom/audioreach/amdb-modules.bin) before the first graph opens and
@@ -5,6 +10,11 @@ APM_CMD_SET_CFG calibration (qcom/audioreach/module-<id>.bin) for 0x17xxxxxx mod
 TFA9873 speaker protection (Goodix tfadsp) on the Nothing Phone (3a). Applies on top of the
 Nura patch.
 ---
+
+Retrieved from the pmOS Nothing Phone (3a) port; plain diff, not a posted patch.
+Wrapped in mail form and converted to git diff format for archiving only.
+
+diff --git a/sound/soc/qcom/qdsp6/audioreach.h b/sound/soc/qcom/qdsp6/audioreach.h
 --- a/sound/soc/qcom/qdsp6/audioreach.h
 +++ b/sound/soc/qcom/qdsp6/audioreach.h
 @@ -43,6 +43,7 @@
@@ -15,6 +25,7 @@ Nura patch.
  #define VCPM_MODULE_INSTANCE_ID		0x00000004
  #define AR_MODULE_INSTANCE_ID_START	0x00006000
  #define AR_MODULE_INSTANCE_ID_END	0x00007000
+diff --git a/sound/soc/qcom/qdsp6/audioreach.c b/sound/soc/qcom/qdsp6/audioreach.c
 --- a/sound/soc/qcom/qdsp6/audioreach.c
 +++ b/sound/soc/qcom/qdsp6/audioreach.c
 @@ -1,6 +1,7 @@
@@ -91,6 +102,7 @@ Nura patch.
  	}
  
  	return rc;
+diff --git a/sound/soc/qcom/qdsp6/q6apm.h b/sound/soc/qcom/qdsp6/q6apm.h
 --- a/sound/soc/qcom/qdsp6/q6apm.h
 +++ b/sound/soc/qcom/qdsp6/q6apm.h
 @@ -68,6 +68,7 @@
@@ -101,6 +113,7 @@ Nura patch.
  };
  
  struct audio_buffer {
+diff --git a/sound/soc/qcom/qdsp6/q6apm.c b/sound/soc/qcom/qdsp6/q6apm.c
 --- a/sound/soc/qcom/qdsp6/q6apm.c
 +++ b/sound/soc/qcom/qdsp6/q6apm.c
 @@ -3,6 +3,7 @@
@@ -172,3 +185,5 @@ Nura patch.
  			apm->result.opcode = result->opcode;
  			apm->result.status = result->status;
  			if (result->status)
+---
+2.47.0

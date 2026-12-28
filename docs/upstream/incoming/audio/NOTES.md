@@ -1,8 +1,8 @@
 # A059P audio: upstream patch collection (2026-12-28)
 
 Scope: WCD9378 codec, TFA9873 smart amp and its protection, ASoC machine driver,
-ADSP/APM/q6 (AudioReach) routing, speaker and mic paths. Nothing here is applied —
-each file is a verbatim mbox or patch as fetched.
+ADSP/APM/q6 (AudioReach) routing, speaker and mic paths. Nothing here is applied.
+Every stored file is a mail carrying at least one diff hunk.
 
 Read `docs/UPSTREAM.md` first: it already records that the WCD9378 SDCA codec
 (0c30b8ca84ae, v7.4) and the SoundWire SCP paging fixes are released, that the
@@ -17,30 +17,23 @@ driver are not.
 
 ## WCD9378 codec
 
-- `20260706-wcd9378-codec-v1-00of03-cover.mbox` — https://lore.kernel.org/all/20260706192229.144137-1-jorijnvdgraaf@catcrafts.net/ — 2026-07-06 — skip: superseded by v2.
 - `20260706-wcd9378-codec-v1-02of03-bindings.mbox` — https://lore.kernel.org/all/20260706192229.144137-3-jorijnvdgraaf@catcrafts.net/ — 2026-07-06 — skip: superseded by v2/v3.
 - `20260706-wcd9378-codec-v1-03of03-tx-capture.mbox` — https://lore.kernel.org/all/20260706192229.144137-4-jorijnvdgraaf@catcrafts.net/ — 2026-07-06 — skip: superseded by v2.
-- `20260729-wcd9378-codec-v2-00of02-cover.mbox` — https://lore.kernel.org/all/20260729000649.263426-1-jorijnvdgraaf@catcrafts.net/ — 2026-07-29 — skip: superseded by v3, but keeps the TX/capture rationale.
 - `20260729-wcd9378-codec-v2-02of02-tx-capture.mbox` — https://lore.kernel.org/all/20260729000649.263426-3-jorijnvdgraaf@catcrafts.net/ — 2026-07-29 — skip: folded into the v3 non-SDCA patch.
-- `20261127-wcd9378-nonsdca-v3-00of02-cover.mbox` — https://lore.kernel.org/all/20261127-b4-wcd9378-v3-v3-0-397e5ba2da55@oss.qualcomm.com/ — 2026-11-27 — apply: states the A059P is on the mobile (non-SDCA) fusing and names SM7635.
 - `20261127-wcd9378-nonsdca-v3-01of02-bindings.mbox` — https://lore.kernel.org/all/20261127-b4-wcd9378-v3-v3-1-397e5ba2da55@oss.qualcomm.com/ — 2026-11-27 — apply: `qcom,sdca-compliant` property for the mobile fusing.
-- `20261127-wcd9378-nonsdca-v3-02of02-mobile-mode.mbox` — https://lore.kernel.org/all/20261127-b4-wcd9378-v3-v3-2-397e5ba2da55@oss.qualcomm.com/ — 2026-11-27 — apply: capture and playback on the mobile fusing, still unmerged.
+- `20261127-wcd9378-nonsdca-v3-02of02-mobile-mode.mbox` — https://lore.kernel.org/all/20261127-b4-wcd9378-v3-v3-2-397e5ba2da55@oss.qualcomm.com/ — 2026-11-27 — apply: capture and playback on the mobile fusing, still unmerged. The cover states the A059P is on that fusing.
 - `20261203-wcd9378-defer-scp-init-v1.mbox` — https://lore.kernel.org/all/20261203-ak-gt-wcd9378-defer-scp-init-v1-1-33d834e8d307@oss.qualcomm.com/ — 2026-12-03 — skip: v2 replaces it.
 - `20261214-wcd9378-defer-scp-init-v2.mbox` — https://lore.kernel.org/all/20261214-b4-wcd9378-defer-scp-init-v2-v2-1-cae48890a012@oss.qualcomm.com/ — 2026-12-14 — apply: non-SDCA needs SCP init at attach, not probe.
-- `20261205-sdca-jack-detect-00of02-cover.mbox` — https://lore.kernel.org/all/20261205-b4-sdca-wcd9378-jack-v1-0-60ec9bff39ea@oss.qualcomm.com/ — 2026-12-05 — skip: headset jack only; the A059P has no analogue jack.
-- `20261205-sdca-jack-detect-01of02-jack-ops.mbox` — https://lore.kernel.org/all/20261205-b4-sdca-wcd9378-jack-v1-1-60ec9bff39ea@oss.qualcomm.com/ — 2026-12-05 — skip: SDCA core plumbing, no A059P path.
+- `20261205-sdca-jack-detect-01of02-jack-ops.mbox` — https://lore.kernel.org/all/20261205-b4-sdca-wcd9378-jack-v1-1-60ec9bff39ea@oss.qualcomm.com/ — 2026-12-05 — skip: SDCA core plumbing, no A059P path (the phone has no analogue jack).
 - `20261205-sdca-jack-detect-02of02-wcd9378-ge35.mbox` — https://lore.kernel.org/all/20261205-b4-sdca-wcd9378-jack-v1-2-60ec9bff39ea@oss.qualcomm.com/ — 2026-12-05 — skip: MBHC GE 35 interrupt, headphones only.
-- `20260925-tambora-sdca-codec-v5-00of07-cover.mbox` — https://lore.kernel.org/all/20260925161049.758913-1-srinivas.kandagatla@oss.qualcomm.com/ — 2026-09-25 — skip: merged in v7.4 as 0c30b8ca84ae, already in the base.
 - `20261128-soundwire-sdca-cascade-class0.mbox` — https://lore.kernel.org/all/20261128-sdw-sdca-cascade-v1-1-a97540779103@oss.qualcomm.com/ — 2026-11-28 — apply: the codec puts two devices on the bus and one reports class_id 0.
 
 ## TFA9873 speaker amplifier and protection
 
 - `20261213-aries-tfa9873-v1-03of11-bindings.mbox` — https://lore.kernel.org/all/20261213-aries-audio-v1-3-686258d9d0d8@yahoo.com/ — 2026-12-13 — skip: superseded by v2/v3.
 - `20261213-aries-tfa9873-v1-10of11-codec.mbox` — https://lore.kernel.org/all/20261213-aries-audio-v1-10-686258d9d0d8@yahoo.com/ — 2026-12-13 — skip: superseded by v3, kept for the "no on-chip DSP" note.
-- `20261216-aries-tfa9873-v3-00of16-cover.mbox` — https://lore.kernel.org/all/20261217-aries-audio-v3-0-d756b6ec56c3@yahoo.com/ — 2026-12-16 — apply: live series, rebased onto tfa9865, NXP container board settings.
 - `20261216-aries-tfa9873-v3-07of16-bindings.mbox` — https://lore.kernel.org/all/20261217-aries-audio-v3-7-d756b6ec56c3@yahoo.com/ — 2026-12-16 — apply: TFA9873/TFA9874 compatibles under `nxp,tfa9865`.
-- `20261216-aries-tfa9873-v3-15of16-codec.mbox` — https://lore.kernel.org/all/20261217-aries-audio-v3-15-d756b6ec56c3@yahoo.com/ — 2026-12-16 — apply: the amp driver itself; no protection beyond a status/DSP interface check.
-- `20261216-sashiko-review-tfa9873-codec.mbox` — https://lore.kernel.org/all/sashiko-outbox-273465@kernel.org/ — 2026-12-16 — reference: review points that will change before merge.
+- `20261216-aries-tfa9873-v3-15of16-codec.mbox` — https://lore.kernel.org/all/20261217-aries-audio-v3-15-d756b6ec56c3@yahoo.com/ — 2026-12-16 — apply: the amp driver itself; no protection beyond a status/DSP interface check. Live series, rebased onto tfa9865, board settings via NXP container.
 
 ## Machine driver, MI2S and DAI plumbing
 
@@ -54,7 +47,6 @@ driver are not.
 ## ADSP / AudioReach / APM
 
 - `20251008-audioreach-speaker-protection-v3-01of02.mbox` — https://lore.kernel.org/all/20251008104448.117167-3-krzysztof.kozlowski@linaro.org/ — 2025-10-08 — skip: merged (v4); base SP module is in master.
-- `20261216-audioreach-sp-v6-00of25-cover.mbox` — https://lore.kernel.org/all/20261216080323.19893-1-srinivas.kandagatla@oss.qualcomm.com/ — 2026-12-16 — reference: the whole SP-on-AudioReach design, WSA88xx only.
 - `20261216-audioreach-sp-v6-10of25-control-links.mbox` — https://lore.kernel.org/all/20261216080323.19893-11-srinivas.kandagatla@oss.qualcomm.com/ — 2026-12-16 — reference: codec-to-codec control links in graphs.
 - `20261216-audioreach-sp-v6-12of25-vi-calibration-events.mbox` — https://lore.kernel.org/all/20261216080323.19893-12-srinivas.kandagatla@oss.qualcomm.com/ — 2026-12-16 — reference: per-speaker VI calibration run; the hook a TFA equivalent would need.
 - `20261216-audioreach-sp-v6-13of25-s32le-format.mbox` — https://lore.kernel.org/all/20261216080323.19893-13-srinivas.kandagatla@oss.qualcomm.com/ — 2026-12-16 — reference: S32_LE on q6apm-dai for the VI capture path.
@@ -66,8 +58,19 @@ driver are not.
 
 ## Vendor and downstream trees
 
-- `20260804-pmos-3a-audio-i2c-tfa9873-vendor-derived.dts` — https://github.com/qu33rl1nk/pmos-nothing-phone-3a/blob/HEAD/pmos3a/display/3a-audio-i2c.dts — retrieved 2026-12-28 — reference: the stock I2C wiring (amps at 0x34/0x35, resets GPIO141/142 active high, no IRQ) with `tfa,tfa98xx` nodes as actually used on the A059P.
-- `20260804-pmos-audioreach-vendor-capi-amdb-modules.patch` — https://github.com/qu33rl1nk/pmos-nothing-phone-3a/blob/HEAD/pmos3a/kernel/0003-asoc-qcom-audioreach-vendor-modules-from-firmware.patch — retrieved 2026-12-28 — apply (plain unified diff, not a git patch): registers firmware AMDB modules and calibrates 0x17xxxxxx CAPI modules — the only existing route to TFA9873 protection through the ADSP (Goodix tfadsp).
+- `20261228-pmos-3a-audio-i2c-tfa9873-vendor-derived.patch` — https://github.com/qu33rl1nk/pmos-nothing-phone-3a/blob/HEAD/pmos3a/display/3a-audio-i2c.dts — retrieved 2026-12-28 — reference: the stock I2C wiring (amps at 0x34/0x35, resets GPIO141/142 active high, no IRQ) with `tfa,tfa98xx` nodes as actually used on the A059P. Stock snippet, wrapped here as a file addition.
+- `20261228-pmos-audioreach-vendor-capi-amdb-modules.mbox` — https://github.com/qu33rl1nk/pmos-nothing-phone-3a/blob/HEAD/pmos3a/kernel/0003-asoc-qcom-audioreach-vendor-modules-from-firmware.patch — retrieved 2026-12-28 — apply: registers firmware AMDB modules and calibrates 0x17xxxxxx CAPI modules — the only existing route to TFA9873 protection through the ADSP (Goodix tfadsp). Plain diff upstream, converted to git format and wrapped here.
+
+## Covers and reviews (URLs only, no hunk to store)
+
+- https://lore.kernel.org/all/20260706192229.144137-1-jorijnvdgraaf@catcrafts.net/ — 2026-07-06 — WCD9378 v1 cover.
+- https://lore.kernel.org/all/20260729000649.263426-1-jorijnvdgraaf@catcrafts.net/ — 2026-07-29 — WCD9378 v2 cover.
+- https://lore.kernel.org/all/20261127-b4-wcd9378-v3-v3-0-397e5ba2da55@oss.qualcomm.com/ — 2026-11-27 — WCD9378 non-SDCA v3 cover: names SM7635 boards and the mobile fusing.
+- https://lore.kernel.org/all/20260925161049.758913-1-srinivas.kandagatla@oss.qualcomm.com/ — 2026-09-25 — Tambora SDCA v5 cover; merged as 0c30b8ca84ae.
+- https://lore.kernel.org/all/20261205-b4-sdca-wcd9378-jack-v1-0-60ec9bff39ea@oss.qualcomm.com/ — 2026-12-05 — SDCA jack detect cover.
+- https://lore.kernel.org/all/20261217-aries-audio-v3-0-d756b6ec56c3@yahoo.com/ — 2026-12-16 — aries TFA9873 v3 series cover (MT6983 board).
+- https://lore.kernel.org/all/20261216080323.19893-1-srinivas.kandagatla@oss.qualcomm.com/ — 2026-12-16 — AudioReach speaker protection v6 cover: the whole WSA88xx V/I design.
+- https://lore.kernel.org/all/sashiko-outbox-273465@kernel.org/ — 2026-12-16 — automated review of the TFA9873 codec patch, points that will change before merge.
 
 ## Not found, searched
 
