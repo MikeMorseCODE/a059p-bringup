@@ -8,7 +8,8 @@ for the raw copy.
 
 The device is a 12 GB `ProEEA` SKU (`ro.boot.ddr_size=12288`, `ro.boot.pbid=Pro`).
 Stock reports 12 GiB of physical RAM as 2 GiB below 4 GiB plus 10 GiB at
-`0x880000000`, with 600.08 MiB reserved inside those spans and 11.41 GiB free.
+`0x880000000`, with approximately 600.08 MiB reserved inside those spans and
+approximately 11.41 GiB in the recorded free-memory ranges.
 
 The candidate map in `codex-audit-20261004` has the same 13 banks and differs in
 exactly one place: it starts the third bank at `0x82320000` (1.5 MiB) instead of
@@ -51,5 +52,7 @@ cat /proc/iomem | grep 'System RAM'
 cat /proc/meminfo | grep MemTotal
 ```
 
-`MemTotal` should land near 58 GB (stock value 58,505,560 kB), and every gap in
-the memory node must appear as `reserved` in `iomem`.
+Compare the System RAM ranges and reserved gaps with the stock capture.
+Treat `MemTotal` as a separate kernel accounting value; do not use the
+previously transcribed 58,505,560 kB figure, which is impossible for a 12 GiB
+device and has been withdrawn pending recapture.
