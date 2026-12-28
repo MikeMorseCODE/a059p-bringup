@@ -2,7 +2,7 @@
 
 **Device:** Nothing Phone (3a) Pro (A059P)  
 **Platform:** Qualcomm SM7635 / Milos  
-**Project status:** Active development — not boot-ready  
+**Project status:** Experimental; RAM-boot test path demonstrated, not an installable or daily-use system  
 **Last updated:** 2026-12-28
 
 ## Progress
@@ -51,24 +51,22 @@ Kernel compilation has completed. A reproducible firstboot DTB build and matchin
 
 **Milestone 8 — UFS dependency audit**
 
-Investigating controller and PHY dependencies, including clocks, resets, regulators, power domains, interconnects, IOMMU, and pinctrl. The initramfs-only configuration remains separate from any subsequent UFS-enabled configuration.
+UFS controller/PHY dependency investigation has progressed to a RAM-only hardware probe. The controller, PHY, six LUNs and GPT have enumerated without deferred probe. The initramfs-only configuration remains distinct from the UFS-enabled diagnostic configuration.
 
-**UFS now probes on hardware.** The stock DT, supplies, current limits, reset GPIO and GPT are captured, and a RAM-only probe boot enumerated the controller, PHY and all six LUNs with no defer. The board override is correct. The CI image with the released kernel boots to a visible framebuffer console, a USB shell and read-only mounts of the stock dynamic partitions. The kernel built from source in CI, with the released kernel's config and GCC, now boots to the test shell as well.
+**Hardware RAM-boot result:** the stock DT, supplies, current limits, reset GPIO and GPT are captured. A RAM-only hardware probe enumerated the controller, PHY and all six LUNs without deferred probe. The diagnostic image checks that all six UFS disks and their partitions are read-only before proceeding. A separately built source kernel has also been manually booted to the test shell. These are bounded hardware test results; they do not prove encrypted userdata, sustained I/O, suspend/resume, or a persistent root filesystem. CI performs the build and structural checks only; it does not boot the phone.
 
 **Milestone 8B — UFS probe payload (CI)**
 
 A manual GitHub Actions workflow (`.github/workflows/ufs-probe.yml`) builds the `milos-7.3.y` `Image` and the A059P DTB with the UFS board override, packs them with a throwaway Alpine initramfs that prints the UFS / PHY / SCSI probe result to `tty0`, and assembles a UniXNU FAT payload. The workflow does not produce an Android boot image; that still requires the Silicium / `unixnu` chain.
 
-As of 2026-12-27 the workflow passes `Configure` and `Build Image and DTB` — the UFS-enabled kernel compiles and the expected `CONFIG_SCSI_UFS_QCOM`, `CONFIG_PHY_QCOM_QMP_UFS` and `CONFIG_QCOM_INLINE_CRYPTO_ENGINE` symbols are present. An earlier failure in the patch-apply step (an unclosed quote in the workflow) and a root-owned-file failure in the initramfs packing step have both been fixed; the corrected payload build is being re-run.
-
-This is a build-host result only. It does not establish that the probe payload boots or that UFS enumerates on hardware.
+That workflow's compile and packaging results are build-host evidence only. They do not independently establish hardware behavior. The separate RAM-only hardware probe and its six-LUN/GPT result are documented above.
 
 ### Outstanding work
 
 - Reconcile the static reserved-memory list with the captured stock map: `oem_vm`, `trust_ui_vm`, `adsp_heap`, `qseecom`, secure CDSP, non-secure display, debug kinfo, mem dump and demura are still absent.
 - Investigate the DTC duplicate unit-address warning involving `/memory@0` and `/soc@0` (cosmetic; different parents).
 - Complete clean-checkout reproducibility validation.
-- Probe the rewritten UFS board override on hardware; validate the `milos` PHY tables against the stock `qcom,ufs-phy-qmp-v4-crow` configuration. The RAM probe payload is built in CI for this step.
+- Validate the `milos` PHY initialization tables against the stock `qcom,ufs-phy-qmp-v4-crow` configuration under repeated boots and sustained I/O; initial controller/PHY/LUN enumeration is already demonstrated.
 - Resolve the ICE / hardware key manager before encrypted `userdata` is usable.
 - Verify the A059P bootloader handoff and image packaging requirements.
 - Establish a reliable hardware diagnostic and recovery procedure.
@@ -76,12 +74,12 @@ This is a build-host result only. It does not establish that the probe payload b
 
 ## Important limitations
 
-postmarketOS v26.06 (the Phone (3a) port's rootfs, mainline Linux 7.2) boots on the A059P from RAM only (`fastboot boot`) to Plasma Mobile. There is no installed system: everything is lost on reboot. The rootfs and kernel come from qu33rl1nk/pmos-nothing-phone-3a.
+postmarketOS v26.06 components and the Phone (3a) reference rootfs have been used for RAM-only testing on the A059P. There is no installed system; state is lost on reboot. Distinguish the observed initramfs/test-shell boot from a complete Plasma Mobile or daily-use experience.
 
-No stock boot images or partitions have been modified as part of the current firstboot investigation. Android remote processors have not been stopped or modified. Nothing has been flashed; every device boot was a temporary RAM boot.
+No stock boot images or partitions have been modified as part of this work. Android remote processors have not been stopped or modified. The demonstrated device boots were temporary RAM boots.
 
-Kernel compilation, DTB inspection, checksum verification, and host-side tests are not evidence of successful hardware operation or a verified bootloader handoff.
+Kernel compilation, DTB inspection, checksum verification and host-side tests are not, by themselves, evidence of hardware operation. The hardware results are the explicitly described manual RAM-boot tests. A verified persistent boot chain and recovery guarantee remain outstanding.
 
-**This project remains experimental and is not boot-ready.**
+**This project remains experimental: RAM-boot bring-up demonstrated, but not ready for installation or daily use.**
 
 The goal is a reproducible, maintainable mainline Linux foundation for the Nothing Phone (3a) Pro, with postmarketOS as the intended userspace.
