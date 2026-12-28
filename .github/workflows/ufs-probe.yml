@@ -100,7 +100,7 @@ jobs:
         run: |
           set -euo pipefail
           Q=kernel/arch/arm64/boot/dts/qcom
-          cp probe/milos-nothing-asteroids-ram.dts "$Q/probe-asteroids.dts"
+          cp toolkit/probe/milos-nothing-asteroids-ram.dts "$Q/probe-asteroids.dts"
           head -c 1048576 /dev/zero > "$Q/abl-placeholder.bin"
           cpp -nostdinc -undef -D__DTS__ -x assembler-with-cpp \
             -I kernel/include -I kernel/include/uapi -I kernel/arch/arm64/boot/dts/qcom \
@@ -108,8 +108,8 @@ jobs:
           dtc -q -@ -i "$Q" -I dts -O dtb -o probe.dtb probe.pp.dts
           test -s probe.dtb
           C=(-O2 -ffreestanding -nostdlib -fno-pic -mgeneral-regs-only -mstrict-align -fno-stack-protector --target=aarch64-none-elf)
-          clang "${C[@]}" -c scripts/shim.S -o shim.o
-          clang "${C[@]}" -c scripts/shimc.c -o shimc.o
+          clang "${C[@]}" -c toolkit/scripts/shim.S -o shim.o
+          clang "${C[@]}" -c toolkit/scripts/shimc.c -o shimc.o
           ld.lld --image-base=0 -Ttext=0 -N --build-id=none shim.o shimc.o -o shim.elf
           llvm-objcopy -O binary shim.elf shim.bin
           test -s shim.bin
@@ -136,7 +136,7 @@ jobs:
           struct.pack_into("<Q", shim, 104, len(shim) + len(dtb) + len(kp))
           Path("kernel-shim").write_bytes(shim + dtb + kp + rd)
           PY
-          python3 scripts/mkbootimg/mkbootimg.py --header_version 4 \
+          python3 toolkit/scripts/mkbootimg/mkbootimg.py --header_version 4 \
             --kernel kernel-shim --os_version 16.0.0 --os_patch_level 2025-09 \
             --cmdline 'console=tty0' -o ufs-probe-boot.img
           test -s ufs-probe-boot.img
