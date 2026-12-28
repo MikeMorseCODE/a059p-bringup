@@ -1,6 +1,6 @@
 # Microphone test plan (A059P)
 
-**Nothing below has been run on hardware.** Expected output comes from the source.
+**Steps 0 and 1 have run once**, with a detection bug that is fixed now ([log](evidence/detect-1.txt)). Both codec devices attached. Steps 2 to 5 have not been run; their expected output comes from the source.
 
 - Stop at the first step that fails, and save the log.
 - No step plays sound. Do not load the speaker overlay or `snd-soc-tfa98xx` in the same boot.
@@ -25,34 +25,58 @@ ls /sys/bus/platform/drivers/tx_macro /sys/bus/platform/drivers/rx_macro   # one
 
 Stop if the ADSP is not running or a macro has no device. The macros supply the bus clock.
 
-## 1. Detect the chip (first hardware test)
+## 1. Detect the chip
 
-No sound card, no capture. This powers the codec rails, pulses its reset and starts both SoundWire buses. The SoundWire core sets up its standard bus registers. Apart from the page selectors, the driver writes nothing to the codec.
+No sound card, no capture. This powers the codec rails, pulses its reset and starts both SoundWire buses. The SoundWire core sets up its standard bus registers. The driver itself writes only the two page selectors.
+
+**1a. After a fresh boot:**
 
 ```sh
-dmesg -C
+echo MICDET2 > /dev/kmsg
 insmod snd-soc-wcd-common.ko
 insmod snd-soc-wcd9378.ko detect_only=1
 insmod a059p-ovl-mic-codec.ko
-sleep 8
-dmesg | tee /root/mic/1-detect.log
-grep . /sys/bus/soundwire/devices/sdw:*/status /sys/bus/soundwire/devices/sdw:*/device_number
+sleep 14
+dmesg | sed -n '/MICDET2/,$p' | tee 1-detect.log
+grep . /sys/bus/soundwire/devices/sdw:*/status
 ```
 
-Pass:
+**1b. Overlay already applied by an earlier detection, no reboot.** Replace only `snd-soc-wcd9378.ko`. Leave `snd-soc-wcd-common` and the overlay loader alone.
 
-- `detect: RX device enumerated (0)` and `detect: TX device enumerated (0)`
-- `detect: 4 of 4 reset defaults match`
-- both devices `Attached`
+```sh
+cat /sys/module/snd_soc_wcd9378/parameters/detect_only   # must be Y
+cat /sys/module/snd_soc_wcd9378/refcnt                   # must be 0
+cat /proc/asound/cards                                   # must list no Nothing-Phone-3a card
+echo MICDET2 > /dev/kmsg
+rmmod snd_soc_wcd9378 && insmod ./snd-soc-wcd9378.ko detect_only=1
+sleep 14
+dmesg | sed -n '/MICDET2/,$p' | tee 1-detect.log
+grep . /sys/bus/soundwire/devices/sdw:*/status
+```
 
-Keep the ID lines. Manufacturer `0x17 0x02` and part `0x10 0x01` are likely, not confirmed.
+If one of the three checks fails, reboot and use 1a. Never swap the module while a sound card uses it. From the source the swap is safe in this state, but it has not been tried.
+
+With 1b these are expected and harmless: `left the bus in reset`, `runtime PM trying to activate child device ... parent ... is not active` for the RX device, and SoundWire errors from `3210000`. The RX result does not count after a swap. Reboot before step 2 in any case.
+
+Expected order in the log:
+
+1. `detect: reset asserted`, `detect: reset released`
+2. `detect: TX device attached`, `detect: TX init complete`
+3. ten ID lines and four lines with a reset default
+4. `detect: 4 of 4 reset defaults match`
+
+After a fresh boot RX also prints `attached` and `init complete`.
 
 Read the log like this:
 
-- **`din-ports (4) mismatch with controller (3)`**: expected. It confirms the stock layout of three TX ports, which the port map relies on. If the line is missing, the controller has four ports and `qcom,port-mapping` in the overlay needs another look before step 3.
-- **Enumerated, but 0 of 4 match**: paging is not working. Stop. Do not go on to capture.
-- **TX or RX did not enumerate**: check `grep gpio162 /sys/kernel/debug/gpio` (should be high) and the `vreg_l7b`, `vreg_l8b`, `vreg_bob` lines of `/sys/kernel/debug/regulator/regulator_summary`.
-- **No `detect:` line at all**: a bus did not start. Look for `qcom-soundwire`, and `cat /sys/kernel/debug/devices_deferred`.
+- **4 of 4**: register access works on the released Image. Go on to step 2 after a reboot.
+- **0 of 4, or `read failed`**: paging does not work. Stop. Do not go on to capture.
+- **1 to 3 of 4**: paging works at least partly. Stop and send the log.
+- **`init NOT complete`**: printed about 12 s after loading if a device never attached. Check `grep gpio162 /sys/kernel/debug/gpio` (should be high) and the `vreg_l7b`, `vreg_l8b`, `vreg_bob` lines of `/sys/kernel/debug/regulator/regulator_summary`. A device that attaches later is still checked.
+- **`still attached after 200 ms in reset`** (1b only): the result is not reliable. Reboot and use 1a.
+- **`initialization failed`**: the SoundWire core could not set the device up. Send the log.
+
+The `din-ports` and `dout-ports` mismatch lines of `3210000` are harmless. No such line for `33b0000` is correct: that controller has four ports and stock uses three. See the README.
 
 ## 2. Card, no capture yet
 

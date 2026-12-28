@@ -67,6 +67,8 @@
 		 * the master port, so every ADC needs a master port of its own. The
 		 * binding example's <2 2 2 3 4> is for a master whose port 1 is PCM;
 		 * here TX1 is port 1 (va_swr_master, qcom,swr-port-mapping).
+		 *
+		 * The controller reports 4 input ports, stock uses 3 of them.
 		 */
 		qcom,port-mapping = <1 2 3 2 2>;
 

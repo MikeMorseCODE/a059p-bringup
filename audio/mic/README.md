@@ -1,6 +1,6 @@
 # Built-in microphones (WCD9378) on the A059P
 
-**Compiled in CI only. Nothing here has run on a phone.** Steps for the phone: [TEST-PLAN.md](TEST-PLAN.md).
+**Detection has run on a phone once: the codec answers on both buses ([log](evidence/detect-1.txt)). Register access and capture are not proven.** Steps for the phone: [TEST-PLAN.md](TEST-PLAN.md).
 
 ## What is here
 
@@ -33,6 +33,24 @@ On a kernel with `patches/kernel`, the same driver works unchanged. `core_paging
 - TX pin drive strength: stock 2 mA, `milos.dtsi` 4 mA. The overlay uses 2.
 - Port 3 sample interval: `milos.dtsi` 3, stock works out to 1. The overlay uses 1.
 - ADC1, 2 and 3 go to master ports 1, 2 and 3. The series' binding example uses `<2 2 2 3 4>`; stock numbers its ports differently.
+
+## Three or four TX ports
+
+The controller has four input ports, and stock uses the first three. Both are true, and the port map stays.
+
+- **Hardware: 4.** `qcom.c` logs a mismatch whenever `qcom,din-ports` differs from `SWRM_COMP_PARAMS`. `milos.dtsi` says 4 and nothing was logged.
+- **Stock: 3.** `va_swr_master` has `qcom,swr-num-ports = <3>` and maps ports 1 to 3, four channels each. That is 12 channels, and the TX macro has exactly 12 inputs (`TX SWR_INPUT0` to `11`).
+- **The RX bus shows the same gap.** The phone reports 6 + 1 ports there and stock uses 6. The vendor driver never compares its count with the hardware.
+- **Port numbers mean the same in both drivers.** Vendor and mainline use the same register, `0x1124 + 0x100 * (port - 1)`.
+- **Each ADC arrives on channel 1 of its port**, because 7.2's `qcom.c` copies the codec's channel mask. That gives inputs 0, 4 and 8.
+
+What port 4 is wired to is unknown. Only a recording proves the map.
+
+## Why the first detection timed out
+
+A bug in `detect_only`, not in the codec. It waited for the TX device inside the driver's probe. `qcom_swrm_probe()` adds the devices, which runs that probe, and only then calls `qcom_swrm_init()`, which starts the bus. The device could not attach until the wait gave up. RX passed because its bus was already running.
+
+Normal mode does not wait there. The codec waits when the card binds, and the card needs the DAI of `swr2`, which is registered after that bus has started. Keep `<&swr2 0>` in the capture link for this reason.
 
 ## Guesses
 
