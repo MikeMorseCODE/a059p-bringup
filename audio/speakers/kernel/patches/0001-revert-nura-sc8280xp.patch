@@ -1,0 +1,49 @@
+Subject: Revert the Nura changes to the sc8280xp machine driver
+
+The Nura base patch enables the MI2S clocks for as long as the card exists and forces S32_LE for
+every Primary MI2S link. The upstream series that follows clocks the bus only while a stream is
+open, which is what we want in front of a speaker amplifier.
+
+diff --git b/sound/soc/qcom/sc8280xp.c a/sound/soc/qcom/sc8280xp.c
+index d1cba01..210836f 100644
+--- b/sound/soc/qcom/sc8280xp.c
++++ a/sound/soc/qcom/sc8280xp.c
+@@ -2,7 +2,6 @@
+ // Copyright (c) 2022, Linaro Limited
+ 
+ #include <dt-bindings/sound/qcom,q6afe.h>
+-#include <linux/clk.h>
+ #include <linux/module.h>
+ #include <linux/platform_device.h>
+ #include <sound/soc.h>
+@@ -83,12 +82,6 @@ static int sc8280xp_be_hw_params_fixup(struct snd_soc_pcm_runtime *rtd,
+ 	channels->min = 2;
+ 	channels->max = 2;
+ 	switch (cpu_dai->id) {
+-	case PRIMARY_MI2S_RX:
+-	case PRIMARY_MI2S_TX:
+-		/* Nura: the smart amps are clocked with 32-bit slots (64 fs) */
+-		snd_mask_none(fmt);
+-		snd_mask_set_format(fmt, SNDRV_PCM_FORMAT_S32_LE);
+-		break;
+ 	case TX_CODEC_DMA_TX_0:
+ 	case TX_CODEC_DMA_TX_1:
+ 	case TX_CODEC_DMA_TX_2:
+@@ -158,17 +151,6 @@ static int sc8280xp_platform_probe(struct platform_device *pdev)
+ 	if (!data)
+ 		return -ENOMEM;
+ 
+-	/* Nura: hold the LPASS hardware votes that MI2S/TDM interfaces need (optional) */
+-	{
+-		struct clk_bulk_data *clks;
+-
+-		ret = devm_clk_bulk_get_all_enabled(dev, &clks);
+-		if (ret == -EPROBE_DEFER)
+-			return ret;
+-		if (ret > 0)
+-			dev_info(dev, "holding %d LPASS clock vote(s)\n", ret);
+-	}
+-
+ 	card->dev = dev;
+ 	dev_set_drvdata(dev, card);
+ 	snd_soc_card_set_drvdata(card, data);

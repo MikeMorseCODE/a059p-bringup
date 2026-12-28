@@ -1,0 +1,36 @@
+From e37799b7c205f1b33d4a65ca263b8dcc4dd8b03d Mon Sep 17 00:00:00 2001
+From: Srinivas Kandagatla <srinivas.kandagatla@oss.qualcomm.com>
+Date: Fri, 31 Jul 2026 17:26:23 +0100
+Subject: [PATCH] FROMGIT ASoC: qcom: sc8280xp: tolerate -ENOTSUPP from codec
+ set_sysclk
+
+Not all codecs implement the set_sysclk operation. When the board
+enables codec_sysclk_set, snd_soc_dai_set_sysclk() on the codec DAI
+can return -ENOTSUPP, which currently aborts hw_params and breaks
+playback/capture on such boards even though the missing clock setup
+is harmless.
+
+Ignore -ENOTSUPP for the codec set_sysclk call.
+
+Fixes: 766f3f79c312 ("ASoC: qcom: sc8280xp: enhance machine driver for board-specific config")
+Signed-off-by: Srinivas Kandagatla <srinivas.kandagatla@oss.qualcomm.com>
+Link: https://patch.msgid.link/20260731162626.1588561-2-srinivas.kandagatla@oss.qualcomm.com
+Signed-off-by: Mark Brown <broonie@kernel.org>
+(cherry picked from commit 07fd957b53fc97dafbf6a3f7f13e2f030bce8114)
+---
+ sound/soc/qcom/sc8280xp.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/sound/soc/qcom/sc8280xp.c b/sound/soc/qcom/sc8280xp.c
+index 2ecba74d736e5f..db5978e1ab6aa3 100644
+--- a/sound/soc/qcom/sc8280xp.c
++++ b/sound/soc/qcom/sc8280xp.c
+@@ -202,7 +202,7 @@ static int sc8280xp_snd_hw_params(struct snd_pcm_substream *substream,
+ 			ret = snd_soc_dai_set_sysclk(codec_dai,
+ 						     0, mclk_freq,
+ 						     SND_SOC_CLOCK_IN);
+-			if (ret)
++			if (ret && ret != -ENOTSUPP)
+ 				return ret;
+ 		}
+ 		break;
