@@ -81,3 +81,12 @@ Compare them with the regular 3a's ABL tree before loading anything. The pinned
 mobile driver patches and their paging support are required. Check enumeration
 and register defaults before capture. Headset jack detection, analog routing
 and actual audio remain unverified.
+
+### Stage C calibration checks
+
+Patch 0003 now rejects missing TFA RX or TX calibration and malformed parameter
+lists and only remembers a successful AMDB registration. Run
+`sh pmos3a/tests/calibration.sh` on the host. This checks framing only. It
+cannot validate the calibration for an individual phone. The IV feedback path
+still needs its TX module and control link, protection telemetry and verified
+gain caps. Keep `allow_start=0` and do not play a test tone.

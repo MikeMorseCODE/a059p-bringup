@@ -25,7 +25,7 @@ Nura patch.
  #include <linux/kernel.h>
  #include <linux/slab.h>
  #include <linux/soc/qcom/apr.h>
-@@ -1349,6 +1350,56 @@
+@@ -1349,6 +1350,79 @@
  	return rc;
  }
  
@@ -36,6 +36,29 @@ Nura patch.
 + * apm_module_param_data headers, each followed by its data padded to 8 bytes). The instance IDs in
 + * the file are replaced by this graph's instance of the module.
 + */
++static bool audioreach_valid_params(const u8 *p, size_t len)
++{
++	const struct apm_module_param_data *param;
++	size_t padded;
++
++	if (!len)
++		return false;
++	while (len) {
++		if (len < sizeof(*param))
++			return false;
++		param = (const void *)p;
++		len -= sizeof(*param);
++		if (!param->param_size || param->param_size > len || param->error_code)
++			return false;
++		padded = ALIGN((size_t)param->param_size, 8);
++		if (padded > len)
++			return false;
++		len -= padded;
++		p += sizeof(*param) + padded;
++	}
++	return true;
++}
++
 +static int audioreach_vendor_module_cfg(struct q6apm_graph *graph,
 +					const struct audioreach_module *module)
 +{
@@ -48,8 +71,14 @@ Nura patch.
 +	int rc;
 +
 +	snprintf(name, sizeof(name), "qcom/audioreach/module-%08x.bin", module->module_id);
-+	if (firmware_request_nowarn(&fw, name, graph->dev))
-+		return 0;
++	rc = firmware_request_nowarn(&fw, name, graph->dev);
++	if (rc)
++		return module->module_id == 0x1700b911 || module->module_id == 0x1700b912 ? rc : 0;
++	if (fw->size > 0xffffff - GPR_HDR_SIZE - APM_CMD_HDR_SIZE ||
++	    !audioreach_valid_params(fw->data, fw->size)) {
++		release_firmware(fw);
++		return -EINVAL;
++	}
 +
 +	pkt = audioreach_alloc_apm_cmd_pkt(fw->size, APM_CMD_SET_CFG, 0);
 +	if (IS_ERR(pkt)) {
@@ -59,19 +88,13 @@ Nura patch.
 +
 +	p = (void *)pkt + GPR_HDR_SIZE + APM_CMD_HDR_SIZE;
 +	memcpy(p, fw->data, fw->size);
-+	for (off = 0; off + sizeof(*param) <= fw->size;
-+	     off += sizeof(*param) + ALIGN(param->param_size, 8)) {
++	for (off = 0; off < fw->size; off += sizeof(*param) + ALIGN(param->param_size, 8)) {
 +		param = p + off;
 +		param->module_instance_id = module->instance_id;
 +	}
-+	if (off != fw->size) {
-+		dev_err(graph->dev, "%s: bad param list\n", name);
-+		rc = -EINVAL;
-+	} else {
-+		rc = q6apm_send_cmd_sync(graph->apm, pkt, 0);
-+		dev_info(graph->dev, "module 0x%08x iid 0x%x: %zu bytes of calibration sent (%d)\n",
-+			 module->module_id, module->instance_id, fw->size, rc);
-+	}
++	rc = q6apm_send_cmd_sync(graph->apm, pkt, 0);
++	dev_info(graph->dev, "module 0x%08x iid 0x%x: %zu bytes of calibration sent (%d)\n",
++		 module->module_id, module->instance_id, fw->size, rc);
 +
 +	kfree(pkt);
 +	release_firmware(fw);
@@ -82,7 +105,7 @@ Nura patch.
  int audioreach_set_media_format(struct q6apm_graph *graph,
  				const struct audioreach_module *module,
  				const struct audioreach_module_config *cfg)
-@@ -1415,6 +1466,8 @@
+@@ -1415,6 +1489,8 @@
  
  	default:
  		rc = 0;
@@ -128,7 +151,7 @@ Nura patch.
  	ar_graph = q6apm_get_audioreach_graph(apm, graph_id);
  	if (IS_ERR(ar_graph)) {
  		dev_err(dev, "No graph found with id %d\n", graph_id);
-@@ -863,6 +867,35 @@
+@@ -863,6 +867,40 @@
  	.remove_order   = SND_SOC_COMP_ORDER_LAST,
  };
  
@@ -148,13 +171,18 @@ Nura patch.
 +		return;
 +	if (firmware_request_nowarn(&fw, "qcom/audioreach/amdb-modules.bin", apm->dev))
 +		return;
-+	apm->vendor_modules_registered = true;
++	if (!fw->size || fw->size > 0xffffff - GPR_HDR_SIZE - APM_CMD_HDR_SIZE) {
++		release_firmware(fw);
++		return;
++	}
 +
 +	pkt = audioreach_alloc_cmd_pkt(fw->size, AMDB_CMD_REGISTER_MODULES, 0,
 +				       GPR_APM_MODULE_IID, AMDB_MODULE_INSTANCE_ID);
 +	if (!IS_ERR(pkt)) {
 +		memcpy((void *)pkt + GPR_HDR_SIZE + APM_CMD_HDR_SIZE, fw->data, fw->size);
 +		rc = q6apm_send_cmd_sync(apm, pkt, 0);
++		if (!rc)
++			apm->vendor_modules_registered = true;
 +		dev_info(apm->dev, "AMDB: registered vendor modules (%zu bytes): %d\n", fw->size, rc);
 +		kfree(pkt);
 +	}
@@ -164,7 +192,7 @@ Nura patch.
  static int apm_probe(gpr_device_t *gdev)
  {
  	struct device *dev = &gdev->dev;
-@@ -953,6 +986,7 @@
+@@ -953,6 +991,7 @@
  		case APM_CMD_GRAPH_FLUSH:
  		case APM_CMD_GRAPH_STOP:
  		case APM_CMD_SET_CFG:
