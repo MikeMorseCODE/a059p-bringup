@@ -1,0 +1,50 @@
+# Built-in microphones (WCD9378) on the A059P
+
+**Compiled in CI only. Nothing here has run on a phone.** Steps for the phone: [TEST-PLAN.md](TEST-PLAN.md).
+
+## What is here
+
+- `patches/codec/`: applied to the 7.2 base to build `snd-soc-wcd-common.ko` and `snd-soc-wcd9378.ko`.
+  - `0001`: upstream `eedf01508d86`. Bounds the interrupt loop.
+  - `0002`: backport of "ASoC: codecs: wcd9378: add non-SDCA (mobile) mode support" v3 by Jorijn van der Graaf and Ravi Hothi. Pending upstream, not merged. Mobile path only, because 7.2's SDCA class driver cannot carry the merged `wcd9378-sdca.c`.
+  - `0003`: ours. Lets the driver run on the released Image, and adds `detect_only`.
+- `patches/kernel/`: SoundWire controller fixes for a source-built Image. That driver is built in, so they cannot ship as modules. CI compiles `drivers/soundwire/` with them, not a full Image.
+- `dts/`: `a059p-mic-codec.dtso` (codec, no card), `a059p-mic.dtso` (codec plus capture-only card).
+- `topology/`: capture-only AudioReach topology.
+- `ovl/`: modules that apply the overlays.
+- `tools/mic-rec.sh`: sets one microphone path and records 5 s.
+
+The driver keeps the series' headphone code. The card has no playback link, so nothing can start it.
+
+## SoundWire fixes missing from 7.2
+
+- `999f80904763` (v7.3): SCP address paging. Without it every codec register access lands in page 0.
+- `f64c5d5ff8f9` (v7.3): sets the bus `mclk_freq`. Without it initialisation of both codec devices fails.
+- `eb9ea1a0fa28` (v7.4): caches the page registers. Only multi-byte writes need it, that is the headphone volume. Capture does not.
+- `6c067677192f` (v7.4): interrupt race on bus suspend. Not required by the series; included because it can break re-enumeration.
+
+The series as posted therefore does not work on the released Image. Patch `0003` does the first two from the module instead: it writes the page registers itself and fills in `mclk_freq`. From reading the source this is enough for capture. It is untested.
+
+On a kernel with `patches/kernel`, the same driver works unchanged. `core_paging=1` hands paging to the core. **Never set it on the released Image**: writes would go to the wrong registers.
+
+## Checked against the phone's own device tree
+
+- Reset gpio162, L7B and L8B at 1.8 V, BOB, mic bias 2.75 / 2.70 / 2.75 V, bus addresses, interrupts and bus pins.
+- TX pin drive strength: stock 2 mA, `milos.dtsi` 4 mA. The overlay uses 2.
+- Port 3 sample interval: `milos.dtsi` 3, stock works out to 1. The overlay uses 1.
+- ADC1, 2 and 3 go to master ports 1, 2 and 3. The series' binding example uses `<2 2 2 3 4>`; stock numbers its ports differently.
+
+## Guesses
+
+- **Which AMICs are fitted.** The stock routing table is Qualcomm's reference one.
+- Compatible `sdw20217011000` with `reg` 3 and 4: from the binding, not read from this phone.
+- `TX SWR_INPUT` 0, 4 and 8 for ADC1, 2 and 3: derived from the stock channel order.
+
+## Not done
+
+- **No UCM profile.** It needs the result of step 4 of the test plan.
+- No Fairphone 6 microphone files were adapted. The milos-mainline kernel and UCM branches checked have speakers only.
+
+## Merging with the speaker card
+
+Include `a059p-mic-codec.dtsi` and `a059p-mic-capture-link.dtsi` in the speaker overlay. The card then uses its own model name and topology. Nura's topology already has `MultiMedia3` and `TX_CODEC_DMA_TX_3` with the same IDs. Only one card can use the DSP, so do not load both overlays.
