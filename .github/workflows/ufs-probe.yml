@@ -35,7 +35,6 @@ jobs:
           path: toolkit
 
       - name: Check out Milos kernel
-        if: inputs.build == 'source'
         uses: actions/checkout@v4
         with:
           repository: milos-mainline/linux
@@ -44,7 +43,6 @@ jobs:
           fetch-depth: 1
 
       - name: Install build dependencies
-        if: inputs.build == 'source'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -53,18 +51,15 @@ jobs:
             dosfstools mtools gzip
 
       - name: Apply Nura base patch
-        if: inputs.build == 'source'
         run: |
           git -C kernel apply "$GITHUB_WORKSPACE/toolkit/probe/nura-frogger-milos-7.2.patch"
 
       - name: Apply UFS board override
-        if: inputs.build == 'source'
         run: |
           git -C kernel apply --check "$GITHUB_WORKSPACE/toolkit/0001-arm64-dts-qcom-milos-enable-ufs.patch"
           git -C kernel apply "$GITHUB_WORKSPACE/toolkit/0001-arm64-dts-qcom-milos-enable-ufs.patch"
 
       - name: Configure
-        if: inputs.build == 'source'
         run: |
           mkdir -p out
           cp toolkit/probe/config-milos.aarch64 out/.config
@@ -89,6 +84,11 @@ jobs:
           test -s out/arch/arm64/boot/Image
           test -s out/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dtb
 
+      - name: Build f2fs module
+        run: |
+          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 -j"$(nproc)" fs/f2fs/f2fs.ko
+          test -s out/fs/f2fs/f2fs.ko
+
       - name: Fetch reference kernel
         if: inputs.build == 'release'
         run: |
@@ -110,50 +110,10 @@ jobs:
             https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/aarch64/alpine-minirootfs-3.21.3-aarch64.tar.gz
           mkdir -p irfs
           sudo tar -xzf alpine.tar.gz -C irfs
-          sudo tee irfs/init >/dev/null <<'INIT'
-          #!/bin/sh
-          /bin/busybox --install -s /bin
-          mount -t proc proc /proc
-          mount -t sysfs sysfs /sys
-          mount -t devtmpfs dev /dev
-          mount -t configfs configfs /sys/kernel/config
-          for i in $(seq 20); do [ -n "$(ls /sys/class/udc 2>/dev/null)" ] && break; sleep 1; done
-          G=/sys/kernel/config/usb_gadget/g1
-          mkdir -p $G/strings/0x409 $G/configs/c.1/strings/0x409 $G/functions/acm.GS0 $G/functions/acm.GS1
-          echo 0x18d1 > $G/idVendor
-          echo 0xd003 > $G/idProduct
-          echo 0xef > $G/bDeviceClass
-          echo 0x02 > $G/bDeviceSubClass
-          echo 0x01 > $G/bDeviceProtocol
-          echo "A059P UFS probe" > $G/strings/0x409/product
-          echo ACM > $G/configs/c.1/strings/0x409/configuration
-          ln -s $G/functions/acm.GS0 $G/configs/c.1/
-          ln -s $G/functions/acm.GS1 $G/configs/c.1/
-          UDC=$(ls /sys/class/udc 2>/dev/null | head -1)
-          [ -n "$UDC" ] && echo "$UDC" > $G/UDC
-          sleep 2
-          OUT=/dev/tty0
-          [ -e /dev/ttyGS1 ] && OUT="$OUT /dev/ttyGS1"
-          echo "❬❬ PMOS STAGE 1 ❭❭ A059P UFS PROBE" | tee -a $OUT
-          sleep 8
-          {
-            echo "--- ufs/qmp/scsi ---"
-            dmesg | grep -iE 'ufs|qmp|scsi' || true
-            echo "--- partitions ---"
-            cat /proc/partitions
-            echo "--- blkid ---"
-            blkid || true
-          } | tee -a $OUT
-          [ -e /dev/pmsg0 ] && dmesg > /dev/pmsg0
-          echo "--- done, shell on GS0 ---" | tee -a $OUT
-          if [ -e /dev/ttyGS0 ]; then
-            exec 0</dev/ttyGS0
-            exec 1>/dev/ttyGS0 2>&1
-            exec sh -i
-          fi
-          sleep 300
-          poweroff -f
-          INIT
+          sudo mkdir -p irfs/lib
+          sudo cp out/fs/f2fs/f2fs.ko irfs/lib/
+          sudo cp toolkit/probe/initramfs-chroot irfs/init
+          sudo sed -i '/mount -t tmpfs/a insmod /lib/f2fs.ko 2>/dev/null || true' irfs/init
           sudo chmod 0755 irfs/init
           echo '# pmos_asteroids_boot_dump (probe initramfs)' | sudo tee irfs/init_functions.sh >/dev/null
           sudo chown -R "$(id -u):$(id -g)" irfs
