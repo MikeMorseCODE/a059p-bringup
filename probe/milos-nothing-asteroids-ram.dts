@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * A059P UFS probe DTS, booted from RAM by scripts/shim.S (fastboot boot only).
+ *
+ * Derived from qu33rl1nk/pmos-nothing-phone-3a pmos3a/milos-nothing-asteroids-ram.dts
+ * (commit a046654b). Differences:
+ *   - 12 GB A059P runtime memory map, captured from the device;
+ *   - stock UFS rails, including vccq on L5F and the GPIO167 reset, both of
+ *     which the 8 GB port omitted;
+ *   - probe bootargs and no touchscreen so the initramfs owns the console.
+ */
+
+#include "milos-nothing-asteroids.dts"
+
+/ {
+	memory@900000000 {
+		device_type = "memory";
+		reg = <0x0 0x80e00000 0x0 0x00a00000>,
+		      <0x0 0x81cf5000 0x0 0x0000a000>,
+		      <0x0 0x82320000 0x0 0x00180000>,
+		      <0x0 0x82800000 0x0 0x08400000>,
+		      <0x0 0x9ea9c000 0x0 0x00064000>,
+		      <0x0 0x9f300000 0x0 0x07100000>,
+		      <0x0 0xa7000000 0x0 0x39600000>,
+		      <0x0 0xe0a00000 0x0 0x07f00000>,
+		      <0x0 0xeea00000 0x0 0x11600000>,
+		      <0x8 0x80000000 0x0 0x2f8fe000>,
+		      <0x8 0xb0000000 0x0 0x07700000>,
+		      <0x8 0xbf800000 0x0 0xc0800000>,
+		      <0x9 0x80000000 0x1 0x80000000>;
+	};
+
+	chosen {
+		bootargs = "console=tty0 console=ttyMSM0,115200n8 loglevel=8 ignore_loglevel clk_ignore_unused pd_ignore_unused regulator_ignore_unused arm-smmu.disable_bypass=0 panic=0 rdinit=/init";
+		linux,initrd-start = <0x9 0x10000000>;
+		linux,initrd-end = <0x9 0x10000000>;
+		/* shimc.c copies ABL's own DTB here: read it at /proc/device-tree/chosen/abl-dtb */
+		abl-dtb = /incbin/("abl-placeholder.bin");
+	};
+};
+
+&ufs_mem_hc {
+	reset-gpios = <&tlmm 167 GPIO_ACTIVE_LOW>;
+
+	vcc-supply = <&vreg_l12b>;
+	vcc-max-microamp = <800000>;
+
+	vccq-supply = <&vreg_l5f>;
+	vccq-max-microamp = <750000>;
+
+	vccq2-supply = <&vreg_l4f>;
+	vccq2-max-microamp = <750000>;
+
+	status = "okay";
+};
+
+&ufs_mem_phy {
+	vdda-phy-supply = <&vreg_l2b>;
+	vdda-phy-max-microamp = <140120>;
+	vdda-pll-supply = <&vreg_l4b>;
+	vdda-pll-max-microamp = <18340>;
+
+	status = "okay";
+};
+
+&usb_1 {
+	dr_mode = "peripheral";
+	/delete-property/ usb-role-switch;
+	maximum-speed = "high-speed";
+	snps,usb2-gadget-lpm-disable;
+	snps,dis_u2_susphy_quirk;
+	snps,dis_enblslpm_quirk;
+};

@@ -95,29 +95,61 @@ jobs:
           (cd irfs && find . -print0 | cpio --null -o -H newc | gzip -9) > initramfs.gz
           test -s initramfs.gz
 
-      - name: Assemble UniXNU payload
+      - name: Build probe DTB and shim
         run: |
           set -euo pipefail
-          printf '%s\n' 'console=tty0 console=ttyMSM0,115200n8 loglevel=8 ignore_loglevel' > cmdline.txt
-          mkdir -p payload
-          cp out/arch/arm64/boot/Image payload/Image
-          cp out/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dtb payload/board.dtb
-          sh toolkit/scripts/assemble-unixnu-payload.sh \
-            --kernel payload/Image \
-            --dtb payload/board.dtb \
-            --initramfs initramfs.gz \
-            --cmdline cmdline.txt \
-            --out ufs-probe-payload.img
-          sh toolkit/scripts/check-payload.sh ufs-probe-payload.img
-          sha256sum ufs-probe-payload.img out/.config > SHA256SUMS
+          Q=kernel/arch/arm64/boot/dts/qcom
+          cp probe/milos-nothing-asteroids-ram.dts "$Q/probe-asteroids.dts"
+          head -c 1048576 /dev/zero > "$Q/abl-placeholder.bin"
+          cpp -nostdinc -undef -D__DTS__ -x assembler-with-cpp \
+            -I kernel/include -I kernel/include/uapi -I kernel/arch/arm64/boot/dts/qcom \
+            -I kernel/arch/arm64/boot/dts "$Q/probe-asteroids.dts" -o probe.pp.dts
+          dtc -q -@ -i "$Q" -I dts -O dtb -o probe.dtb probe.pp.dts
+          test -s probe.dtb
+          C=(-O2 -ffreestanding -nostdlib -fno-pic -mgeneral-regs-only -mstrict-align -fno-stack-protector --target=aarch64-none-elf)
+          clang "${C[@]}" -c scripts/shim.S -o shim.o
+          clang "${C[@]}" -c scripts/shimc.c -o shimc.o
+          ld.lld --image-base=0 -Ttext=0 -N --build-id=none shim.o shimc.o -o shim.elf
+          llvm-objcopy -O binary shim.elf shim.bin
+          test -s shim.bin
+
+      - name: Assemble boot image
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+          def pad(b):
+              n = (len(b) + 4095) // 4096 * 4096
+              return b + b"\0" * (n - len(b))
+          shim = bytearray(pad(Path("shim.bin").read_bytes()))
+          dtb = pad(Path("probe.dtb").read_bytes())
+          k = Path("out/arch/arm64/boot/Image").read_bytes()
+          rd = Path("initramfs.gz").read_bytes()
+          kp = pad(k)
+          struct.pack_into("<Q", shim, 64, len(shim))
+          struct.pack_into("<Q", shim, 72, len(shim) + len(dtb))
+          struct.pack_into("<Q", shim, 80, len(k))
+          struct.pack_into("<Q", shim, 88, len(rd))
+          shim[96:104] = rd[:8]
+          struct.pack_into("<Q", shim, 104, len(shim) + len(dtb) + len(kp))
+          Path("kernel-shim").write_bytes(shim + dtb + kp + rd)
+          PY
+          python3 scripts/mkbootimg/mkbootimg.py --header_version 4 \
+            --kernel kernel-shim --os_version 16.0.0 --os_patch_level 2025-09 \
+            --cmdline 'console=tty0' -o ufs-probe-boot.img
+          test -s ufs-probe-boot.img
+          sha256sum ufs-probe-boot.img ufs-probe-payload.img 2>/dev/null || true
+          sha256sum ufs-probe-boot.img out/.config > SHA256SUMS
 
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
           name: a059p-ufs-probe
           path: |
-            ufs-probe-payload.img
+            ufs-probe-boot.img
             SHA256SUMS
             initramfs.gz
+            probe.dtb
           if-no-files-found: error
           retention-days: 14

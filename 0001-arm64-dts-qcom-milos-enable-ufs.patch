@@ -1,18 +1,21 @@
 --- a/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dts
 +++ b/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dts
-@@ -905,6 +905,35 @@
+@@ -905,6 +905,38 @@
  	status = "okay";
  };
  
 +&ufs_mem_hc {
-+	/*
-+	 * No reset-gpios: downstream and this board do not model a UFS reset
-+	 * line on the TLMM.
-+	 */
++	/* GPIO167, ACTIVE_LOW, from the stock runtime DT. */
++	reset-gpios = <&tlmm 167 GPIO_ACTIVE_LOW>;
++
 +	vcc-supply = <&vreg_l12b>;
 +	vcc-max-microamp = <800000>;
 +
-+	/* 1p8 rail; downstream drives L4F with 0xb71b0 = 750 mA. */
++	/* 1p2 rail; stock drives L5F with 0xb71b0 = 750 mA. */
++	vccq-supply = <&vreg_l5f>;
++	vccq-max-microamp = <750000>;
++
++	/* 1p8 rail; stock drives L4F with 0xb71b0 = 750 mA. */
 +	vccq2-supply = <&vreg_l4f>;
 +	vccq2-max-microamp = <750000>;
 +
