@@ -34,7 +34,7 @@ milos-7.2.y ae506b2c9129; anything marked mainlined is not in that base.
   v5. Wakeup source so plugging a charger wakes the phone. Needs DTS wakeup-source on the typec node.
 - `pd-charger/20261228-13-typec-bindings-wakeup-source.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-add_wakeup_support_pmic_typec-v1-1-620b971aa401@oss.qualcomm.com/ — reference — state=new — [1/3] dt-bindings: usb: qcom,pmic-typec: document wakeup-source property
   Competing series with 15129796 (Rakesh Kota). Bindings text only, do not take both series.
-- `pd-charger/20261228-14-typec-wake-usb-events-alt.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-add_wakeup_support_pmic_typec-v1-2-620b971aa401@oss.qualcomm.com/ — hold — state=new — [2/3] usb: typec: qcom-pmic-typec: support waking system from USB events
+- `pd-charger/20261228-13-typec-wake-usb-events-alt.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-add_wakeup_support_pmic_typec-v1-2-620b971aa401@oss.qualcomm.com/ — hold — state=new — [2/3] usb: typec: qcom-pmic-typec: support waking system from USB events
   Alternative wakeup implementation to 15129796; pick one series.
 
 ## Fuel gauge and charger (qcom_battmgr)
@@ -81,7 +81,7 @@ milos-7.2.y ae506b2c9129; anything marked mainlined is not in that base.
   Merged 2026-12-03. enable_work races the status path without the lock.
 - `fuel-gauge/20261220-21-battmgr-charge-capacity-sm8350-sm8550.patch` — 2026-12-20 — https://patchwork.kernel.org/project/linux-pm/patch/20261220-fix-battmgr-units-v1-1-91214a32205f@gmail.com/ — apply — state=new — power: supply: qcom_battmgr: Report charge capacity on SM8350 and SM8550
   SM7635-class firmware (SM8350/SM8550 protocol) already reports CHARGE_NOW; our variant masks it out.
-- `fuel-gauge/20261222-22-battmgr-oplus-otg-vbus-quirk.patch` — 2026-12-23 — https://patchwork.kernel.org/project/linux-pm/patch/179801817593.382350.12904699340527986988@gmail.com/ — hold — state=new — [v5,2/2] power: supply: qcom_battmgr: add OPLUS OTG VBUS quirk
+- `fuel-gauge/20261223-22-battmgr-oplus-otg-vbus-quirk.patch` — 2026-12-23 — https://patchwork.kernel.org/project/linux-pm/patch/179801817593.382350.12904699340527986988@gmail.com/ — hold — state=new — [v5,2/2] power: supply: qcom_battmgr: add OPLUS OTG VBUS quirk
   v5 body; the v2 mail was line-wrapped and truncated mid-hunk, so the file carries v5.
   OPLUS/Nothing-family firmware keeps VBUS on OTG; matches a Nothing phone quirk shape. Verify on A059P first.
 - `fuel-gauge/20261224-23-battmgr-reject-overflowing-capacity.patch` — 2026-12-24 — https://patchwork.kernel.org/project/linux-pm/patch/20261224234543.2358139-1-shawnq1@163.com/ — apply — state=new — power: supply: qcom_battmgr: reject overflowing capacity
@@ -95,56 +95,56 @@ milos-7.2.y ae506b2c9129; anything marked mainlined is not in that base.
 
 - `battery-thermal/20260526-01-adc-tm5-gen3-bindings.patch` — 2026-05-26 — https://patchwork.kernel.org/project/linux-pm/patch/20260526-gen3_adc_tm-v2-2-702fbac919ac@oss.qualcomm.com/ — reference — state=new — [v2,2/2] thermal: qcom: add support for PMIC5 Gen3 ADC thermal monitoring
   v2 bindings, merged with 14703086; DTS peer needs the compatible.
-- `battery-thermal/20260722-02-adc-tm5-gen3-pmic5-gen3-support.patch` — 2026-07-22 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20260722-gen3_adc_tm-v4-3-011981f756c8@oss.qualcomm.com/ — apply — state=mainlined — [v4,3/3] thermal: qcom: add support for PMIC5 Gen3 ADC thermal monitoring
+- `battery-thermal/20260722-01-adc-tm5-gen3-pmic5-gen3-support.patch` — 2026-07-22 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20260722-gen3_adc_tm-v4-3-011981f756c8@oss.qualcomm.com/ — apply — state=mainlined — [v4,3/3] thermal: qcom: add support for PMIC5 Gen3 ADC thermal monitoring
   v4, merged 2026-07-22, not in our base. Our PM8550BH is PMIC5 Gen3 ADC; ohne this no battery thermals.
-- `battery-thermal/20260724-03-adc-tm5-drop-ii-val-int.patch` — 2026-07-24 — https://patchwork.kernel.org/project/linux-pm/patch/20260724-adc-tm5-drop-iio-val-int-check-v1-1-0b85a0895dd7@oss.qualcomm.com/ — apply — state=new — thermal: qcom-spmi-adc-tm5: drop IIO_VAL_INT check in adc_tm5_get_temp
+- `battery-thermal/20260724-02-adc-tm5-drop-ii-val-int.patch` — 2026-07-24 — https://patchwork.kernel.org/project/linux-pm/patch/20260724-adc-tm5-drop-iio-val-int-check-v1-1-0b85a0895dd7@oss.qualcomm.com/ — apply — state=new — thermal: qcom-spmi-adc-tm5: drop IIO_VAL_INT check in adc_tm5_get_temp
   Merged 2026-07-24. Bad IIO_VAL_INT check in adc_tm5_get_temp.
-- `battery-thermal/20260731-04-adc-tm5-gen3-pmic5-gen4.patch` — 2026-07-31 — https://patchwork.kernel.org/project/linux-pm/patch/20260731-pmic5_gen4_adc-v1-3-9c49b2eea6f9@oss.qualcomm.com/ — hold — state=handled-elsewhere — [3/7] thermal: qcom: qcom-spmi-adc-tm5-gen3: Add support for QCOM PMIC5 Gen4 ADC
+- `battery-thermal/20260731-03-adc-tm5-gen3-pmic5-gen4.patch` — 2026-07-31 — https://patchwork.kernel.org/project/linux-pm/patch/20260731-pmic5_gen4_adc-v1-3-9c49b2eea6f9@oss.qualcomm.com/ — hold — state=handled-elsewhere — [3/7] thermal: qcom: qcom-spmi-adc-tm5-gen3: Add support for QCOM PMIC5 Gen4 ADC
   Gen4 ADC support; take only for documentation of the gen split.
-- `battery-thermal/20260808-05-adc-tm5-einval-temp-reads.patch` — 2026-08-08 — https://patchwork.kernel.org/project/linux-pm/patch/20260808023938.57146-1-phollinsky@holtechnik.com/ — apply — state=new — thermal: qcom-spmi-adc-tm5: fix all temperature reads failing with -EINVAL
+- `battery-thermal/20260808-04-adc-tm5-einval-temp-reads.patch` — 2026-08-08 — https://patchwork.kernel.org/project/linux-pm/patch/20260808023938.57146-1-phollinsky@holtechnik.com/ — apply — state=new — thermal: qcom-spmi-adc-tm5: fix all temperature reads failing with -EINVAL
   All temperature reads fail with -EINVAL on current code paths.
-- `battery-thermal/20260928-06-temp-alarm-temp-map-index.patch` — 2026-09-28 — https://patchwork.kernel.org/project/linux-pm/patch/20260928132823.1426513-1-djakov@kernel.org/ — apply — state=new — thermal/drivers/qcom-spmi-temp-alarm: Fix temp_map indexing
+- `battery-thermal/20260928-05-temp-alarm-temp-map-index.patch` — 2026-09-28 — https://patchwork.kernel.org/project/linux-pm/patch/20260928132823.1426513-1-djakov@kernel.org/ — apply — state=new — thermal/drivers/qcom-spmi-temp-alarm: Fix temp_map indexing
   Merged 2026-09-28, not in our base. Out-of-bounds temp_map indexing.
 - `battery-thermal/20261123-07-pm8550-bcl-sensor-node.patch` — 2026-11-23 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261124-qcom-bcl-hwmon-v5-8-747d5383d538@oss.qualcomm.com/ — reference — state=changes-requested — [v5,08/12] arm64: dts: qcom: pm8550: Enable BCL sensor node
   v5. Enables the PM8550 BCL current-limit sensor; DTS-side, hand to the SoC-DTS peer.
-- `battery-thermal/20261124-08-adc-tm5-gen3-threaded-irq.patch` — 2026-11-24 — https://patchwork.kernel.org/project/linux-pm/patch/20261124-adctm5_gen3_hardirq_removal-v3-1-c7923e9a54c1@oss.qualcomm.com/ — hold — state=new — [v3] thermal: qcom-spmi-adc-tm5-gen3: move hardirq actions into threaded handler
+- `battery-thermal/20261124-06-adc-tm5-gen3-threaded-irq.patch` — 2026-11-24 — https://patchwork.kernel.org/project/linux-pm/patch/20261124-adctm5_gen3_hardirq_removal-v3-1-c7923e9a54c1@oss.qualcomm.com/ — hold — state=new — [v3] thermal: qcom-spmi-adc-tm5-gen3: move hardirq actions into threaded handler
   v3. Moves hardirq actions to a threaded handler; long SPMI reads in hardirq.
 
 ## PMIC and SPMI
 
 - `pmic-spmi/20260615-01-pmic5-gen3-channel-macros.patch` — 2026-06-15 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20260615-topic-sm8x50-adc5-gen3-v3-1-216a2b5ccb85@linaro.org/ — reference — state=superseded — [RFC,v3,1/6] arm64: dts: qcom: add PMIC5 Gen3 macros for channel numbers
   RFC v3. PMIC5 Gen3 ADC channel macros; DTS peer needs these for thermal channels.
-- `pmic-spmi/20260722-02-spmi-pmic-arb-irq-trigger-shikra.patch` — 2026-07-22 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20260722-fix_shikra_spmi_interrupt_trigger_type-v1-1-1f8a13528cd7@oss.qualcomm.com/ — reference — state=mainlined commit=0cd1b39cf234321fb5c2450dc788ef296cb02cb2 — arm64: dts: qcom: Update spmi-pmic-arb interrupt trigger for shikra
+- `pmic-spmi/20260722-02-spmi-pmic-arb-irq-trigger-shikra.patch` — 2026-07-22 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20260722-fix_shikra_spmi_interrupt_trigger_type-v1-1-1f8a13528cd7@oss.qualcomm.com/ — reference — state=mainlined — arm64: dts: qcom: Update spmi-pmic-arb interrupt trigger for shikra
   Merged 2026-07-22. Shikra trigger fix; check whether Milos needs the same.
 - `pmic-spmi/20261120-03-usb-vbus-regulator-pm8550b.patch` — 2026-11-20 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261120-topic-sm8x50-pm8550b-usb-vbus-v1-2-bbda7b708359@linaro.org/ — apply — state=mainlined — [2/2] regulator: qcom_usb_vbus: add PM8550B support
   Merged 2026-11-20. PM8550B VBUS regulator, required for OTG and charger role swap.
 - `pmic-spmi/20261125-04-pm8550b-typec-vbus-nodes.patch` — 2026-11-25 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261125-topic-sm8650-deckard-tcpm-v1-1-4af33e89ea9e@linaro.org/ — reference — state=mainlined — [1/3] arm64: dts: qcom: pm8550b: add USB VBUS regulator and Type-C nodes
   Merged 2026-11-25. DTS template for PM8550B typec + vbus; hand to the DTS peer.
-- `pmic-spmi/20261227-05-spmi-bindings-multi-userid.patch` — 2026-12-27 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261227-b4-spmi-pmic-flat-v1-1-b3488aad9392@oss.qualcomm.com/ — reference — state=new — [RFC,01/48] dt-bindings: spmi: Allow several user IDs per device
+- `pmic-spmi/20261227-03-spmi-bindings-multi-userid.patch` — 2026-12-27 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261227-b4-spmi-pmic-flat-v1-1-b3488aad9392@oss.qualcomm.com/ — reference — state=new — [RFC,01/48] dt-bindings: spmi: Allow several user IDs per device
   RFC 1/48. Several USIDs per SPMI device, precondition for the PMIC-function rework.
-- `pmic-spmi/20261227-06-mfd-spmi-pmic-single-device.patch` — 2026-12-27 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261227-b4-spmi-pmic-flat-v1-3-b3488aad9392@oss.qualcomm.com/ — reference — state=new — [RFC,03/48] dt-bindings: mfd: qcom,spmi-pmic: Describe PMICs as single devices
+- `pmic-spmi/20261227-04-mfd-spmi-pmic-single-device.patch` — 2026-12-27 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261227-b4-spmi-pmic-flat-v1-3-b3488aad9392@oss.qualcomm.com/ — reference — state=new — [RFC,03/48] dt-bindings: mfd: qcom,spmi-pmic: Describe PMICs as single devices
   RFC 3/48. PMIC described as one device instead of per-function nodes.
-- `pmic-spmi/20261227-07-spmi-pmic-function-base-helper.patch` — 2026-12-27 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261227-b4-spmi-pmic-flat-v1-8-b3488aad9392@oss.qualcomm.com/ — reference — state=new — [RFC,08/48] soc: qcom: spmi-pmic: Add a helper to get the base of a function
+- `pmic-spmi/20261227-05-spmi-pmic-function-base-helper.patch` — 2026-12-27 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261227-b4-spmi-pmic-flat-v1-8-b3488aad9392@oss.qualcomm.com/ — reference — state=new — [RFC,08/48] soc: qcom: spmi-pmic: Add a helper to get the base of a function
   RFC 8/48. Helper to resolve a function base address.
-- `pmic-spmi/20261227-08-mfd-pmic-single-node-support.patch` — 2026-12-27 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261227-b4-spmi-pmic-flat-v1-31-b3488aad9392@oss.qualcomm.com/ — reference — state=new — [RFC,31/48] mfd: qcom-spmi-pmic: Support PMICs described by a single device node
+- `pmic-spmi/20261227-06-mfd-pmic-single-node-support.patch` — 2026-12-27 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261227-b4-spmi-pmic-flat-v1-31-b3488aad9392@oss.qualcomm.com/ — reference — state=new — [RFC,31/48] mfd: qcom-spmi-pmic: Support PMICs described by a single device node
   RFC 31/48. Core implementation of the single-node PMIC model.
-- `pmic-spmi/20261228-09-spmi-mpp-irqspec-translation.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-1-6892b3a73c69@linaro.org/ — apply — state=new — [1/9] pinctrl: qcom: spmi-mpp: Correct parent irqspec translation
+- `pmic-spmi/20261228-07-spmi-mpp-irqspec-translation.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-1-6892b3a73c69@linaro.org/ — apply — state=new — [1/9] pinctrl: qcom: spmi-mpp: Correct parent irqspec translation
   1/9. Parent irqspec translation is wrong for every MPP.
-- `pmic-spmi/20261228-10-spmi-mpp-exclusive-direction.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-2-6892b3a73c69@linaro.org/ — apply — state=new — [2/9] pinctrl: qcom: spmi-mpp: Make direction changes exclusive
+- `pmic-spmi/20261228-08-spmi-mpp-exclusive-direction.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-2-6892b3a73c69@linaro.org/ — apply — state=new — [2/9] pinctrl: qcom: spmi-mpp: Make direction changes exclusive
   2/9. Direction changes must be exclusive.
-- `pmic-spmi/20261228-11-spmi-mpp-pull-up-values.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-3-6892b3a73c69@linaro.org/ — apply — state=new — [3/9] pinctrl: qcom: spmi-mpp: Fix pull-up register values
+- `pmic-spmi/20261228-09-spmi-mpp-pull-up-values.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-3-6892b3a73c69@linaro.org/ — apply — state=new — [3/9] pinctrl: qcom: spmi-mpp: Fix pull-up register values
   3/9. Pull-up register values written to the wrong bits.
-- `pmic-spmi/20261228-12-spmi-mpp-cache-only-after-apply.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-4-6892b3a73c69@linaro.org/ — apply — state=new — [4/9] pinctrl: qcom: spmi-mpp: Don't cache new config until it is applied
+- `pmic-spmi/20261228-10-spmi-mpp-cache-only-after-apply.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-4-6892b3a73c69@linaro.org/ — apply — state=new — [4/9] pinctrl: qcom: spmi-mpp: Don't cache new config until it is applied
   4/9. Config cached before it is applied; failed writes leave stale state.
-- `pmic-spmi/20261228-13-spmi-mpp-drive-strength-encoding.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-5-6892b3a73c69@linaro.org/ — apply — state=new — [5/9] pinctrl: qcom: spmi-mpp: Fix current sink drive strength encoding
+- `pmic-spmi/20261228-11-spmi-mpp-drive-strength-encoding.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-5-6892b3a73c69@linaro.org/ — apply — state=new — [5/9] pinctrl: qcom: spmi-mpp: Fix current sink drive strength encoding
   5/9. Current-sink drive strength encoding is wrong.
-- `pmic-spmi/20261228-14-spmi-mpp-dtest-decoding.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-6-6892b3a73c69@linaro.org/ — apply — state=new — [6/9] pinctrl: qcom: spmi-mpp: Fix DTEST selector decoding and validation
+- `pmic-spmi/20261228-12-spmi-mpp-dtest-decoding.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-6-6892b3a73c69@linaro.org/ — apply — state=new — [6/9] pinctrl: qcom: spmi-mpp: Fix DTEST selector decoding and validation
   6/9. DTEST selector decoding and validation.
-- `pmic-spmi/20261228-15-spmi-mpp-abus4-amux.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-7-6892b3a73c69@linaro.org/ — apply — state=new — [7/9] pinctrl: qcom: spmi-mpp: Allow ABUS4 as AMUX route
+- `pmic-spmi/20261228-13-spmi-mpp-abus4-amux.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-7-6892b3a73c69@linaro.org/ — apply — state=new — [7/9] pinctrl: qcom: spmi-mpp: Allow ABUS4 as AMUX route
   7/9. Allow ABUS4 as AMUX route.
-- `pmic-spmi/20261228-16-spmi-mpp-drive-strength-binding.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-8-6892b3a73c69@linaro.org/ — apply — state=new — [8/9] dt-bindings: pinctrl: qcom,pmic-mpp: Add drive-strength
+- `pmic-spmi/20261228-14-spmi-mpp-drive-strength-binding.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-8-6892b3a73c69@linaro.org/ — apply — state=new — [8/9] dt-bindings: pinctrl: qcom,pmic-mpp: Add drive-strength
   8/9. Bindings for drive-strength, needed by 5/9.
-- `pmic-spmi/20261228-17-spmi-mpp-gpio-range-twice.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-9-6892b3a73c69@linaro.org/ — apply — state=new — [9/9] pinctrl: qcom: spmi-mpp: Don't add the GPIO pin range twice
+- `pmic-spmi/20261228-15-spmi-mpp-gpio-range-twice.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-9-6892b3a73c69@linaro.org/ — apply — state=new — [9/9] pinctrl: qcom: spmi-mpp: Don't add the GPIO pin range twice
   9/9. GPIO pin range added twice, breaks pinctrl consumers.
 
 ## Suspend and runtime PM
@@ -198,3 +198,18 @@ milos-7.2.y ae506b2c9129; anything marked mainlined is not in that base.
   documents which MPPs a Nothing board uses.
 - Fuel gauge and charger depend entirely on ADSP firmware over PMIC GLINK. There is no
   fallback path, so a missing or crashed ADSP firmware means no battery at all.
+
+## Kept under soc-dts, not duplicated here
+
+These five are byte-identical to files queued as `docs/upstream/incoming/soc-dts/xpower-*`;
+- `soc-dts/xpower-01-pm8550b-typec-vbus-nodes.patch` — 2026-11-25 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261125-topic-sm8650-deckard-tcpm-v1-1-4af33e89ea9e@linaro.org/ — reference — state=mainlined — [1/3] arm64: dts: qcom: pm8550b: add USB VBUS regulator and Type-C nodes
+  Merged 2026-11-25. DTS template for PM8550B typec + vbus; hand to the DTS peer.
+
+- `soc-dts/xpower-02-usb-vbus-regulator-pm8550b.patch` — 2026-11-20 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261120-topic-sm8x50-pm8550b-usb-vbus-v1-2-bbda7b708359@linaro.org/ — apply — state=mainlined — [2/2] regulator: qcom_usb_vbus: add PM8550B support
+  Merged 2026-11-20. PM8550B VBUS regulator, required for OTG and charger role swap.
+- `soc-dts/xpower-03-typec-bindings-wakeup-source.patch` — 2026-12-28 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-add_wakeup_support_pmic_typec-v1-1-620b971aa401@oss.qualcomm.com/ — reference — state=new — [1/3] dt-bindings: usb: qcom,pmic-typec: document wakeup-source property
+  Competing series with 15129796 (Rakesh Kota). Bindings text only, do not take both series.
+- `soc-dts/xpower-04-pm8550-bcl-sensor-node.patch` — 2026-11-23 — https://patchwork.kernel.org/project/linux-arm-msm/patch/20261124-qcom-bcl-hwmon-v5-8-747d5383d538@oss.qualcomm.com/ — reference — state=changes-requested — [v5,08/12] arm64: dts: qcom: pm8550: Enable BCL sensor node
+  v5. Enables the PM8550 BCL current-limit sensor; DTS-side, hand to the SoC-DTS peer.
+- `soc-dts/xpower-05-adc-tm5-gen3-bindings.patch` — 2026-05-26 — https://patchwork.kernel.org/project/linux-pm/patch/20260526-gen3_adc_tm-v2-2-702fbac919ac@oss.qualcomm.com/ — reference — state=new — [v2,2/2] thermal: qcom: add support for PMIC5 Gen3 ADC thermal monitoring
+  v2 bindings, merged with 14703086; DTS peer needs the compatible.
