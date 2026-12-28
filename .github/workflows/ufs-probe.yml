@@ -92,6 +92,7 @@ jobs:
           INIT
           sudo chmod 0755 irfs/init
           echo '# pmos_asteroids_boot_dump (probe initramfs)' | sudo tee irfs/init_functions.sh >/dev/null
+          sudo chown -R "$(id -u):$(id -g)" irfs
           (cd irfs && find . -print0 | cpio --null -o -H newc | gzip -9) > initramfs.gz
           test -s initramfs.gz
 
