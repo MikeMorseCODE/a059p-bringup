@@ -1,0 +1,43 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
+/*
+ * Capture dai-link of the built-in microphones, for a card node at /sound.
+ * Include it next to a059p-mic-codec.dtsi in one overlay: the wcd9378_tx label
+ * lives there. To merge with the speaker card, include both files in the
+ * speaker overlay; audio-routing below is then the card's only routing, so add
+ * any speaker routes to it. NOT verified on hardware.
+ */
+
+#include <dt-bindings/sound/qcom,q6afe.h>
+#include <dt-bindings/sound/qcom,q6dsp-lpass-ports.h>
+
+&{/} {
+	sound {
+		/*
+		 * Bias routing from the stock qcom,audio-routing table. That table is
+		 * Qualcomm's reference one: it does not prove which AMICs are fitted.
+		 */
+		audio-routing = "AMIC1", "MIC BIAS1",
+				"AMIC2", "MIC BIAS2",
+				"AMIC3", "MIC BIAS3",
+				"AMIC4", "MIC BIAS1",
+				"TX SWR_INPUT0", "ADC1_OUTPUT",
+				"TX SWR_INPUT4", "ADC2_OUTPUT",
+				"TX SWR_INPUT8", "ADC3_OUTPUT";
+
+		wcd-capture-dai-link {
+			link-name = "WCD Capture";
+
+			codec {
+				sound-dai = <&wcd9378_tx 1>, <&swr2 0>, <&lpass_txmacro 0>;
+			};
+
+			cpu {
+				sound-dai = <&q6apmbedai TX_CODEC_DMA_TX_3>;
+			};
+
+			platform {
+				sound-dai = <&q6apm>;
+			};
+		};
+	};
+};

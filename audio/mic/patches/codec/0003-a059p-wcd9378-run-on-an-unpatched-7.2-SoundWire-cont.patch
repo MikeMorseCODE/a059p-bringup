@@ -1,0 +1,293 @@
+From: Cloudroom <cloudroom@local>
+Subject: [PATCH A059P] ASoC: codecs: wcd9378: run on an unpatched 7.2 SoundWire controller
+
+Not for upstream. The released 7.2 Image has SOUNDWIRE_QCOM built in
+without 999f80904763 (SCP address paging) and f64c5d5ff8f9 (mclk_freq).
+Without the first every codec register access lands in page 0, without the
+second slave initialisation fails, so do both from this module:
+
+ - write SCP_AddrPage1/2 in the regmap callbacks. The core_paging module
+   parameter hands paging back to the core on a kernel that has the fixes;
+ - set the bus mclk_freq when the controller driver left it at 0.
+
+The pages are written before each access, so the headphone channel volume
+(a multi-byte quantity, see eb9ea1a0fa28) does not work this way. Capture
+does not use any.
+
+Also:
+ - do not dispatch alerts for the RX device, which has no regmap, or before
+   the irq domain exists;
+ - add detect_only, which prints the identity registers and stops.
+---
+ sound/soc/codecs/wcd9378-sdw.c | 94 +++++++++++++++++++++++++++++++++++++++++-
+ sound/soc/codecs/wcd9378.c     | 78 +++++++++++++++++++++++++++++++++++
+ sound/soc/codecs/wcd9378.h     |  2 +
+ 3 files changed, 172 insertions(+), 2 deletions(-)
+
+diff --git a/sound/soc/codecs/wcd9378-sdw.c b/sound/soc/codecs/wcd9378-sdw.c
+index 560078a..086fd5c 100644
+--- a/sound/soc/codecs/wcd9378-sdw.c
++++ b/sound/soc/codecs/wcd9378-sdw.c
+@@ -15,6 +15,7 @@
+  * codec; the ASoC component and the analog control live in wcd9378.c.
+  */
+ 
++#include <linux/bitfield.h>
+ #include <linux/component.h>
+ #include <linux/device.h>
+ #include <linux/module.h>
+@@ -31,6 +32,14 @@
+ #include "wcd-common.h"
+ #include "wcd9378.h"
+ 
++static bool core_paging;
++module_param(core_paging, bool, 0444);
++MODULE_PARM_DESC(core_paging,
++		 "Let the SoundWire core page the codec registers. Only for kernels with commits 999f80904763 and eb9ea1a0fa28; on any other kernel every access would land in page 0. Default: page in this module, which works on both.");
++
++/* As DEFAULT_CLK_FREQ in drivers/soundwire/qcom.c */
++#define WCD9378_BUS_MCLK_HZ	9600000
++
+ #define WCD9378_SDW_CH(id, pn, cmask, mmask)	\
+ 	[id] = {				\
+ 		.port_num = pn,			\
+@@ -151,6 +160,13 @@ static int wcd9378_interrupt_callback(struct sdw_slave *slave,
+ {
+ 	struct wcd9378_sdw_priv *wcd = dev_get_drvdata(&slave->dev);
+ 
++	/*
++	 * The RX device has no regmap, and there is no irq domain before the
++	 * component has probed: nothing to dispatch to in either case.
++	 */
++	if (!wcd->regmap || !wcd->slave_irq)
++		return 0;
++
+ 	return wcd_interrupt_callback(slave, wcd->slave_irq,
+ 				      WCD9378_SWRS_SCP_SDCA_INTSTAT_1,
+ 				      WCD9378_SWRS_SCP_SDCA_INTSTAT_2,
+@@ -382,10 +398,80 @@ static bool wcd9378_readable_register(struct device *dev, unsigned int reg)
+ 	return wcd9378_rdwr_register(dev, reg);
+ }
+ 
++/*
++ * The control space sits above the 16-bit SoundWire address range. Without
++ * core_paging the two SCP_AddrPage registers are written here before every
++ * access, and the access itself uses the paged window at 0x8000, which the
++ * core passes through untouched for a device without paging_support. Nothing
++ * else on the bus addresses that window of this device, and the regmap lock
++ * keeps the three commands together. The pages are deliberately not cached,
++ * so a re-enumeration needs no invalidation.
++ */
++static int wcd9378_select_page(struct sdw_slave *slave, unsigned int reg,
++			       u32 *addr)
++{
++	int ret;
++
++	*addr = reg;
++	if (core_paging || reg < SDW_REG_NO_PAGE)
++		return 0;
++
++	ret = sdw_write_no_pm(slave, SDW_SCP_ADDRPAGE1,
++			      FIELD_GET(SDW_SCP_ADDRPAGE1_MASK, reg));
++	if (ret < 0)
++		return ret;
++
++	ret = sdw_write_no_pm(slave, SDW_SCP_ADDRPAGE2,
++			      FIELD_GET(SDW_SCP_ADDRPAGE2_MASK, reg));
++	if (ret < 0)
++		return ret;
++
++	*addr = SDW_REG_NO_PAGE | (reg & (SDW_REG_NO_PAGE - 1));
++
++	return 0;
++}
++
++int wcd9378_sdw_reg_read(void *context, unsigned int reg, unsigned int *val)
++{
++	struct sdw_slave *slave = context;
++	u32 addr;
++	int ret;
++
++	ret = wcd9378_select_page(slave, reg, &addr);
++	if (ret < 0)
++		return ret;
++
++	ret = sdw_read_no_pm(slave, addr);
++	if (ret < 0)
++		return ret;
++
++	*val = ret;
++
++	return 0;
++}
++
++static int wcd9378_sdw_reg_write(void *context, unsigned int reg,
++				 unsigned int val)
++{
++	struct sdw_slave *slave = context;
++	u32 addr;
++	int ret;
++
++	ret = wcd9378_select_page(slave, reg, &addr);
++	if (ret < 0)
++		return ret;
++
++	ret = sdw_write_no_pm(slave, addr, val);
++
++	return ret < 0 ? ret : 0;
++}
++
+ static const struct regmap_config wcd9378_regmap_config = {
+ 	.name = "wcd9378_csr",
+ 	.reg_bits = 32,
+ 	.val_bits = 8,
++	.reg_read = wcd9378_sdw_reg_read,
++	.reg_write = wcd9378_sdw_reg_write,
+ 	.cache_type = REGCACHE_MAPLE,
+ 	.reg_defaults = wcd9378_defaults,
+ 	.num_reg_defaults = ARRAY_SIZE(wcd9378_defaults),
+@@ -444,7 +530,7 @@ static int wcd9378_sdw_probe(struct sdw_slave *pdev,
+ 	pdev->prop.lane_control_support = true;
+ 	pdev->prop.simple_clk_stop_capable = true;
+ 	/* The SDCA control space sits above the 16-bit address range */
+-	pdev->prop.paging_support = true;
++	pdev->prop.paging_support = core_paging;
+ 	/*
+ 	 * WCD9378 enumerates with SoundWire class_id 0 (non-SDCA ID) even though
+ 	 * it uses SDCA control. The core only programs SDW_SCP_BUS_CLOCK_BASE /
+@@ -455,6 +541,9 @@ static int wcd9378_sdw_probe(struct sdw_slave *pdev,
+ 	 * support so the core programs base/scale (needs bus prop.mclk_freq set).
+ 	 */
+ 	pdev->prop.clock_reg_supported = true;
++	/* Kernels without f64c5d5ff8f9 leave this unset and fail slave init */
++	if (!pdev->bus->prop.mclk_freq)
++		pdev->bus->prop.mclk_freq = WCD9378_BUS_MCLK_HZ;
+ 
+ 	if (wcd->is_tx) {
+ 		pdev->prop.source_ports = GENMASK(WCD9378_MAX_TX_SWR_PORTS, 1);
+@@ -462,7 +551,8 @@ static int wcd9378_sdw_probe(struct sdw_slave *pdev,
+ 		wcd->ch_info = wcd9378_sdw_tx_ch_info;
+ 		pdev->prop.wake_capable = true;
+ 
+-		wcd->regmap = devm_regmap_init_sdw(pdev, &wcd9378_regmap_config);
++		wcd->regmap = devm_regmap_init(dev, NULL, pdev,
++					       &wcd9378_regmap_config);
+ 		if (IS_ERR(wcd->regmap))
+ 			return dev_err_probe(dev, PTR_ERR(wcd->regmap),
+ 					     "Regmap init failed\n");
+diff --git a/sound/soc/codecs/wcd9378.c b/sound/soc/codecs/wcd9378.c
+index 8a771a0..7520930 100644
+--- a/sound/soc/codecs/wcd9378.c
++++ b/sound/soc/codecs/wcd9378.c
+@@ -41,6 +41,11 @@
+ #include "wcd-common.h"
+ #include "wcd9378.h"
+ 
++static bool detect_only;
++module_param(detect_only, bool, 0444);
++MODULE_PARM_DESC(detect_only,
++		 "Reset and enumerate the codec, print its identity registers and stop: no codec register is written and no ASoC component is registered");
++
+ /* SoundWire SCP_COMMIT register value used to latch a bank switch */
+ #define WCD9378_SDW_COMMIT_VALUE		0x02
+ 
+@@ -2038,6 +2043,74 @@ static struct snd_soc_dai_driver wcd9378_dais[] = {
+ 	},
+ };
+ 
++/*
++ * Bring-up aid. Reads go straight to the bus instead of through the regmap,
++ * which is still cache-only when this runs from the last device's probe.
++ * The registers with an expected value hold their documented reset default
++ * here, so they show whether the register paging works.
++ */
++static void wcd9378_detect(struct wcd9378_priv *wcd9378)
++{
++	static const struct {
++		const char *name;
++		unsigned int reg;
++		int expect;
++	} regs[] = {
++		{ "DEV_MANU_ID_0",	WCD9378_DEV_MANU_ID_0,		-1 },
++		{ "DEV_MANU_ID_1",	WCD9378_DEV_MANU_ID_1,		-1 },
++		{ "DEV_PART_ID_0",	WCD9378_DEV_PART_ID_0,		-1 },
++		{ "DEV_PART_ID_1",	WCD9378_DEV_PART_ID_1,		-1 },
++		{ "DEV_VER",		WCD9378_DEV_VER,		-1 },
++		{ "FUNC_EXT_ID_0",	WCD9378_FUNC_EXT_ID_0,		-1 },
++		{ "FUNC_EXT_ID_1",	WCD9378_FUNC_EXT_ID_1,		-1 },
++		{ "FUNC_EXT_VER",	WCD9378_FUNC_EXT_VER,		-1 },
++		{ "EFUSE_REG_16",	WCD9378_EFUSE_REG_16,		-1 },
++		{ "EFUSE_REG_29",	WCD9378_EFUSE_REG_29,		-1 },
++		{ "SLEEP_CTL",		WCD9378_SLEEP_CTL,		0x16 },
++		{ "TX_NEW_CH12_MUX",	WCD9378_TX_NEW_CH12_MUX,	0x11 },
++		{ "TX_NEW_CH34_MUX",	WCD9378_TX_NEW_CH34_MUX,	0x23 },
++		{ "CDC_ANA_TX_CLK_CTL",	WCD9378_CDC_ANA_TX_CLK_CTL,	0x0e },
++	};
++	struct sdw_slave *tx = wcd9378->tx_sdw_dev;
++	struct sdw_slave *rx = dev_to_sdw_dev(wcd9378->rxdev);
++	struct device *dev = wcd9378->txdev;
++	int i, ret, good = 0, checked = 0;
++	unsigned int val;
++
++	ret = sdw_slave_wait_for_init(rx, 2000);
++	dev_info(dev, "detect: RX device %s (%d)\n",
++		 ret ? "did NOT enumerate" : "enumerated", ret);
++
++	ret = sdw_slave_wait_for_init(tx, 2000);
++	dev_info(dev, "detect: TX device %s (%d)\n",
++		 ret ? "did NOT enumerate" : "enumerated", ret);
++	if (ret)
++		return;
++
++	for (i = 0; i < ARRAY_SIZE(regs); i++) {
++		ret = wcd9378_sdw_reg_read(tx, regs[i].reg, &val);
++		if (ret) {
++			dev_err(dev, "detect: %s (%#x) read failed: %d\n",
++				regs[i].name, regs[i].reg, ret);
++			continue;
++		}
++
++		if (regs[i].expect < 0) {
++			dev_info(dev, "detect: %s (%#x) = %#04x\n",
++				 regs[i].name, regs[i].reg, val);
++			continue;
++		}
++
++		checked++;
++		if (val == regs[i].expect)
++			good++;
++		dev_info(dev, "detect: %s (%#x) = %#04x, reset default %#04x\n",
++			 regs[i].name, regs[i].reg, val, regs[i].expect);
++	}
++
++	dev_info(dev, "detect: %d of %d reset defaults match\n", good, checked);
++}
++
+ static int wcd9378_bind(struct device *dev)
+ {
+ 	struct wcd9378_priv *wcd9378 = wcd9378_dev_priv(dev);
+@@ -2084,6 +2157,11 @@ static int wcd9378_bind(struct device *dev)
+ 		goto err_remove_link;
+ 	}
+ 
++	if (detect_only) {
++		wcd9378_detect(wcd9378);
++		return 0;
++	}
++
+ 	ret = snd_soc_register_component(dev, &soc_codec_dev_wcd9378,
+ 					 wcd9378_dais, ARRAY_SIZE(wcd9378_dais));
+ 	if (ret) {
+diff --git a/sound/soc/codecs/wcd9378.h b/sound/soc/codecs/wcd9378.h
+index 34b905d..e911112 100644
+--- a/sound/soc/codecs/wcd9378.h
++++ b/sound/soc/codecs/wcd9378.h
+@@ -318,6 +318,8 @@ int wcd9378_sdw_hw_params(struct wcd9378_sdw_priv *wcd,
+ 			  struct snd_pcm_hw_params *params,
+ 			  struct snd_soc_dai *dai);
+ 
++int wcd9378_sdw_reg_read(void *context, unsigned int reg, unsigned int *val);
++
+ int wcd9378_tx_master_probe(struct device *dev, struct wcd9378_sdw_priv *wcd);
+ void wcd9378_tx_master_remove(struct device *dev);
+ 

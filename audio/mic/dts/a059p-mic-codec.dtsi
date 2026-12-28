@@ -1,0 +1,86 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
+/*
+ * Nothing Phone (3a) Pro (A059P): WCD9378 codec on its two SoundWire buses.
+ * No sound card here. NOT verified on hardware.
+ *
+ * Node layout from the binding in "ASoC: codecs: wcd9378: add non-SDCA (mobile)
+ * mode support" v3 (J. van der Graaf, R. Hothi). Values from the phone's own
+ * device tree (abl.dts), node wcd9378-codec unless stated:
+ *
+ *   reset       TLMM gpio162, high = running (msm_cdc_pinctrl@32)
+ *   vdd-rxtx,
+ *   vdd-io      pm7550 L7B, 1.8 V
+ *   vdd-buck    pm7550 L8B, 1.8 V
+ *   vdd-mic-bias pm7550 BOB; stock asks for 3.328 V, the rail is 3.008-3.96 V
+ *   mic bias    2.75 V, 2.70 V, 2.75 V
+ *   slaves      TX 0x10_01170223 on 0x33b0000, RX 0x10_01170224 on 0x3210000
+ */
+
+#include <dt-bindings/gpio/gpio.h>
+
+/* Stock drives the TX bus pins at 2 mA; milos.dtsi has 4. Pins are the same. */
+&tx_swr_active {
+	clk-pins {
+		drive-strength = <2>;
+	};
+
+	data-pins {
+		drive-strength = <2>;
+	};
+};
+
+/* The codec driver waits for both slaves, also when only capturing. */
+&swr1 {
+	status = "okay";
+
+	wcd9378_rx: codec@0,4 {
+		compatible = "sdw20217011000";
+		reg = <0 4>;
+
+		qcom,port-mapping = <1 2 3 4 5>;
+	};
+};
+
+&swr2 {
+	/*
+	 * Port 3 from 3 to 1: all ADC channels run at 9.6 MHz in normal mode,
+	 * and stock computes 2 * bus clock / channel rate - 1. Port 4 is unused.
+	 */
+	qcom,ports-sinterval-low = /bits/ 8 <0x01 0x01 0x01 0x03>;
+
+	status = "okay";
+
+	wcd9378_tx: codec@0,3 {
+		compatible = "sdw20217011000";
+		reg = <0 3>;
+
+		qcom,rx-device = <&wcd9378_rx>;
+
+		/*
+		 * TX port 1 (ADC1) <=> SWR2 port 1 (TX SWR_INPUT 0-3),  lane 0, offset 1
+		 * TX port 2 (ADC2) <=> SWR2 port 2 (TX SWR_INPUT 4-7),  lane 1, offset 1
+		 * TX port 3 (ADC3) <=> SWR2 port 3 (TX SWR_INPUT 8-11), lane 1, offset 0
+		 * TX ports 4, 5 (DMIC, MBHC) are not used.
+		 *
+		 * Stock gives each codec port its own lane and offset
+		 * (qcom,swr-tx-port-params, first use case). qcom.c takes both from
+		 * the master port, so every ADC needs a master port of its own. The
+		 * binding example's <2 2 2 3 4> is for a master whose port 1 is PCM;
+		 * here TX1 is port 1 (va_swr_master, qcom,swr-port-mapping).
+		 */
+		qcom,port-mapping = <1 2 3 2 2>;
+
+		reset-gpios = <&tlmm 162 GPIO_ACTIVE_LOW>;
+
+		vdd-buck-supply = <&vreg_l8b>;
+		vdd-rxtx-supply = <&vreg_l7b>;
+		vdd-io-supply = <&vreg_l7b>;
+		vdd-mic-bias-supply = <&vreg_bob>;
+
+		qcom,micbias1-microvolt = <2750000>;
+		qcom,micbias2-microvolt = <2700000>;
+		qcom,micbias3-microvolt = <2750000>;
+
+		#sound-dai-cells = <1>;
+	};
+};
