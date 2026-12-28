@@ -113,9 +113,9 @@ jobs:
           import struct
           b = open('ref.img','rb').read()
           ksize = struct.unpack_from('<I', b, 8)[0]
-          rsize = struct.unpack_from('<I', b, 12)[0]
-          off = 4096 + ksize
-          open('base-initramfs.gz','wb').write(b[off:off+rsize])
+          kshim = b[4096:4096+ksize]
+          rd_off, rd_size = struct.unpack_from('<Q', kshim, 104)[0], struct.unpack_from('<Q', kshim, 88)[0]
+          open('base-initramfs.gz','wb').write(kshim[rd_off:rd_off+rd_size])
           PY
           mkdir -p irfs
           sudo sh -c 'cd irfs && gzip -dc ../base-initramfs.gz | cpio -idm --quiet'
