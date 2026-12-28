@@ -1,0 +1,229 @@
+From patchwork Mon Oct 19 14:18:04 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Alexander Koskovich <AKoskovich@pm.me>
+X-Patchwork-Id: 14900070
+Received: from mail-244122.protonmail.ch (mail-244122.protonmail.ch
+ [109.224.244.122])
+	(using TLSv1.2 with cipher ECDHE-RSA-AES256-GCM-SHA384 (256/256 bits))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 91F2051E456;
+	Mon, 19 Oct 2026 14:18:18 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.client-ip=109.224.244.122
+ARC-Seal: i=1; a=rsa-sha256; d=subspace.kernel.org; s=arc-20240116;
+	t=1792419500; cv=none;
+ b=D+dzAa3q/19L/jD3fprz2vkmPaPA2/t6fq4TzWL8u15cguzMz1XnrVzusxer70kqPbMevvzYt61jF9eUIUp4VrvjgKpdkKekKZiV/CK6EpYRmM93s7nNjqcwJi/izfmHMNFDpzhZjI9wZ5mo7a1YTriLgn+7+8wIB66Dfc0VILM=
+ARC-Message-Signature: i=1; a=rsa-sha256; d=subspace.kernel.org;
+	s=arc-20240116; t=1792419500; c=relaxed/simple;
+	bh=o1LIOxVpr/1oZ+zQn/5uQ24QCB9UMm5+1Q0bvlvsIM8=;
+	h=Date:To:From:Cc:Subject:Message-ID:MIME-Version:Content-Type;
+ b=O82lckyepfyBLheY2qVgX6MBC2DX+3Y+AohYmeOcigQqcifMNjtmKl3PtyTjKF6S0sd2Yz8SZSuyv4lMT+J4PMFVnVhFI2pRSLgg2ccEkViqIE1rXFXM0cCsULlUQ7W3kr2rXjv/26gChHW/btE2hhNqHbgQtgRVS2+lWb4xL2M=
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+ dmarc=pass (p=quarantine dis=none) header.from=pm.me;
+ spf=pass smtp.mailfrom=pm.me;
+ dkim=pass (2048-bit key) header.d=pm.me header.i=@pm.me header.b=ngXmdZJj;
+ arc=none smtp.client-ip=109.224.244.122
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=quarantine dis=none) header.from=pm.me
+Authentication-Results: smtp.subspace.kernel.org; spf=pass smtp.mailfrom=pm.me
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=pm.me header.i=@pm.me header.b="ngXmdZJj"
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=pm.me;
+	s=protonmail3; t=1792419489; x=1792678689;
+	bh=vfhb/pw7ZRssM1iSnmUYJHw+k4HI9miwD0VnZdHZ0vw=;
+	h=Date:To:From:Cc:Subject:Message-ID:Feedback-ID:From:To:Cc:Date:
+	 Subject:Reply-To:Feedback-ID:Message-ID:BIMI-Selector;
+	b=ngXmdZJjjwxURfClkly1Om92g5hGnWIfdUkG2j5zwqw7Uh9/4UnURQMZE/16Dc6jD
+	 Wb64qEFH4D+PbcJW7YQz2Ul8GfvaKWEizKAvkXx7RM3pIbeSqrIDx0lU4w7rlTxFlx
+	 gv+vjoOLEWtV5VD5GS82xKmTmvSaNAKSZZ5mU7+w4L6QOEm2QIULXsWjIJDjPzOhqf
+	 SRFsRfaHKXTWMB6gmRaqnjDMFhlowSSWXSA1xhto709pylV3tXZ4Yiem4QACXDXukU
+	 B/oH+HrMKOPWVwzPkCDBlgZjdfGArUhyynbpOKuhjRRNgPqYnuA6JphuUMins3fqTm
+	 H/92m2YglBa6w==
+Date: Mon, 19 Oct 2026 14:18:04 +0000
+To: Vikash Garodia <vikash.garodia@oss.qualcomm.com>,
+ Dikshita Agarwal <dikshita.agarwal@oss.qualcomm.com>,
+ Abhinav Kumar <abhinav.kumar@linux.dev>, Bryan O'Donoghue <bod@kernel.org>,
+ Mauro Carvalho Chehab <mchehab@kernel.org>, Rob Herring <robh@kernel.org>,
+ Krzysztof Kozlowski <krzk+dt@kernel.org>, Conor Dooley <conor+dt@kernel.org>,
+ Alexander Koskovich <akoskovich@pm.me>,
+ Bjorn Andersson <andersson@kernel.org>,
+ Konrad Dybcio <konradybcio@kernel.org>
+From: Alexander Koskovich <akoskovich@pm.me>
+Cc: linux-media@vger.kernel.org, linux-arm-msm@vger.kernel.org,
+ devicetree@vger.kernel.org, linux-kernel@vger.kernel.org,
+ Dmitry Baryshkov <dmitry.baryshkov@oss.qualcomm.com>,
+ Konrad Dybcio <konrad.dybcio@oss.qualcomm.com>,
+ Krzysztof Kozlowski <krzysztof.kozlowski@oss.qualcomm.com>,
+ Abel Vesa <abelvesa@kernel.org>
+Subject: [PATCH v5] arm64: dts: qcom: milos: Add Iris VPU v2.0
+Message-ID: <20261019-milos-iris-v5-1-2b3181876b2f@pm.me>
+Feedback-ID: 37836894:user:proton
+X-Pm-Message-ID: a1d94aa0b0875273cccb46d6216dff97cefabfd1
+Precedence: bulk
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+MIME-Version: 1.0
+
+Add devicetree nodes for the Iris codec (VPU 2.0) found on the Milos
+platform.
+
+Reviewed-by: Dmitry Baryshkov <dmitry.baryshkov@oss.qualcomm.com>
+Reviewed-by: Konrad Dybcio <konrad.dybcio@oss.qualcomm.com>
+Reviewed-by: Krzysztof Kozlowski <krzysztof.kozlowski@oss.qualcomm.com>
+Signed-off-by: Alexander Koskovich <akoskovich@pm.me>
+---
+Changes in v5:
+- Rebase onto next-20261016
+- Link to v4: https://lore.kernel.org/r/20260706-milos-iris-v4-0-119cbe0a7262@pm.me
+
+Changes in v4:
+- Update firmware name to vpu20_p2_gen2_s7.mbn
+- Drop mb_cycles_fw[_vpp], unused on vpu2
+- Add mb_cycles_vsp
+- Use hex for iommus
+- Link to v3: https://lore.kernel.org/r/20260705-milos-iris-v3-0-8c1353530f24@pm.me
+
+Changes in v3:
+- Rebase onto next-20260703
+- Switched fluster tests to use gstreamer, ffmpeg ones not reproducible run to run?
+- Update milos caps to include caps introduced in tree after v2
+- Correct iris opp table to only update the MX rail values
+- Link to v2: https://lore.kernel.org/r/20260529-milos-iris-v2-0-7a763d7195ae@pm.me
+
+Changes in v2:
+- Rebase onto 7.1.0-rc5
+- Change firmware name to vpu20_p2.mbn
+- Change iris reg to hex
+- Correct iris opp table
+- Update cover letter with new test run on 7.1.0-rc5, add -s arg to v4l2-compliance
+- Link to v1: https://lore.kernel.org/r/20260406-milos-iris-v1-0-17ed0167ba6f@pm.me
+
+To: Bjorn Andersson <andersson@kernel.org>
+To: Konrad Dybcio <konradybcio@kernel.org>
+To: Abel Vesa <abelvesa@kernel.org>
+To: Rob Herring <robh@kernel.org>
+To: Krzysztof Kozlowski <krzk+dt@kernel.org>
+To: Conor Dooley <conor+dt@kernel.org>
+Cc: linux-arm-msm@vger.kernel.org
+Cc: devicetree@vger.kernel.org
+Cc: linux-kernel@vger.kernel.org
+---
+ arch/arm64/boot/dts/qcom/milos.dtsi | 85 +++++++++++++++++++++++++++++++++++++
+ 1 file changed, 85 insertions(+)
+
+
+---
+base-commit: 2efb7a11f1aa4d2dc285fe2680cca22cb9f72f64
+change-id: 20260406-milos-iris-d1a854e4cb75
+
+Best regards,
+--  
+Alexander Koskovich <akoskovich@pm.me>
+
+diff --git a/arch/arm64/boot/dts/qcom/milos.dtsi b/arch/arm64/boot/dts/qcom/milos.dtsi
+index ed994c2170af..51c7d3a06957 100644
+--- a/arch/arm64/boot/dts/qcom/milos.dtsi
++++ b/arch/arm64/boot/dts/qcom/milos.dtsi
+@@ -8,6 +8,7 @@
+ #include <dt-bindings/clock/qcom,milos-dispcc.h>
+ #include <dt-bindings/clock/qcom,milos-gcc.h>
+ #include <dt-bindings/clock/qcom,milos-gpucc.h>
++#include <dt-bindings/clock/qcom,milos-videocc.h>
+ #include <dt-bindings/clock/qcom,rpmh.h>
+ #include <dt-bindings/clock/qcom,sm8650-tcsr.h>
+ #include <dt-bindings/dma/qcom-gpi.h>
+@@ -2271,6 +2272,90 @@ usb_1_dwc3_hs: endpoint {
+ 			};
+ 		};
+ 
++		iris: video-codec@aa00000 {
++			compatible = "qcom,milos-iris";
++			reg = <0x0 0x0aa00000 0x0 0xf0000>;
++
++			interrupts = <GIC_SPI 174 IRQ_TYPE_LEVEL_HIGH 0>;
++
++			power-domains = <&videocc VIDEO_CC_MVS0C_GDSC>,
++					<&videocc VIDEO_CC_MVS0_GDSC>,
++					<&rpmhpd RPMHPD_CX>,
++					<&rpmhpd RPMHPD_MX>;
++			power-domain-names = "venus",
++					     "vcodec0",
++					     "cx",
++					     "mx";
++
++			operating-points-v2 = <&iris_opp_table>;
++
++			clocks = <&gcc GCC_VIDEO_AXI0_CLK>,
++				 <&videocc VIDEO_CC_MVS0C_CLK>,
++				 <&videocc VIDEO_CC_MVS0_CLK>;
++			clock-names = "iface",
++				      "core",
++				      "vcodec0_core";
++
++			interconnects = <&gem_noc MASTER_APPSS_PROC QCOM_ICC_TAG_ACTIVE_ONLY
++					 &cnoc_cfg SLAVE_VENUS_CFG QCOM_ICC_TAG_ACTIVE_ONLY>,
++					<&mmss_noc MASTER_VIDEO QCOM_ICC_TAG_ALWAYS
++					 &mc_virt SLAVE_EBI1 QCOM_ICC_TAG_ALWAYS>;
++			interconnect-names = "cpu-cfg",
++					     "video-mem";
++
++			memory-region = <&video_mem>;
++
++			resets = <&gcc GCC_VIDEO_AXI0_CLK_ARES>,
++				 <&videocc VIDEO_CC_MVS0C_CLK_ARES>;
++			reset-names = "bus",
++				      "core";
++
++			iommus = <&apps_smmu 0x1960 0x0>,
++				 <&apps_smmu 0x1967 0x0>;
++
++			dma-coherent;
++
++			/*
++			 * IRIS firmware is signed by vendors, only enable on
++			 * boards where the proper signed firmware is available.
++			 */
++			status = "disabled";
++
++			iris_opp_table: opp-table {
++				compatible = "operating-points-v2";
++
++				opp-240000000 {
++					opp-hz = /bits/ 64 <240000000>;
++					required-opps = <&rpmhpd_opp_low_svs>,
++							<&rpmhpd_opp_svs>;
++				};
++
++				opp-338000000 {
++					opp-hz = /bits/ 64 <338000000>;
++					required-opps = <&rpmhpd_opp_svs>,
++							<&rpmhpd_opp_svs>;
++				};
++
++				opp-366000000 {
++					opp-hz = /bits/ 64 <366000000>;
++					required-opps = <&rpmhpd_opp_svs_l1>,
++							<&rpmhpd_opp_svs>;
++				};
++
++				opp-444000000 {
++					opp-hz = /bits/ 64 <444000000>;
++					required-opps = <&rpmhpd_opp_nom>,
++							<&rpmhpd_opp_svs_l1>;
++				};
++
++				opp-552000000 {
++					opp-hz = /bits/ 64 <552000000>;
++					required-opps = <&rpmhpd_opp_turbo>,
++							<&rpmhpd_opp_nom>;
++				};
++			};
++		};
++
+ 		videocc: clock-controller@aaf0000 {
+ 			compatible = "qcom,milos-videocc";
+ 			reg = <0x0 0x0aaf0000 0x0 0x10000>;
