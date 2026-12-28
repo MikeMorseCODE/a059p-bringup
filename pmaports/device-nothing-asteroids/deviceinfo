@@ -40,9 +40,11 @@ deviceinfo_dev_internal_storage_repartition="false"
 deviceinfo_rootfs_image_sector_size="4096"
 
 # Rootfs / storage
-# UFS enumerates as /dev/sda. Get the real GPT from the phone first:
-#   sh ufs-layout.sh > /tmp/layout.txt      (see asteroids-port/scripts/)
+# UFS enumerates as six LUNs; the Android name -> device map is fixed and
+# verified: super = /dev/sda6, userdata = /dev/sda13, metadata = /dev/sda11.
 # The initramfs finds the rootfs by filesystem label "pmOS_root" and /boot by
 # "pmOS_boot", so no root= is needed once those labels are set.
-# Uncomment only if the rootfs lives inside the dynamic super partition:
-#deviceinfo_super_partitions="/dev/sda11"
+# Set only if the rootfs lives inside the dynamic super partition (sda6), which
+# needs make-dynpart-mappings in the initramfs. Leave unset for a plain ext4
+# rootfs on userdata.
+#deviceinfo_super_partitions="/dev/sda6"

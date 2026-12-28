@@ -1,0 +1,76 @@
+# A059P runtime memory map (stock Android, 12 GB SKU)
+
+Captured 2026-12-27 from the rooted device (`AsteroidsProEEA`, `ro.boot.ddr_size=12288`,
+`ro.boot.pbid=Pro`). Stock kernel `6.1.176-android14-11-g0dd87f2adb84`.
+
+Source of truth: `/proc/device-tree/memory/reg` and `/proc/iomem` `System RAM` lines.
+
+```
+80e00000-817fffff : System RAM
+81cf5000-81cfefff : System RAM
+81f20000-8249ffff : System RAM
+82800000-8abfffff : System RAM
+9ea9c000-9eafffff : System RAM
+9f300000-a63fffff : System RAM
+a7000000-e05fffff : System RAM
+e0a00000-e88fffff : System RAM
+eea00000-ffffffff : System RAM
+880000000-8af8fdfff : System RAM
+8b0000000-8b76fffff : System RAM
+8bf800000-affffefff : System RAM
+```
+
+The memory node has 13 base/size pairs; the two contiguous high pairs print as one
+`System RAM` line in `iomem`.
+
+## Total
+
+- Physical: `0x0-0x100000000` (2 GiB low) + `0x880000000-0xb00000000` (10 GiB high) = 12 GiB.
+- Reserved inside those spans: 629,227,520 bytes = 600.08 MiB.
+- Free: 12,255,674,368 bytes = 11.41 GiB.
+- `MemTotal` on stock: 58,505,560 kB.
+
+`ro.boot.ddr_size=12288` (MiB) is the authoritative SKU value.
+
+## Difference from the candidate map in `codex-audit-20261004`
+
+The candidate map and the runtime map have the same 13 banks and are byte-identical
+except bank 3:
+
+| | start | size |
+|---|---|---|
+| candidate | `0x82320000` | `0x180000` (1.5 MiB) |
+| runtime | `0x81f20000` | `0x580000` (5.5 MiB) |
+
+The candidate excludes the 4 MiB ramoops region; runtime includes it and the
+reserved-memory entry carves it out. Both end at `0x824a0000`. Delta is exactly
+4 MiB, not 30 MiB. The previously recorded 30 MiB gap is not reproducible from
+this device and is stale.
+
+## Large gaps are reservations, not lost RAM
+
+Each gap between banks matches a stock reserved-memory node or a firmware
+carveout. Selected examples:
+
+| gap | reserved node |
+|---|---|
+| `0x817fffff-0x81cf5000` | xbl, cpucp, aop, TME, uefi_log, chipinfo, secdata, smem, adsp_mhi |
+| `0x81d00000-0x81f1ffff` | smem, adsp_mhi, ramoops |
+| `0x824a0000-0x827fffff` | pvm_fw, hyp database, global_sync, tz_stat |
+| `0x8ac00000-0x9ea9bfff` | mpss, adsp, wpss, video, cdsp, camera, wlan |
+| `0xa6400000-0xa6ffffff` | wlan_msa |
+| `0xe0600000-0xe0a00000` | cpusys_vm |
+| `0xe8900000-0xee9fffff` | qtee, tags, trusted_apps |
+
+Do not treat the gaps as missing memory. The mainline static reserved-memory list
+is smaller than stock: it has no `oem_vm`, `trust_ui_vm`, `adsp_heap`, `qseecom`,
+secure CDSP, non-secure display, debug kinfo, mem dump, or demura nodes. If a
+private DTB is used instead of the firmware FDT, those must either be reserved or
+left out of `/memory`.
+
+## Recommendation
+
+Boot with the firmware FDT (`dtb = "firmware"`) so the bootloader provides both
+`/memory` and all reservations. Only carry a private map if the bootloader cannot
+be trusted to fix it up, and then use the runtime map above with every stock
+reservation reproduced.

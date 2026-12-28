@@ -12,12 +12,12 @@ Tooling and development work for mainline Linux / postmarketOS on the **Nothing 
 | Area | State |
 |---|---|
 | A059P-specific device tree and device identity | Implemented; targeted schema validation passed |
-| Stock memory map and reserved-memory layout | 14-bank map incorporated and audited |
+| Stock memory map and reserved-memory layout | Runtime map captured from the device; 30 MiB claim resolved (4 MiB ramoops split, not 30); static reserved list still shorter than stock |
 | Mainline kernel Image | Host build completed |
 | Firstboot DTB | Host build completed |
 | Minimal initramfs | Built and inspected on host; not booted |
 | Milestone 7 reproducibility | Final clean-checkout rebuild and matching hash record pending |
-| Milestone 8 UFS dependency audit | In progress; firstboot and later UFS-enabled configurations kept separate |
+| Milestone 8 UFS dependency audit | Controller/PHY nodes exist in `milos-7.3.y`; board override rewritten with the stock rails. Not probed on hardware |
 | Bootloader handoff / recovery | Not yet verified on this device |
 | Mainline Linux boot on A059P | Not demonstrated |
 
@@ -42,7 +42,10 @@ This repository contains host-side bring-up tools, postmarketOS packaging work, 
 
 | Path | Purpose |
 |---|---|
-| `0001-arm64-dts-qcom-milos-enable-ufs.patch` | Earlier experimental UFS enablement patch; not a firstboot prerequisite or proof of runtime support |
+| `0001-arm64-dts-qcom-milos-enable-ufs.patch` | Enables the existing milos UFS host/PHY nodes with the stock rails and current limits; still not a firstboot prerequisite |
+| `docs/MEMORY-MAP.md` | Runtime memory map, 30 MiB resolution and reserved-list gap |
+| `docs/UFS.md` | Stock UFS description, supplies, partition table and remaining blockers |
+| `docs/evidence/` | Raw runtime evidence |
 | `a059p-fixes.patch` | Device-package fixes |
 | `pmaports/device-nothing-asteroids/` | postmarketOS device package work |
 | `DEVICE-PACKAGE-CHECKLIST.md` | Device package review checklist |

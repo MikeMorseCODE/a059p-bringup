@@ -1,19 +1,18 @@
-diff --git a/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dts b/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dts
-index 787acef4..be8d9f30 100644
 --- a/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dts
 +++ b/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dts
-@@ -905,6 +905,32 @@ &uart5 {
+@@ -905,6 +905,35 @@
  	status = "okay";
  };
  
 +&ufs_mem_hc {
 +	/*
-+	 * No reset-gpios: the downstream A059P device tree does not model a
-+	 * UFS reset line on the TLMM either, so nothing is driven here.
++	 * No reset-gpios: downstream and this board do not model a UFS reset
++	 * line on the TLMM.
 +	 */
 +	vcc-supply = <&vreg_l12b>;
++	vcc-max-microamp = <800000>;
 +
-+	/* 1p8 rail. Downstream maps L4F to vccq2 with 0xb71b0 = 750 mA. */
++	/* 1p8 rail; downstream drives L4F with 0xb71b0 = 750 mA. */
 +	vccq2-supply = <&vreg_l4f>;
 +	vccq2-max-microamp = <750000>;
 +
@@ -23,11 +22,13 @@ index 787acef4..be8d9f30 100644
 +&ufs_mem_phy {
 +	/*
 +	 * Downstream feeds vdda-phy and vdda-qref from L2B and vdda-pll from
-+	 * L4B. Only vdda-phy/vdda-pll are known to this kernel's QMP UFS phy,
-+	 * so the qref rail is left implicit.
++	 * L4B. This kernel's QMP UFS PHY has no qref supply, so qref is left
++	 * implicit (assumed always-on) and only phy/pll are modelled here.
 +	 */
 +	vdda-phy-supply = <&vreg_l2b>;
++	vdda-phy-max-microamp = <140120>;
 +	vdda-pll-supply = <&vreg_l4b>;
++	vdda-pll-max-microamp = <18340>;
 +
 +	status = "okay";
 +};

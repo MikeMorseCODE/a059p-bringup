@@ -1,0 +1,70 @@
+# UFS bring-up notes
+
+Status: **nodes exist in `milos-7.3.y`; the board override is the missing piece.**
+The old `0001-...enable-ufs.patch` only added four supplies and omitted the
+downstream rails and current limits. It has been rewritten.
+
+## Hardware description from the stock DT
+
+Captured from the running stock device, not inferred.
+
+- Host: `soc/ufshc@1d84000`, 2 lanes, `iommus = <&apps_smmu 0x60 0>`, ICE present
+  as `ufs_ice` and `ufs_ice_hwkm` register windows inside the host mapping.
+- PHY: `soc/ufsphy_mem@1d80000`, compatible `qcom,ufs-phy-qmp-v4-crow`.
+- Boot device: `ro.boot.boot_devices=soc/1d84000.ufshc`.
+
+Stock supplies (phandle values resolved against the downstream DTS):
+
+| Property | Rail | Downstream value |
+|---|---|---|
+| `vcc-supply` | L12B | max 800 mA |
+| `vccq2-supply` | L4F | max 750 mA (`0xb71b0`) |
+| `vdd-hba-supply` | UFS HC GDSC | — |
+| `qcom,vddp-ref-clk-supply` | L5B | 100 uA |
+| `qcom,vccq-parent-supply` | S2B | 210 mA |
+| phy `vdda-phy-supply` / `vdda-qref-supply` | L2B | 140120 uA / 2310 uA |
+| phy `vdda-pll-supply` | L4B | 18340 uA |
+| phy `vdd-phy-gdsc-supply` | UFS PHY GDSC | — |
+
+The mainline PHY driver only models `vdda-phy` and `vdda-pll`; `vdda-qref` is
+left implicit (assumed always-on). The HC and PHY GDSCs are already modelled as
+`power-domains` in `milos.dtsi`, so no `vdd-hba`/`vdd-phy-gdsc` supply is needed.
+The board has no UFS reset GPIO in either the downstream or mainline DT.
+
+`vccq` (1.2 V) is not described downstream and is not described here; the driver
+treats it as always-on. Do not invent one.
+
+## Partition table (stock, 4 KiB logical sectors)
+
+| LUN | Size | Role |
+|---|---|---|
+| `sda` | 234 GiB | `super` (`sda6`), `userdata` (`sda13`), metadata, persist |
+| `sdb` | 20 MiB | `xbl_a`, `xbl_config_a` |
+| `sdc` | 20 MiB | `xbl_b`, `xbl_config_b` |
+| `sdd` | 32 MiB | `ddr`, `cdt`, `ALIGN_TO_128K_1` |
+| `sde` | 4 GiB | firmware and A/B `boot`, `dtbo`, `vendor_boot`, `recovery`, `uefi` |
+| `sdf` | 32 MiB | `modemst1/2`, `fsg`, `fsc` |
+
+`super` is `/dev/sda6`, not `/dev/sda11` (that is `metadata`). The rootfs plan and
+`deviceinfo_super_partitions` must use `sda6`.
+
+## Patch
+
+`0001-arm64-dts-qcom-milos-enable-ufs.patch` adds the HC and PHY regulators,
+current limits and `status = "okay"` to `milos-nothing-asteroids.dts`.
+
+## Remaining blockers
+
+1. **ICE / hardware key manager.** The stock host maps ICU/ICE windows
+   (`0x1d88000`, `0x1d90000`). Mainline `milos.dtsi` already has `qcom,ice =
+   <&ice>`, but the ICE node and `CONFIG_QCOM_ICE` must be present and the
+   firmware key state must be understood before encrypted `userdata` is usable.
+2. **UFS PHY match.** `milos` has `qcom,milos-qmp-ufs-phy`; stock is
+   `qcom,ufs-phy-qmp-v4-crow`. Compare the PHY init tables before trusting the
+   mainline config on hardware.
+3. **Gear limits.** Stock restricts RX/TX HS gear. Copy the limits only after
+   link-up is proven; start unrestricted.
+4. **Rootfs location.** Do not repartition. Simplest is a rootfs label on
+   `userdata` or inside `super` via `make-dynpart-mappings`.
+5. **LUN count.** Mainline will enumerate six SCSI LUNs, as stock does. The rootfs
+   label lookup must not assume `sda`.

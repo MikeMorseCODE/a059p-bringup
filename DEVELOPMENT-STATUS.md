@@ -12,7 +12,7 @@ The A059P mainline Linux bring-up has progressed through device identification, 
 ### Completed engineering work
 
 - Created a dedicated A059P device-tree configuration.
-- Incorporated and audited the stock 14-bank memory layout.
+- Incorporated the stock 13-bank memory layout and captured the runtime map from the device.
 - Preserved and audited reserved-memory and CMA regions.
 - Passed targeted device-tree schema validation in an earlier validation stage; later standalone validation exposed inherited schema findings that remain unresolved.
 - Investigated Qualcomm remoteproc dependencies and firmware relationships.
@@ -53,12 +53,15 @@ Kernel compilation has completed. A reproducible firstboot DTB build and matchin
 
 Investigating controller and PHY dependencies, including clocks, resets, regulators, power domains, interconnects, IOMMU, and pinctrl. The initramfs-only configuration remains separate from any subsequent UFS-enabled configuration.
 
+The stock DT, supplies, current limits and partition table have been captured from the device. `milos-7.3.y` already has the host and PHY nodes; the board override now enables them with the stock rails. Remaining work is the ICE/key-manager path and hardware probing.
+
 ### Outstanding work
 
-- Resolve the unexplained 30 MiB difference between the candidate/saved memory map and the captured runtime FDT / `/proc/iomem` evidence.
-- Investigate the DTC duplicate unit-address warning involving `/memory@0` and `/soc@0`.
+- Reconcile the static reserved-memory list with the captured stock map: `oem_vm`, `trust_ui_vm`, `adsp_heap`, `qseecom`, secure CDSP, non-secure display, debug kinfo, mem dump and demura are still absent.
+- Investigate the DTC duplicate unit-address warning involving `/memory@0` and `/soc@0` (cosmetic; different parents).
 - Complete clean-checkout reproducibility validation.
-- Finalize the UFS dependency audit.
+- Probe the rewritten UFS board override on hardware; validate the `milos` PHY tables against the stock `qcom,ufs-phy-qmp-v4-crow` configuration.
+- Resolve the ICE / hardware key manager before encrypted `userdata` is usable.
 - Verify the A059P bootloader handoff and image packaging requirements.
 - Establish a reliable hardware diagnostic and recovery procedure.
 - Conduct the first controlled device execution test only after the preceding safety requirements are satisfied.
