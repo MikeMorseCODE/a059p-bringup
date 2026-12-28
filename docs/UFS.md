@@ -68,3 +68,19 @@ current limits and `status = "okay"` to `milos-nothing-asteroids.dts`.
    `userdata` or inside `super` via `make-dynpart-mappings`.
 5. **LUN count.** Mainline will enumerate six SCSI LUNs, as stock does. The rootfs
    label lookup must not assume `sda`.
+
+## Host compile check
+
+The override applies to `milos-7.3.y` and the DTB compiles. `cpp` + `dtc` produce
+a 104 KiB DTB; the only warnings are the pre-existing `unique_unit_address`
+(`/memory@0` vs `/soc@0`), DSI graph and USB graph warnings. The compiled cells
+are correct: `vcc-max-microamp = 800000`, `vccq2-max-microamp = 750000`,
+`vdda-phy-max-microamp = 140120`.
+
+`fp6_defconfig` already sets `CONFIG_SCSI_UFS_QCOM=y` and
+`CONFIG_SCSI_UFS_CRYPTO=y`; the latter selects `QCOM_INLINE_CRYPTO_ENGINE`, and
+`PHY_QCOM_QMP_UFS` defaults on with `PHY_QCOM_QMP`. No config fragment is needed
+for the node to bind.
+
+Compile-time success is not link-up. The next test is a temporary boot with the
+firmware FDT and `pmos.debug-shell`, then `dmesg | grep -i ufs`.
