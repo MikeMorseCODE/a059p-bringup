@@ -17,7 +17,7 @@ Tooling and development work for mainline Linux / postmarketOS on the **Nothing 
 | Firstboot DTB | Host build completed |
 | Minimal initramfs | Built and inspected on host; not booted |
 | Milestone 7 reproducibility | Final clean-checkout rebuild and matching hash record pending |
-| Milestone 8 UFS dependency audit | **Probed on hardware: UFS binds, six LUNs and GPT enumerate, no probe defer.** See `docs/evidence/ufs-probe-2026-12-28.txt` |
+| Milestone 8 UFS dependency audit | **Probed on hardware: UFS binds, six LUNs and GPT enumerate, no probe defer.** Working image: release `probe-2026-12-28` |
 | Bootloader handoff / recovery | Not yet verified on this device |
 | Mainline Linux boot on A059P | Kernel boots to initramfs on hardware via the released reference kernel; CI-built kernel still hangs before console |
 

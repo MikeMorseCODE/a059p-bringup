@@ -37,3 +37,13 @@ reset GPIO and carve-outs are correct. The kernel built in our CI from the
 same base commit, Nura patch and config hangs before console, while the
 release kernel boots. Compiler/toolchain difference is the current suspect;
 until that is fixed the probe should use the released kernel.
+
+## Rootfs transfer
+
+Booting the reference initramfs on the Pro enumerates both ACM ports, but sending
+the 888 MiB `rootfs.sqfs` with `send-rootfs.py` resets the USB link at 32–192 MiB
+depending on chunk size (16 KiB/2 ms and 4 KiB/8 ms both fail). The phone returns
+to fastboot. UFS is not involved in that path; the rootfs goes to tmpfs.
+
+Next: shrink or chunk the transfer, test a small squashfs first, and capture
+COM21 during the send.
