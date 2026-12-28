@@ -46,8 +46,8 @@ jobs:
 
       - name: Apply UFS board override
         run: |
-          git -C kernel apply --check toolkit/0001-arm64-dts-qcom-milos-enable-ufs.patch
-          git -C kernel apply toolkit/0001-arm64-dts-qcom-milos-enable-ufs.patch
+          git -C kernel apply --check "$GITHUB_WORKSPACE/toolkit/0001-arm64-dts-qcom-milos-enable-ufs.patch
+          git -C kernel apply "$GITHUB_WORKSPACE/toolkit/0001-arm64-dts-qcom-milos-enable-ufs.patch
 
       - name: Configure
         run: |
