@@ -1,0 +1,288 @@
+From patchwork Sat Nov 14 12:46:11 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Igor Opaniuk <igor.opaniuk@oss.qualcomm.com>
+X-Patchwork-Id: 14983049
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.remote-ip=205.220.180.131
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1794660377;
+	b=xduJU+YTi+6XB9Np73vR9Xb8Ca2fx0t9Z+BbZr64IE4ixyan0/ouyYtWbr8Qo+MxZZYZ
+	 IejgQS0m41h3OpbrSawtlBkK28BFXCAurCT/i4RQqHX9z4syOuqTvfFPAV5xuHB4S0cLx
+	 u7ln2W2lLv7Bz7yN2Sykuh/FppQEQcPtzb5uBwyGsgA/eL8xb85EuliTyU3SPodqaW4Qq
+	 I9gvndGFz61U73+O3Qt3eHEpB0HVvTgwStXdWBpOEap5SFrELtnB9va4owF5Zl+HwZIm7
+	 F5OyA08ba6bPejBUSHS+Nt1fv/QQzuofaCR65M407vBl78FqDrXV8NcLoSzDLosUfnQ==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1794660377;
+	h=DMARC-Filter:Received:DKIM-Signature:Received:Received:
+	 DKIM-Signature:X-Google-DKIM-Signature:X-Gm-Message-State:X-Gm-Gg:
+	 X-Received:X-Received:Received:From:Date:Subject:MIME-Version:
+	 Content-Type:Content-Transfer-Encoding:Message-Id:X-B4-Tracking:
+	 X-Change-ID:To:Cc:X-Mailer:X-Proofpoint-Spam-Details-Enc:
+	 X-Authority-Analysis:X-Proofpoint-GUID:X-Proofpoint-Spam-Info:
+	 X-Proofpoint-ORIG-GUID:X-Proofpoint-Virus-Version:
+	 X-Proofpoint-Spam-Details;
+	bh=Sm2zRheHuhx9Zfz6c0YchR95H9wicGcjsIbHYljiQzg=;
+	b=4LkIq8aXOMsiZTuOxxXMmO/JnEEb07SVgr2yYH0Fm7FyhYvBpAyI2kzGRprecoVHz7y6
+	 h0IN5nbGTyU4LKvDoSes1G5d62GuwjLYBpqN5Lqpmr3N83SACKk6J6HhiRPDLXvbuVmeh
+	 WGVawraE5vy9+Vh3w1ghRG5XbDDKm9pymb9rB6ARy/320ys5YL7H31WwwnOBrMvckGKxb
+	 prQfKc6YZxKkwEWSDlst4ATx1RgcYJmaaY1lIKeNOTzXm33nox4An5RXUF/X6SNg2MGCW
+	 YuoCGjR5rnMu4jCN8nMaB4bWv+iuAkN9pL2cvsT97jvM55GjNGML5ru7zHB0eedm7VQ==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+	dmarc=pass header.from=oss.qualcomm.com;
+	spf=pass smtp.mailfrom=oss.qualcomm.com;
+	dkim=pass header.d=qualcomm.com header.i=@qualcomm.com header.a=rsa-sha256
+ header.s=qcppdkim1 header.b=nUfF77o3;
+	dkim=pass header.d=oss.qualcomm.com header.i=@oss.qualcomm.com
+ header.a=rsa-sha256 header.s=google header.b="e/NVHpaZ";
+	arc=none smtp.remote-ip=205.220.180.131
+Received: from mx0b-0031df01.pphosted.com (mx0b-0031df01.pphosted.com
+ [205.220.180.131])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 1C9A6606A327
+	for <linux-arm-msm@vger.kernel.org>; Sat, 14 Nov 2026 12:46:15 +0000 (UTC)
+DMARC-Filter: OpenDMARC Filter v1.4.2 smtp.subspace.kernel.org 1C9A6606A327
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=oss.qualcomm.com
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=oss.qualcomm.com
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=qualcomm.com header.i=@qualcomm.com
+ header.a=rsa-sha256 header.s=qcppdkim1 header.b=nUfF77o3;
+	dkim=pass (2048-bit key) header.d=oss.qualcomm.com header.i=@oss.qualcomm.com
+ header.a=rsa-sha256 header.s=google header.b=e/NVHpaZ
+Received: from pps.filterd (m0279873.ppops.net [127.0.0.1])
+	by mx0a-0031df01.pphosted.com (8.18.1.11/8.18.1.11) with ESMTP id
+ 6AE9w9jR1750090
+	for <linux-arm-msm@vger.kernel.org>; Sat, 14 Nov 2026 12:46:15 GMT
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=qualcomm.com; h=
+	cc:content-transfer-encoding:content-type:date:from:message-id
+	:mime-version:subject:to; s=qcppdkim1; bh=Sm2zRheHuhx9Zfz6c0YchR
+	95H9wicGcjsIbHYljiQzg=; b=nUfF77o3/iOd6MsuLJdqvO4ApQD0hF1NDWYmjB
+	15agaB6YpomQwUipoNyMhXUP34ctRob3dJ7168tFq9KK67E9XEKprTQH3wBnaVgu
+	d5m9Z+xo7k3HTkb3l+1NF/7pjVdyTukpgdIVo2Q0vzba4gBWTcZmzr6Gm+87/p3q
+	rrb/W1wZzVHCSO9oFJe82szq0tKHYp0mc0QZYByljGTeiOEcL9SNo0aKnjGU2gGt
+	O8OgQD/j3uEPGsOZGWx8HgBPPtsulxVNx0lbII5yqZCldOoijs45eCLlA6kiBKVG
+	7CBcKw3c0opUsaY8QJE3hDEQO1rxpDB0eZomcoKD6yMBavXQ==
+Received: from mail-qk1-f197.google.com (mail-qk1-f197.google.com
+ [209.85.222.197])
+	by mx0a-0031df01.pphosted.com (PPS) with ESMTPS id 4hxhj40s13-1
+	(version=TLSv1.3 cipher=TLS_AES_128_GCM_SHA256 bits=128 verify=NOT)
+	for <linux-arm-msm@vger.kernel.org>; Sat, 14 Nov 2026 12:46:14 +0000 (GMT)
+Received: by mail-qk1-f197.google.com with SMTP id
+ af79cd13be357-9496ff065bcso18899685a.3
+        for <linux-arm-msm@vger.kernel.org>;
+ Sat, 14 Nov 2026 04:46:14 -0800 (PST)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=oss.qualcomm.com; s=google; t=1794660374; x=1795265174;
+ darn=vger.kernel.org;
+        h=cc:to:message-id:content-transfer-encoding:content-type
+         :mime-version:subject:date:from:from:to:cc:subject:date:message-id
+         :reply-to:content-type;
+        bh=Sm2zRheHuhx9Zfz6c0YchR95H9wicGcjsIbHYljiQzg=;
+        b=e/NVHpaZNMqalYTrcDKHk/2vjx7t2zTQWFjYqRoTwDkh+HFfgjhBYRFPIUfhPtgxOq
+         4sIWxCdWvlcdGYIxQk3p7mYXVFKH2oAbEYfJuCoWy9RcGEkmJL6S85/l14zvIe1xZ1uJ
+         iWHU0D2kwgMVYqTwKnWCgCkT80ZOGkNz0Q55TrwBgKQbxrgWLdJu8vIpAJNLKp4wwCZl
+         CpxGD7fGECsGEvBeoVqkpjk3Dtpn4RVMY0sQhIuYwhP08eT5P2PpVTE8yzDSQv6lGxiA
+         BTOPlx/LJvLTqRlnym5oIYiQtOjf/IKoiRR0FC03g/makLLcU6o7tVlOVVvS/FacF1Ch
+         DVZQ==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20260707; t=1794660374; x=1795265174;
+        h=cc:to:message-id:content-transfer-encoding:content-type
+         :mime-version:subject:date:from:x-gm-gg:x-gm-message-state:from:to
+         :cc:subject:date:message-id:reply-to:content-type;
+        bh=Sm2zRheHuhx9Zfz6c0YchR95H9wicGcjsIbHYljiQzg=;
+        b=KmBZwVBA4o1/d4kiRSWjIZNm8Wk3DmtP3GkvEb840vXIUlD/BYkuO2xC/I2ULK4n0c
+         xUP/VPV+zuMQmq0uUEgEOaeDktaSwXGoTZ8Iy+l78NXEwrymm6FAjXfiyzvCNQzhetS5
+         ku4r6rEvF8Do/eQMxtyJChw7IS+3UTIBbZQKdjQkiL/SAKC+cLoxDfDOElB906/GU+GA
+         qkJwBm7sq8uKpOBpT6wCBos2ESRQ34Jwcv84ZFHiSpgstfKo4DUy6c6TES9zc9W0ntDA
+         f+5bO3lwHPgXzm9iIDq/5mqvW6NPOp0gfBbEnYuLsyLwYKs/Hxkphfo0i8smsRn5tf5a
+         VolQ==
+X-Gm-Message-State: APuU4Z8LVXsHjwSYGkJ0ox8iE4O2i2PXqs5MI70cIxCTAhQtsWpaRT2m
+	49nP3PCP7TErBphDTBtr9nL0xIM2mdeGg85NZBvdKAKAlqyTyG3UmRmlrEHgwsc2dKXTuYCRSQY
+	jxzHFkr6pHcO9WNSrs4G3sdAhB+4Ta2c0cX1kEge9ZB/mvEJr7eA5uJOkyQcFIkkmgE6QbRjG3O
+	Tj
+X-Gm-Gg: AYBFou3FDKZF8YudCzsvXCN+640bPACVYhdgW//D0owc0Hejw+bJ8t94a4wHncuI8Gz
+	VovY8+238YXWWqXIdYeXnfbN/2iGxGL9BT1PJxWd1bwcqt8QWWyeQMAMkJ2BRzGd6JKW/LioA0P
+	4dt25sdc3EYZq24cK3+7D9U14vi0Tl8DsQyr1WX6e7Zeb+nXAtzshiuVug2FZM7ptGOe4dxQdsY
+	ITIGnH9VxPK6UjvzvzKLO9oA1MfsOI0eQVhLUmJPk9B412ZAxo0Qhqf5V/h8U9EFDZoBlS0AXD+
+	olplv1gjj3lmO55JpQl4tTJi/9LXo0RmGiowJIRE7A+hn3pH2z86aqYq1MxsLSPxciufzC2gIUW
+	qCKvKcNLcDdgGnkWtydd+0IBtsuUZNcMOx+pY1WcOno7HRqeh+mdmsBBaTpl4sV8zkkg6Z/Eakn
+	WNGmJy683wqidI
+X-Received: by 2002:a05:620a:701b:b0:949:3ba5:15d1 with SMTP id
+ af79cd13be357-9494ba607f9mr836093485a.4.1794660374057;
+        Sat, 14 Nov 2026 04:46:14 -0800 (PST)
+X-Received: by 2002:a05:620a:701b:b0:949:3ba5:15d1 with SMTP id
+ af79cd13be357-9494ba607f9mr836091585a.4.1794660373584;
+        Sat, 14 Nov 2026 04:46:13 -0800 (PST)
+Received: from [127.0.1.1] (93-159-22-70.cgnat.inetia.pl. [93.159.22.70])
+        by smtp.gmail.com with ESMTPSA id
+ a640c23a62f3a-c50a6c826bcsm153977266b.11.2026.11.14.04.46.11
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Sat, 14 Nov 2026 04:46:12 -0800 (PST)
+From: Igor Opaniuk <igor.opaniuk@oss.qualcomm.com>
+Date: Sat, 14 Nov 2026 13:46:11 +0100
+Subject: [PATCH net v2] net: qrtr: ns: keep notifying local servers after a
+ failed send
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Post: <mailto:linux-arm-msm@vger.kernel.org>
+List-Help: <mailto:linux-arm-msm+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-arm-msm+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+Message-Id: 
+ <20261114-upstream-qrtr-hello-gate-fix_b4-v2-1-2fb62c2853bb@oss.qualcomm.com>
+X-B4-Tracking: v=1; b=H4sIAAAAAAAC/41OWwqDMBC8StnvriRBbO1X71GkxLhqihrNRmkR7
+ 95oL9CfgXkwMysweUsMt9MKnhbL1g2RqPMJTKuHhtBWkYMSKpNC5jiPHDzpHicfPLbUdQ4bHQh
+ r+36WKRpFV6PqtM5FBrFl9BSdY+EBAwUofiLP5YtM2Lv3WGs5OP85fizyCP89uUgUWFapEpqMv
+ Mjy7piTadadcX2fRIBi27YviTSiV+wAAAA=
+X-Change-ID: 20261019-upstream-qrtr-hello-gate-fix_b4-c2e8c2f4f906
+To: Manivannan Sadhasivam <mani@kernel.org>,
+        "David S. Miller" <davem@davemloft.net>,
+        Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>,
+        Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>
+Cc: linux-arm-msm@vger.kernel.org, netdev@vger.kernel.org,
+        linux-kernel@vger.kernel.org,
+        Chris Lew <christopher.lew@oss.qualcomm.com>,
+        Igor Opaniuk <igor.opaniuk@oss.qualcomm.com>
+X-Mailer: b4 0.14.3
+X-Proofpoint-Spam-Details-Enc: AW1haW4tMjYxMTE0MDA1MCBTYWx0ZWRfX1/R1PSRbM+fe
+ d5Cctm6sWsl3FQtuDHSseiRj8mQ0QYVpm5/Z8JfK7Pjyls6QdOTrMHaZHpfbKDeGwmM0dCDqiqd
+ /YvoRo619GZccc62Ec1KZMmQSF+AHB1TaxgPTTq3eml9/3nMdy9ziZVmnx85ax9VKE3YA48IHAb
+ Rczopal95ZV83H/1MCGgOtyymQyxRGvhfe9KgiZab2rUFOHetYENvP+Abk8xL6zuaSwa8wUzTgH
+ FiThguG9RL8ADVSsslyo+8jPeQPf7ec+C2FAFhIk/BIBAqqb4eJUqCCDa3ys2VESLVAEEMAGbdm
+ t36YLJwB1cjkczwEaI+4ga37TK5bkuXVFDPdQDqSGixvwm5pDiyHYUCNTfSGOzccQuAZ6ZvNX/8
+ p3CzFtZTabYCbGD4OCtjiC0HQnBKucRs2+o6e49YnP+C1vkJXzuO3eSqRdkiiVScTxiixty41Jz
+ jl944MBX5OpG++gkndQ==
+X-Authority-Analysis: v=2.4 cv=av0nmiZV c=1 sm=1 tr=0 ts=6af85816 cx=c_pps
+ a=50t2pK5VMbmlHzFWWp8p/g==:117 a=ySe+0nHqNG5yihRO1pIWsw==:17
+ a=IkcTkHD0fZMA:10 a=zJRp6_cAMcgA:10 a=s4-Qcg_JpJYA:10
+ a=VkNPw1HP01LnGYTKEx00:22 a=u7WPNUs3qKkmUXheDGA7:22 a=rJkE3RaqiGZ5pbrm-msn:22
+ a=VwQbUJbxAAAA:8 a=EUspDBNiAAAA:8 a=Pio92nEW-iWscqj-QAQA:9 a=QEXdDO2ut3YA:10
+ a=IoWCM6iH3mJn3m4BftBB:22
+X-Proofpoint-GUID: LR79ANUy-r10otj9ZvrHUlW_gUuxPhM1
+X-Proofpoint-Spam-Info: AW1haW4tMjYxMTE0MDA1MCBTYWx0ZWRfX3B+oam3SaHLu
+ 8nRiRSDuiwabGF3tL7Xa9Ip/SgP2d1BV1ksOhu5UYQMV005dP0iv5/N3RiONswjar7WOVz+UZ+J
+ eieT2welGhJ8JLwdhCS+a3Gcvxb4pps=
+X-Proofpoint-ORIG-GUID: LR79ANUy-r10otj9ZvrHUlW_gUuxPhM1
+X-Proofpoint-Virus-Version: vendor=baseguard
+ engine=ICAP:2.0.293,Aquarius:18.0.1176,Hydra:6.1.138,FMLib:17.12.100.49
+ definitions=2026-11-14_03,2026-11-11_03,2025-10-01_01
+X-Proofpoint-Spam-Details: rule=outbound_notspam policy=outbound score=0
+ malwarescore=0 suspectscore=0 phishscore=0 bulkscore=0 lowpriorityscore=0
+ impostorscore=0 clxscore=1015 spamscore=0 priorityscore=1501 adultscore=0
+ classifier=typeunknown authscore=0 authtc= authcc= route=outbound adjust=0
+ reason=mlx scancount=1 engine=8.22.0-2611040001 definitions=main-2611140050
+
+ctrl_cmd_bye() and ctrl_cmd_del_client() forward the event to every
+local server, but stop at the first failed send. Each send goes to a
+different socket, so a single server with a full receive queue
+(-ENOSPC) hides the event from all servers after it.
+
+Log the failure and carry on. Likewise, keep notifying local lookups
+when the NEW_SERVER broadcast fails, which can only happen on -ENOMEM.
+
+Fixes: 0c2204a4ad71 ("net: qrtr: Migrate nameservice to kernel from userspace")
+Signed-off-by: Igor Opaniuk <igor.opaniuk@oss.qualcomm.com>
+---
+The lost-announcement problem v1 went after is fixed by commit
+743b5c86276b ("net: qrtr: announce local services again once our HELLO
+is sent"), so v1's patch 2 (holding control packets behind the HELLO) is
+dropped, as Mani suggested. This is v1's patch 1, reworked after the
+Sashiko review: it no longer touches announce_servers() (every
+announcement there goes to the same node), and instead fixes the BYE and
+DEL_CLIENT loops, which stop at the first local server that cannot take
+the packet.
+
+qrtr_bcast_enqueue() still ignores the per-node enqueue results and stops
+at a failed pskb_copy() (Sashiko, pre-existing); not touched here.
+
+Tested on the Arduino UNO Q (QRB2210) with next-20261112 plus the board
+support it needs, with a test program that publishes a server whose
+receive queue is full, and then a second one, on a higher port:
+- unpatched: the second server gets neither the DEL_CLIENT of a closed
+  client nor the BYE of the stopped modem ("failed to send del client
+  cmd" / "failed to send bye cmd", -ENOSPC);
+- patched: it gets both, and the name server logs the failed sends with
+  their destination; modem stop/start, 3 boots and the board tests
+  (WiFi through the modem, ADSP, Bluetooth) pass.
+Built with W=1; checkpatch clean.
+
+Changes in v2:
+- Rebased on top of 743b5c86276b; v1's patch 2 dropped (Mani).
+- announce_servers() left as is: carrying on there only repeated the
+  same failure and could print up to 256 lines per HELLO (Sashiko).
+- ctrl_cmd_bye() and ctrl_cmd_del_client() keep going after a failed
+  send, rate-limited log with destination and error (Sashiko).
+- Commit message: lookups are local observers only; the NEW_SERVER
+  broadcast fails only before enqueue, in practice -ENOMEM (Sashiko).
+- Fixes: points at the commit that added these loops; for net.
+- Link to v1: https://lore.kernel.org/r/20261019-upstream-qrtr-hello-gate-fix_b4-v1-0-bd420aec171b@oss.qualcomm.com
+---
+ net/qrtr/ns.c | 21 ++++++++++-----------
+ 1 file changed, 10 insertions(+), 11 deletions(-)
+
+
+---
+base-commit: aa40afa831ebfe45e40a23721711059f2ac584d4
+change-id: 20261019-upstream-qrtr-hello-gate-fix_b4-c2e8c2f4f906
+
+Best regards,
+
+diff --git a/net/qrtr/ns.c b/net/qrtr/ns.c
+index bcb090ee79d4..8209573221a5 100644
+--- a/net/qrtr/ns.c
++++ b/net/qrtr/ns.c
+@@ -374,11 +374,11 @@ static int ctrl_cmd_bye(struct sockaddr_qrtr *from)
+ 		msg.msg_name = (struct sockaddr *)&sq;
+ 		msg.msg_namelen = sizeof(sq);
+ 
++		/* A server that cannot take it must not hide it from the rest */
+ 		ret = kernel_sendmsg(qrtr_ns.sock, &msg, &iv, 1, sizeof(pkt));
+-		if (ret < 0 && ret != -ENODEV) {
+-			pr_err("failed to send bye cmd\n");
+-			goto delete_node;
+-		}
++		if (ret < 0 && ret != -ENODEV)
++			pr_err_ratelimited("failed to send bye cmd to %u:%u: %d\n",
++					   srv->node, srv->port, ret);
+ 	}
+ 
+ 	/* Ignore -ENODEV */
+@@ -458,11 +458,11 @@ static int ctrl_cmd_del_client(struct sockaddr_qrtr *from,
+ 		msg.msg_name = (struct sockaddr *)&sq;
+ 		msg.msg_namelen = sizeof(sq);
+ 
++		/* A server that cannot take it must not hide it from the rest */
+ 		ret = kernel_sendmsg(qrtr_ns.sock, &msg, &iv, 1, sizeof(pkt));
+-		if (ret < 0 && ret != -ENODEV) {
+-			pr_err("failed to send del client cmd\n");
+-			return ret;
+-		}
++		if (ret < 0 && ret != -ENODEV)
++			pr_err_ratelimited("failed to send del client cmd to %u:%u: %d\n",
++					   srv->node, srv->port, ret);
+ 	}
+ 	return 0;
+ }
+@@ -487,11 +487,10 @@ static int ctrl_cmd_new_server(struct sockaddr_qrtr *from,
+ 		return -EINVAL;
+ 
+ 	if (srv->node == qrtr_ns.local_node) {
++		/* The lookups below still need to hear about the server */
+ 		ret = service_announce_new(&qrtr_ns.bcast_sq, srv);
+-		if (ret < 0) {
++		if (ret < 0)
+ 			pr_err("failed to announce new service\n");
+-			return ret;
+-		}
+ 	}
+ 
+ 	/* Notify any potential lookups about the new server */

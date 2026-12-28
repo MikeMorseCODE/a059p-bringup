@@ -1,0 +1,33 @@
+From: postmarketOS device-package reference
+Date: Mon, 28 Dec 2026 12:00:00 +0100
+Subject: [REF] device-nothing-a059p: q6voiced modem subpackage glue
+Message-ID: <a059p-q6voiced-glue@cloudroom.invalid>
+
+Shape copied from device/community/soc-qcom-sdm845 and
+device/community/soc-qcom-msm8916 in pmaports. Paths are the ones an
+A059P device package would use; adapt, do not apply directly.
+
+---
+diff --git a/device/nothing-a059p/q6voiced.conf b/device/nothing-a059p/q6voiced.conf
+new file mode 100644
+--- /dev/null
++++ b/device/nothing-a059p/q6voiced.conf
+@@ -0,0 +1,2 @@
++q6voice_card=0
++q6voice_device=4
+diff --git a/device/nothing-a059p/APKBUILD b/device/nothing-a059p/APKBUILD
+new file mode 100644
+--- /dev/null
++++ b/device/nothing-a059p/APKBUILD
+@@ -0,0 +1,11 @@
++ pkgname=device-nothing-a059p
++...
++ subpackages="$pkgname-nonfree-firmware:nonfree_firmware"
++ 
+++device_nothing_a059p_modem() {
+++	pkgdesc="Modem, QRTR and voice-call glue for the Phone (3a) Pro"
+++	depends="msm-modem pd-mapper tqftpserv q6voiced"
+++	install -Dm644 "$srcdir"/q6voiced.conf "$subpkgdir"/etc/conf.d/q6voiced
+++}
+++subpackages="$subpackages $pkgname-modem"
+++source="$source q6voiced.conf"

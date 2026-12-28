@@ -1,0 +1,105 @@
+From 2f2e05a7fd7861a62a69337f7f7302de1a0166d9 Mon Sep 17 00:00:00 2001
+From: Aster Boese <asterboese@mailbox.org>
+Date: Wed, 27 May 2026 23:24:35 +0200
+Subject: [PATCH] Add OpenRC service
+
+Signed-off-by: Aster Boese <asterboese@mailbox.org>
+Part-of: <https://gitlab.postmarketos.org/postmarketOS/q6voiced/-/merge_requests/10>
+---
+ meson.build       | 37 +++++++++++++++++++++++++++----------
+ meson_options.txt | 13 +++++++++++++
+ q6voiced.initd.in | 17 +++++++++++++++++
+ 3 files changed, 57 insertions(+), 10 deletions(-)
+ create mode 100644 meson_options.txt
+ create mode 100644 q6voiced.initd.in
+
+diff --git a/meson.build b/meson.build
+index 04c4431..bad95ee 100644
+--- a/meson.build
++++ b/meson.build
+@@ -6,13 +6,30 @@ alsa = dependency('alsa')
+ 
+ executable('q6voiced', 'q6voiced.c', dependencies: [dbus, alsa], install: true)
+ 
+-configure_file(
+-    input: 'q6voiced.service.in',
+-    output: 'q6voiced.service',
+-    configuration: {
+-        'bindir': get_option('prefix') / get_option('bindir'),
+-        'datadir': get_option('prefix') / get_option('datadir'),
+-    },
+-    install: true,
+-    install_dir: get_option('prefix') / 'lib' / 'systemd' / 'system',
+-)
++if get_option('openrc').enabled()
++    configure_file(
++        input: 'q6voiced.initd.in',
++        output: 'q6voiced',
++        configuration: {
++            'bindir': get_option('prefix') / get_option('bindir'),
++            'datadir': get_option('prefix') / get_option('datadir'),
++        },
++        build_subdir: 'services',
++        install: true,
++        install_dir: get_option('sysconfdir') / 'init.d',
++    )
++endif
++
++if get_option('systemd').enabled()
++    configure_file(
++        input: 'q6voiced.service.in',
++        output: 'q6voiced.service',
++        configuration: {
++            'bindir': get_option('prefix') / get_option('bindir'),
++            'datadir': get_option('prefix') / get_option('datadir'),
++        },
++        build_subdir: 'services',
++        install: true,
++        install_dir: get_option('prefix') / 'lib' / 'systemd' / 'system',
++    )
++endif
+diff --git a/meson_options.txt b/meson_options.txt
+new file mode 100644
+index 0000000..10c85eb
+--- /dev/null
++++ b/meson_options.txt
+@@ -0,0 +1,13 @@
++option(
++    'openrc',
++    type: 'feature',
++    value: 'enabled',
++    description: 'Generate OpenRC service file.',
++)
++
++option(
++    'systemd',
++    type: 'feature',
++    value: 'enabled',
++    description: 'Generate systemd service file.',
++)
+diff --git a/q6voiced.initd.in b/q6voiced.initd.in
+new file mode 100644
+index 0000000..3996610
+--- /dev/null
++++ b/q6voiced.initd.in
+@@ -0,0 +1,17 @@
++#!/sbin/openrc-run
++
++. @datadir@/q6voiced/q6voiced.conf
++
++supervisor=supervise-daemon
++
++name="q6voiced"
++description="Enable q6voice audio when call is performed with oFono"
++
++# Note: q6voice_card/q6voice_device need to be set in @datadir@/q6voiced/q6voiced.conf
++command="@bindir@/q6voiced"
++command_args="hw:${q6voice_card},${q6voice_device}"
++supervise_daemon_args="--user nobody --group audio"
++
++depend() {
++       need dbus
++}
+-- 
+GitLab
+

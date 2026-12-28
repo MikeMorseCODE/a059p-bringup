@@ -1,0 +1,355 @@
+From patchwork Fri Sep 18 13:49:36 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Ajay Kumar Nandam <ajay.nandam@oss.qualcomm.com>
+X-Patchwork-Id: 14829428
+Received: from mx0a-0031df01.pphosted.com (mx0a-0031df01.pphosted.com
+ [205.220.168.131])
+	(using TLSv1.2 with cipher ECDHE-RSA-AES256-GCM-SHA384 (256/256 bits))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id B4E9E48594B
+	for <linux-arm-msm@vger.kernel.org>; Fri, 18 Sep 2026 13:50:14 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.client-ip=205.220.168.131
+ARC-Seal: i=1; a=rsa-sha256; d=subspace.kernel.org; s=arc-20240116;
+	t=1789739416; cv=none;
+ b=ZBXtuF9Ui0yfkVZpPuO3IMCJ84LI0StTZfolfJu35cB1jNhmY/C4F7qDFcIa8x2kfGd/tm6gh5M3SPE7Cv0VmMadu4yWSA20TZEuvATCX8pQhtED3LDDb5EKGJBbIWNW24qdPno3kta0uyYmUmCw8Mw02JoXoA6d+2MaC6WNpE4=
+ARC-Message-Signature: i=1; a=rsa-sha256; d=subspace.kernel.org;
+	s=arc-20240116; t=1789739416; c=relaxed/simple;
+	bh=R6WhnRn3OYIVaQbRG/LcPLmBEV8zvrqFCWDo5EgDbKo=;
+	h=From:Date:Subject:MIME-Version:Content-Type:Message-Id:References:
+	 In-Reply-To:To:Cc;
+ b=T7vW20KWGQ1dGvyl9uVqbLP/QnU8yJxzeUhC3aloZGsjEcrZtgvjnlcOfMjojg4LkshnT6iDKoQTpIQcJ9zBV2UhqMtEOtXobba/wlb9TPOAq22g5HiX/U6xSyUCyOloL3Ia+jyWHlJ6wPdT2auLpSg5AwYxPi13Cemf1wyXuog=
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+ dmarc=pass (p=reject dis=none) header.from=oss.qualcomm.com;
+ spf=pass smtp.mailfrom=oss.qualcomm.com;
+ dkim=pass (2048-bit key) header.d=qualcomm.com header.i=@qualcomm.com
+ header.b=Se3oGCAz;
+ dkim=pass (2048-bit key) header.d=oss.qualcomm.com header.i=@oss.qualcomm.com
+ header.b=hv4z/jcz; arc=none smtp.client-ip=205.220.168.131
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=reject dis=none) header.from=oss.qualcomm.com
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=oss.qualcomm.com
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=qualcomm.com header.i=@qualcomm.com
+ header.b="Se3oGCAz";
+	dkim=pass (2048-bit key) header.d=oss.qualcomm.com header.i=@oss.qualcomm.com
+ header.b="hv4z/jcz"
+Received: from pps.filterd (m0279865.ppops.net [127.0.0.1])
+	by mx0a-0031df01.pphosted.com (8.18.1.11/8.18.1.11) with ESMTP id
+ 68IDOQNe1711283
+	for <linux-arm-msm@vger.kernel.org>; Fri, 18 Sep 2026 13:50:14 GMT
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=qualcomm.com; h=
+	cc:content-transfer-encoding:content-type:date:from:in-reply-to
+	:message-id:mime-version:references:subject:to; s=qcppdkim1; bh=
+	362TzmWCoKZ0VSlCRZr3hytW7UtSJaVQd8dVIrPrWIk=; b=Se3oGCAzWN0dWOxC
+	RjBYGLDdPHO7Fsns9w2aoKiNE3a2fcuDJ24LM+PCC36YZXz/Nmjk/zYxYYWX6QfC
+	7I68iCo3/6JkGTBBBj46hAOQGYDtrrRPEA7ZS42LG4wzKkzBX3zeDxxTr9VGmw8G
+	wQxT67Jrw6k5ue0gOeqMLgP4cP73/8WskoBTCmz9cTUSw14l5VFHXF/3cTE3781H
+	M7lsi2w/bycKxmFbSvtjmqC0MUPF+xTZZljNvH5Pv605zsbQ35xrczNuw57TRNcX
+	yZ3tw9jxbuv/3NAYK1ZeDEGfr9nbH7mWZkoBmsTwVEj8ofztc80tySu/vgyY5GKt
+	MVWnWA==
+Received: from mail-pf1-f200.google.com (mail-pf1-f200.google.com
+ [209.85.210.200])
+	by mx0a-0031df01.pphosted.com (PPS) with ESMTPS id 4grrg43ef3-1
+	(version=TLSv1.3 cipher=TLS_AES_128_GCM_SHA256 bits=128 verify=NOT)
+	for <linux-arm-msm@vger.kernel.org>; Fri, 18 Sep 2026 13:50:13 +0000 (GMT)
+Received: by mail-pf1-f200.google.com with SMTP id
+ d2e1a72fcca58-86a2639398cso1683311b3a.3
+        for <linux-arm-msm@vger.kernel.org>;
+ Fri, 18 Sep 2026 06:50:13 -0700 (PDT)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=oss.qualcomm.com; s=google; t=1789739413; x=1790344213;
+ darn=vger.kernel.org;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :content-type:mime-version:subject:date:from:from:to:cc:subject:date
+         :message-id:reply-to:content-type;
+        bh=362TzmWCoKZ0VSlCRZr3hytW7UtSJaVQd8dVIrPrWIk=;
+        b=hv4z/jczfQfzZJL/nnb+mBKDw9MlY8u5AbL0AFTF7xR/tQq/Nl+WBfAWdIRzu5BPY1
+         B+w+iCAYEN3UNT1TYw9uXtqagNdwIQtDz9du04PkhR26lzx1f4Pi5dI5c57nmIjFUIzX
+         O7tVPAwngWxPNT2cYX+VHMKoHhDNeTEEg5oD0Wmsc+hdxfrt6yU+UsvDMFzxF/Cn6LDi
+         YCysT91px5AQ3p9eRN+r3Ux6iwZYJDuqwW3pcsBsnSx5aEPGKC6rf0Y3oZwf1DebqFC9
+         +5MxlxNDMZ4OTdXYL1hqZwz9NFEQuJ+O46LXm+oZtlLmjP4tzc4ZYgqHgHSwDMh9xJEO
+         kjEg==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20260707; t=1789739413; x=1790344213;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :content-type:mime-version:subject:date:from:x-gm-gg
+         :x-gm-message-state:from:to:cc:subject:date:message-id:reply-to
+         :content-type;
+        bh=362TzmWCoKZ0VSlCRZr3hytW7UtSJaVQd8dVIrPrWIk=;
+        b=ghFhnxrDOP4K1iedLGxhKKpWaOjnBLZtQTW4/Eg116JA6HIYuJbov2+vwt2/wdhm3k
+         ZoQxuPzu75MDysmjffNV7W3PQM37SD5CcuC+MiNFl87gnn5i8s7tYoZDwl0kM9Opcu6A
+         MJ2n9AwwrqxmZ6Eu4DrE+B7teRYXSCWhUAdBgHdwnHM9wUHdkPDo8zzECXjZJpj/juQk
+         Am0Hg/+QzCRoYnzQ/YgdxnUWEaLrYEmtcxiyXPiJeLSVploVbHQbX/tknskXVnMWG9Al
+         Fr8FrDOH6UtpEIuHt6rBkqff1NCbzi1jHlac5dYUisQWzCvzIliqkVNw5lppu+o8fqee
+         3afQ==
+X-Forwarded-Encrypted: i=1;
+ AKwUvByEBGczkT9H4yH6n+Z9TrFx3i8q6DDGF4dHFQp29A94Ykf3f8wJ+5WzFO7fzSEgzLDPEZZkOA5qCMEc9NcJ@vger.kernel.org
+X-Gm-Message-State: AFuF++ltP+KayHT5prZsz5ZVvr+Kea2McYQrl2PxxsnplpLMLJ7C6SuD
+	4UDORRyIV/CMXgmYTuvYI++nyTvSbKQTFHNw5Df4GmfOgMi88FfQgLi/5VGGsRay7iUIOEea6U7
+	L6231gRFQy0leQpfvvMYWa63izfgdrpprCaskFZuLva5kWMSekHxy3nDc+Q71Wx5E/xqMzzY33M
+	/F
+X-Gm-Gg: AYBFou0jQWVggCnRbw/D6hOAgk9G7/KdLaneZRIjglME8Lhh0nejKEVd+Jk2aufXZAw
+	/9p0nsv6yllxznhkRZJ4EIkp4ql6f2YbwqIms3A8ktS7UXNSa2dxLD9GCcCZa8fA28h22w+mlg9
+	f51F292m3LvlNdAWpvTvlRkvjn3Zb0bvViEpj1Lmu+7aSxzJzxgtmd+OxSSAv36ezl5Y8ABSl6K
+	Z+rr7Ubtg3LeoXuBjx6IUr20zgwdW0Z7DVqmOBf7AvgI5fkKjiPNSRSGHh1SzTj33tBDDCSpY9i
+	68Y2TIGHtgnbKD5AIF5yqlPbDakZR/cGnGOAbAaHUoIAB4ExfnR8iydhWtk8u+EgzCmq6h2G0fm
+	Y9JueIQQJ/dn3M7bJENGyCArjUD0=
+X-Received: by 2002:a05:6a00:f87:b0:86d:7462:414a with SMTP id
+ d2e1a72fcca58-874db8eb145mr5747826b3a.7.1789739412435;
+        Fri, 18 Sep 2026 06:50:12 -0700 (PDT)
+X-Received: by 2002:a05:6a00:f87:b0:86d:7462:414a with SMTP id
+ d2e1a72fcca58-874db8eb145mr5747731b3a.7.1789739411803;
+        Fri, 18 Sep 2026 06:50:11 -0700 (PDT)
+Received: from hu-nandam-hyd.qualcomm.com ([202.46.22.19])
+        by smtp.gmail.com with ESMTPSA id
+ 41be03b00d2f7-cc5c50e9fbesm1013934a12.32.2026.09.18.06.50.06
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Fri, 18 Sep 2026 06:50:11 -0700 (PDT)
+From: Ajay Kumar Nandam <ajay.nandam@oss.qualcomm.com>
+Date: Fri, 18 Sep 2026 19:19:36 +0530
+Subject: [PATCH v3 2/3] ASoC: qcom: qdsp6: generalize GPR service domain
+Precedence: bulk
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+MIME-Version: 1.0
+Message-Id: <20260918-vmid-v3-v3-2-f1cbf47bf173@oss.qualcomm.com>
+References: <20260918-vmid-v3-v3-0-f1cbf47bf173@oss.qualcomm.com>
+In-Reply-To: <20260918-vmid-v3-v3-0-f1cbf47bf173@oss.qualcomm.com>
+To: Srinivas Kandagatla <srini@kernel.org>,
+        Liam Girdwood <lgirdwood@gmail.com>, Mark Brown <broonie@kernel.org>,
+        Jaroslav Kysela <perex@perex.cz>, Takashi Iwai <tiwai@suse.com>,
+        Pierre-Louis Bossart <pierre-louis.bossart@linux.dev>,
+        Rob Herring <robh@kernel.org>,
+        Krzysztof Kozlowski <krzk+dt@kernel.org>,
+        Conor Dooley <conor+dt@kernel.org>
+Cc: Mohit Sharma <mohit.sharma@oss.qualcomm.com>, linux-sound@vger.kernel.org,
+        linux-arm-msm@vger.kernel.org, linux-kernel@vger.kernel.org,
+        devicetree@vger.kernel.org,
+        Ajay Kumar Nandam <ajay.nandam@oss.qualcomm.com>,
+        Pratyush Meduri <mpratyus@qti.qualcomm.com>
+X-Mailer: b4 0.15.0
+X-Proofpoint-GUID: p4LNqC3IbfwejD18OW7sgPUqIy9jYXpm
+X-Authority-Analysis: v=2.4 cv=ZO9CCn7b c=1 sm=1 tr=0 ts=6aad4195 cx=c_pps
+ a=mDZGXZTwRPZaeRUbqKGCBw==:117 a=fChuTYTh2wq5r3m49p7fHw==:17
+ a=IkcTkHD0fZMA:10 a=VdqzKS8jKosA:10 a=s4-Qcg_JpJYA:10
+ a=VkNPw1HP01LnGYTKEx00:22 a=u7WPNUs3qKkmUXheDGA7:22 a=Um2Pa8k9VHT-vaBCBUpS:22
+ a=EUspDBNiAAAA:8 a=06UwNDcAWG1pVACfRQkA:9 a=QEXdDO2ut3YA:10
+ a=zc0IvFSfCIW2DFIPzwfm:22
+X-Proofpoint-ORIG-GUID: p4LNqC3IbfwejD18OW7sgPUqIy9jYXpm
+X-Proofpoint-Spam-Details-Enc: AW1haW4tMjYwOTE4MDE5NiBTYWx0ZWRfX4mKnhFDmtWvL
+ rDwvACUx7d/dRWhneW07VkzE3koD+hOKYs1mXdk3Il+HsT3TjQSQGczfAOecUUqwIeiTVGkTB90
+ ozSm08b8AKi+khJxVpRWF8lbDlba9dNA1C0aShLnp8ik2NVdvxAl8lMVppx1SkUdTlrZPoptLNO
+ tm1EtjEK6Nehp89bPwYGkp24L/4xm3nuewWYM3fq1nOjaXZHT2AIDgGBXLVSaWDuBpf5in3Dhqf
+ B5DDn3djSUBi3MFwZxa553h4Go8U9gA2sP5xmxqjRGV8xSSEHEjHlPO3acETx1y1bimv0egL2Er
+ 1d1xtY1SJtGIseorrm/9EU4dJy/BbAqzSSanNvFdsgC746vJCSG+ZxxeAYNJmMximXnZrIsMLR+
+ H+Nt3KvitPmfxMS652ZChrKhfJ0VjCCoKft+6iyOgxmcGlbT6CsIfUe1cnaDXRLPYbmhJ11d5u1
+ eTIbCu3YUxFp/xA2S6w==
+X-Proofpoint-Spam-Info: AW1haW4tMjYwOTE4MDE5NiBTYWx0ZWRfX3CbNvfk5tcRw
+ 9O/CYwHCynDnUTcIcCAl7lBTjIF3jJFeDDKsKc/dRjZmwOAk57lD2lHoSiWw1LuSgB2hwl6jYP8
+ CaitASvlnqwrIXQ+y5TLI3hFlQ+MYQo=
+X-Proofpoint-Virus-Version: vendor=baseguard
+ engine=ICAP:2.0.293,Aquarius:18.0.1176,Hydra:6.1.134,FMLib:17.12.100.49
+ definitions=2026-09-18_04,2026-09-16_02,2025-10-01_01
+X-Proofpoint-Spam-Details: rule=outbound_notspam policy=outbound score=0
+ clxscore=1015 phishscore=0 priorityscore=1501 suspectscore=0 adultscore=0
+ spamscore=0 lowpriorityscore=0 impostorscore=0 bulkscore=0 malwarescore=0
+ classifier=typeunknown authscore=0 authtc= authcc= route=outbound adjust=0
+ reason=mlx scancount=1 engine=8.22.0-2609040000 definitions=main-2609180196
+
+AudioReach builds APM and PRM command packets with the GPR destination
+domain hardcoded to GPR_DOMAIN_ID_ADSP. This assumes audio is always
+served by the ADSP, which is true for all currently supported targets.
+
+On platforms such as Qualcomm Shikra, audio is served by the modem DSP
+(mDSP) instead. The GPR node in DT already describes which DSP backs
+the service via its qcom,domain property (e.g. GPR_DOMAIN_ID_MODEM),
+and the GPR core exposes it as gdev->domain_id. But the AudioReach
+packet builders ignore this and always target the ADSP, so every
+APM/PRM command is routed to the wrong DSP on mDSP targets and audio
+does not function.
+
+Fix this by reading the GPR destination domain from gdev->domain_id
+and stamping it in the send helpers (q6apm_send_cmd_sync,
+audioreach_graph_send_cmd_sync, q6prm_send_cmd_sync) just before
+dispatch. This centralizes the domain decision at the send layer
+rather than threading it through every packet-allocation call site.
+For the small number of async data-path sends that bypass the sync
+helpers (write, read, compr, EOS), the domain is stamped inline
+before gpr_send_port_pkt(). When no domain is available the helper
+falls back to GPR_DOMAIN_ID_ADSP, so all existing ADSP targets
+remain unchanged.
+
+Co-developed-by: Pratyush Meduri <mpratyus@qti.qualcomm.com>
+Signed-off-by: Pratyush Meduri <mpratyus@qti.qualcomm.com>
+Signed-off-by: Ajay Kumar Nandam <ajay.nandam@oss.qualcomm.com>
+---
+ sound/soc/qcom/qdsp6/audioreach.c | 12 +++++++++---
+ sound/soc/qcom/qdsp6/audioreach.h | 22 +++++++++++++++-------
+ sound/soc/qcom/qdsp6/q6apm.c      |  8 +++++++-
+ sound/soc/qcom/qdsp6/q6apm.h      |  2 +-
+ sound/soc/qcom/qdsp6/q6prm.c      |  2 ++
+ 5 files changed, 34 insertions(+), 12 deletions(-)
+
+diff --git a/sound/soc/qcom/qdsp6/audioreach.c b/sound/soc/qcom/qdsp6/audioreach.c
+index e6e9eb2e85aa..f7ae6d0db7e7 100644
+--- a/sound/soc/qcom/qdsp6/audioreach.c
++++ b/sound/soc/qcom/qdsp6/audioreach.c
+@@ -579,10 +579,10 @@ EXPORT_SYMBOL_GPL(audioreach_alloc_graph_pkt);
+ int audioreach_send_cmd_sync(struct device *dev, gpr_device_t *gdev,
+ 			     struct gpr_ibasic_rsp_result_t *result, struct mutex *cmd_lock,
+ 			     gpr_port_t *port, wait_queue_head_t *cmd_wait,
+-			     const struct gpr_pkt *pkt, uint32_t rsp_opcode)
++			     struct gpr_pkt *pkt, uint32_t rsp_opcode)
+ {
+ 
+-	const struct gpr_hdr *hdr = &pkt->hdr;
++	struct gpr_hdr *hdr = &pkt->hdr;
+ 	int rc;
+ 
+ 	mutex_lock(cmd_lock);
+@@ -622,10 +622,12 @@ int audioreach_send_cmd_sync(struct device *dev, gpr_device_t *gdev,
+ }
+ EXPORT_SYMBOL_GPL(audioreach_send_cmd_sync);
+ 
+-int audioreach_graph_send_cmd_sync(struct q6apm_graph *graph, const struct gpr_pkt *pkt,
++int audioreach_graph_send_cmd_sync(struct q6apm_graph *graph, struct gpr_pkt *pkt,
+ 				   uint32_t rsp_opcode)
+ {
+ 
++	pkt->hdr.dest_domain = audioreach_gpr_dest_domain(graph->apm->gdev);
++
+ 	return audioreach_send_cmd_sync(graph->dev, NULL,  &graph->result, &graph->lock,
+ 					graph->port, &graph->cmd_wait, pkt, rsp_opcode);
+ }
+@@ -970,6 +972,8 @@ int audioreach_compr_set_param(struct q6apm_graph *graph,
+ 	if (rc)
+ 		return rc;
+ 
++	pkt->hdr.dest_domain = audioreach_gpr_dest_domain(graph->apm->gdev);
++
+ 	return gpr_send_port_pkt(graph->port, pkt);
+ }
+ EXPORT_SYMBOL_GPL(audioreach_compr_set_param);
+@@ -1489,6 +1493,8 @@ int audioreach_shared_memory_send_eos(struct q6apm_graph *graph)
+ 
+ 	eos->policy = WR_SH_MEM_EP_EOS_POLICY_LAST;
+ 
++	pkt->hdr.dest_domain = audioreach_gpr_dest_domain(graph->apm->gdev);
++
+ 	return gpr_send_port_pkt(graph->port, pkt);
+ }
+ EXPORT_SYMBOL_GPL(audioreach_shared_memory_send_eos);
+diff --git a/sound/soc/qcom/qdsp6/audioreach.h b/sound/soc/qcom/qdsp6/audioreach.h
+index 62a2fd79bbcb..2ae7b402a137 100644
+--- a/sound/soc/qcom/qdsp6/audioreach.h
++++ b/sound/soc/qcom/qdsp6/audioreach.h
+@@ -912,14 +912,19 @@ struct audioreach_module_config {
+ };
+ 
+ /* Packet Allocation routines */
+-void *audioreach_alloc_apm_cmd_pkt(int pkt_size, uint32_t opcode, uint32_t
+-				    token);
++static inline u16 audioreach_gpr_dest_domain(gpr_device_t *gdev)
++{
++	return gdev && gdev->domain_id ? gdev->domain_id : GPR_DOMAIN_ID_ADSP;
++}
++
++void *audioreach_alloc_apm_cmd_pkt(int pkt_size, uint32_t opcode,
++				   uint32_t token);
+ void audioreach_set_default_channel_mapping(u8 *ch_map, int num_channels);
+ void *audioreach_alloc_cmd_pkt(int payload_size, uint32_t opcode,
+ 			       uint32_t token, uint32_t src_port,
+ 			       uint32_t dest_port);
+ void *audioreach_alloc_apm_pkt(int pkt_size, uint32_t opcode, uint32_t token,
+-				uint32_t src_port);
++			       uint32_t src_port);
+ void *audioreach_alloc_pkt(int payload_size, uint32_t opcode,
+ 			   uint32_t token, uint32_t src_port,
+ 			   uint32_t dest_port);
+@@ -930,10 +935,13 @@ int audioreach_tplg_init(struct snd_soc_component *component);
+ 
+ /* Module specific */
+ void audioreach_graph_free_buf(struct q6apm_graph *graph);
+-int audioreach_send_cmd_sync(struct device *dev, gpr_device_t *gdev, struct gpr_ibasic_rsp_result_t *result,
+-			     struct mutex *cmd_lock, gpr_port_t *port, wait_queue_head_t *cmd_wait,
+-			     const struct gpr_pkt *pkt, uint32_t rsp_opcode);
+-int audioreach_graph_send_cmd_sync(struct q6apm_graph *graph, const struct gpr_pkt *pkt,
++int audioreach_send_cmd_sync(struct device *dev, gpr_device_t *gdev,
++			     struct gpr_ibasic_rsp_result_t *result,
++			     struct mutex *cmd_lock, gpr_port_t *port,
++			     wait_queue_head_t *cmd_wait,
++			     struct gpr_pkt *pkt, uint32_t rsp_opcode);
++int audioreach_graph_send_cmd_sync(struct q6apm_graph *graph,
++				   struct gpr_pkt *pkt,
+ 				   uint32_t rsp_opcode);
+ int audioreach_set_media_format(struct q6apm_graph *graph,
+ 				const struct audioreach_module *module,
+diff --git a/sound/soc/qcom/qdsp6/q6apm.c b/sound/soc/qcom/qdsp6/q6apm.c
+index 12c6dfe4c58e..1845eb7b5739 100644
+--- a/sound/soc/qcom/qdsp6/q6apm.c
++++ b/sound/soc/qcom/qdsp6/q6apm.c
+@@ -29,11 +29,13 @@ struct apm_graph_mgmt_cmd {
+ 
+ static struct q6apm *g_apm;
+ 
+-int q6apm_send_cmd_sync(struct q6apm *apm, const struct gpr_pkt *pkt,
++int q6apm_send_cmd_sync(struct q6apm *apm, struct gpr_pkt *pkt,
+ 			uint32_t rsp_opcode)
+ {
+ 	gpr_device_t *gdev = apm->gdev;
+ 
++	pkt->hdr.dest_domain = audioreach_gpr_dest_domain(gdev);
++
+ 	return audioreach_send_cmd_sync(&gdev->dev, gdev, &apm->result, &apm->lock,
+ 					NULL, &apm->wait, pkt, rsp_opcode);
+ }
+@@ -502,6 +504,8 @@ int q6apm_write_async(struct q6apm_graph *graph, uint32_t len, uint32_t msw_ts,
+ 
+ 	mutex_unlock(&graph->lock);
+ 
++	pkt->hdr.dest_domain = audioreach_gpr_dest_domain(graph->apm->gdev);
++
+ 	return gpr_send_port_pkt(graph->port, pkt);
+ }
+ EXPORT_SYMBOL_GPL(q6apm_write_async);
+@@ -536,6 +540,8 @@ int q6apm_read(struct q6apm_graph *graph)
+ 
+ 	mutex_unlock(&graph->lock);
+ 
++	pkt->hdr.dest_domain = audioreach_gpr_dest_domain(graph->apm->gdev);
++
+ 	return gpr_send_port_pkt(graph->port, pkt);
+ }
+ EXPORT_SYMBOL_GPL(q6apm_read);
+diff --git a/sound/soc/qcom/qdsp6/q6apm.h b/sound/soc/qcom/qdsp6/q6apm.h
+index 5cb51ca491dc..9092359ccf90 100644
+--- a/sound/soc/qcom/qdsp6/q6apm.h
++++ b/sound/soc/qcom/qdsp6/q6apm.h
+@@ -147,7 +147,7 @@ int q6apm_alloc_fragments(struct q6apm_graph *graph,
+ int q6apm_free_fragments(struct q6apm_graph *graph, unsigned int dir);
+ int q6apm_unmap_memory_fixed_region(struct device *dev, unsigned int graph_id);
+ /* Helpers */
+-int q6apm_send_cmd_sync(struct q6apm *apm, const struct gpr_pkt *pkt,
++int q6apm_send_cmd_sync(struct q6apm *apm, struct gpr_pkt *pkt,
+ 			uint32_t rsp_opcode);
+ 
+ /* Callback for graph specific */
+diff --git a/sound/soc/qcom/qdsp6/q6prm.c b/sound/soc/qcom/qdsp6/q6prm.c
+index 04892fb4423f..f93383078eb1 100644
+--- a/sound/soc/qcom/qdsp6/q6prm.c
++++ b/sound/soc/qcom/qdsp6/q6prm.c
+@@ -51,6 +51,8 @@ struct prm_cmd_release_rsc {
+ 
+ static int q6prm_send_cmd_sync(struct q6prm *prm, struct gpr_pkt *pkt, uint32_t rsp_opcode)
+ {
++	pkt->hdr.dest_domain = audioreach_gpr_dest_domain(prm->gdev);
++
+ 	return audioreach_send_cmd_sync(prm->dev, prm->gdev, &prm->result, &prm->lock,
+ 					NULL, &prm->wait, pkt, rsp_opcode);
+ }

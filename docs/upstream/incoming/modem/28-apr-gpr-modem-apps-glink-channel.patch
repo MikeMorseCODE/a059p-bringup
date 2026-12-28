@@ -1,0 +1,29 @@
+From: Mohammad Rafi Shaik <mohammad.rafi.shaik@oss.qualcomm.com>
+Date: Fri, 11 Sep 2026 04:46:34 +0530
+Subject: [PATCH v2 1/9] ASoC: dt-bindings: qcom,apr: Add modem_apps GLINK channel for shikra
+Message-ID: <20260910231642.1794948-2-mohammad.rafi.shaik@oss.qualcomm.com>
+
+Add support for the modem_apps GLINK channel on Shikra, as audio
+processing is handled through the modem DSP.
+Reviewed-by: Krzysztof Kozlowski <krzysztof.kozlowski@oss.qualcomm.com>
+Signed-off-by: Mohammad Rafi Shaik <mohammad.rafi.shaik@oss.qualcomm.com>
+---
+ Documentation/devicetree/bindings/soc/qcom/qcom,apr.yaml | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+diff --git a/Documentation/devicetree/bindings/soc/qcom/qcom,apr.yaml b/Documentation/devicetree/bindings/soc/qcom/qcom,apr.yaml
+index e51acdcaafaf..01250b556985 100644
+--- a/Documentation/devicetree/bindings/soc/qcom/qcom,apr.yaml
++++ b/Documentation/devicetree/bindings/soc/qcom/qcom,apr.yaml
+@@ -120,7 +120,9 @@ allOf:
+       properties:
+         qcom,glink-channels:
+           items:
+-            - const: adsp_apps
++            - enum:
++                - adsp_apps
++                - modem_apps
+         power-domains: false
+     else:
+       properties:
+-- 
+2.34.1
