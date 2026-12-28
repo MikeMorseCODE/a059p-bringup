@@ -1,0 +1,276 @@
+From: Ravi Hothi <ravi.hothi@oss.qualcomm.com>
+Date: Fri, 27 Nov 2026 19:21:48 +0530
+Subject: [PATCH v3 2/2] ASoC: codecs: wcd9378: add non-SDCA (mobile) mode
+ support
+Message-ID: <20261127-b4-wcd9378-v3-v3-2-397e5ba2da55@oss.qualcomm.com>
+
+The Qualcomm WCD9378 is the audio codec found on SM7635 boards such as
+the Fairphone 6 and the eliza-cqs-evk. The silicon is fused either
+SDCA-compliant, which the existing driver already handles, or not
+SDCA-compliant - the "mobile mode" fusing. Add support for the latter.
+It pairs a WCD937x-compatible analog core with SDCA-style function
+blocks (SmartMIC0/1/2, SmartJACK, SmartAMP) whose built-in sequencers
+perform the analog power-up/down autonomously: capture is started by
+programming the ADC usage mode, requesting power state 0 on the
+function's power domain entity and letting the sequencer ramp the ADC
+and the mic bias selected through SMx_MB_SEL; playback is started the
+same way through the SmartAMP function.
+Both fusings carry the same SoundWire device ID (manufacturer 0x0217,
+part 0x0110), so a single SoundWire slave driver serves both and
+dispatches on the qcom,sdca-compliant device property. The
+SDCA-compliant entry points are left untouched; the redundant fusing
+filter at the head of wcd9378_sdca_probe() is removed, since the shared
+probe now performs that dispatch before the SDCA path is ever reached.
+The mobile fusing puts two SoundWire devices on the bus, normally on two
+different masters. All control registers - the SDCA function blocks and
+the analog core alike - live in a 32-bit paged SDCA control address
+space reachable only through the capture (TX) device, so that device
+owns the codec: it holds the regmap, registers the component and the
+DAIs, and aggregates its playback (RX) peer through the qcom,rx-device
+phandle and a device link. On Qualcomm controllers the paged access in
+turn needs SCP address paging support in the controller driver.
+The SDCA function engine does not survive SoundWire bus clock-stop.
+Every register keeps its value (so a regcache sync restores nothing),
+but the sequencers ignore all subsequent power requests, including
+forced trigger and soft-reset writes; only a codec reset revives the
+engine. The only way to avoid that is to keep the TX bus out of
+clock-stop, so hold a runtime PM reference on the TX device for as long
+as the codec is bound. The FUNC_ACT class-load activation is likewise
+done with plain writes rather than update_bits so the 0->1 activation
+edge always reaches the wire regardless of regcache state.
+Scoping the reference to active streaming and reviving the engine with a
+codec reset on runtime resume was considered and rejected for now: the
+reset tears down every SDCA function (including future jack-detection
+state), forces re-enumeration of both devices and adds the ~65 ms
+class-load ritual to each stream start. System sleep is untested and
+will need a reset-based recovery on resume, since a runtime PM reference
+does not prevent clock-stop across system suspend; that is a known
+limitation.
+The TX analog gain field steps 1.5 dB per code (+30 dB over the 0..20
+range), measured acoustically on a Fairphone 6 against a fixed reference
+tone. (The wcd937x-family drivers declare 0.25 dB steps for the
+equivalent field; whether that is correct for those chips has not been
+verified here.)
+Capture covers ADC1-3 fed from AMIC1-4 plus DMIC0-5, with mic bias 1-3.
+Playback covers HPHL/HPHR, including the per-channel companders and the
+FU42 channel volume controls. Channel volume only reaches the PA while
+both companders are off; with a compander on, the PA gain instead
+follows the gain codes the LPASS RX macro sends over the dedicated
+SoundWire COMP channels. MBHC and the EAR output are not implemented
+and can be added on top.
+Since one module now serves both fusings, rename the Kconfig symbol from
+SND_SOC_WCD9378_SDCA to SND_SOC_WCD9378.
+Verified on the eliza-cqs-evk: headset capture and headphone playback at
+48 kHz. Verified on the Fairphone 6: handset mic capture through the
+LPASS TX macro at 48 kHz, repeated across reboots, including UCM-driven
+use by PipeWire in a Plasma Mobile session.
+Signed-off-by: Jorijn van der Graaf <jorijnvdgraaf@catcrafts.net>
+Co-developed-by: Ravi Hothi <ravi.hothi@oss.qualcomm.com>
+Signed-off-by: Ravi Hothi <ravi.hothi@oss.qualcomm.com>
+---
+ sound/soc/codecs/Kconfig        |   23 +-
+ sound/soc/codecs/Makefile       |    4 +-
+ sound/soc/codecs/wcd9378-sdca.c |   14 +-
+ sound/soc/codecs/wcd9378-sdw.c  |  636 ++++++++++-
+ sound/soc/codecs/wcd9378.c      | 2201 +++++++++++++++++++++++++++++++++++++++
+ sound/soc/codecs/wcd9378.h      |  324 ++++++
+ 6 files changed, 3162 insertions(+), 40 deletions(-)
+diff --git a/sound/soc/codecs/Kconfig b/sound/soc/codecs/Kconfig
+index 6239de3afa5a..965284094cbe 100644
+--- a/sound/soc/codecs/Kconfig
++++ b/sound/soc/codecs/Kconfig
+@@ -315,6 +315,7 @@ config SND_SOC_ALL_CODECS
+ 	imply SND_SOC_WCD937X_SDW
+ 	imply SND_SOC_WCD938X_SDW
+ 	imply SND_SOC_WCD939X_SDW
++	imply SND_SOC_WCD9378
+ 	imply SND_SOC_LPASS_MACRO_COMMON
+ 	imply SND_SOC_LPASS_RX_MACRO
+ 	imply SND_SOC_LPASS_TX_MACRO
+@@ -2593,16 +2594,26 @@ config SND_SOC_WCD939X_SDW
+ 	  The WCD9390/9395 is a audio codec IC Integrated in
+ 	  Qualcomm SoCs like SM8650.
+-config SND_SOC_WCD9378_SDCA
+-	tristate "Qualcomm Tambora (WCD9378) SDCA codec"
++config SND_SOC_WCD9378
++	tristate "Qualcomm Tambora (WCD9378) codec"
+ 	depends on SOUNDWIRE
+ 	depends on SND_SOC_SDCA_CLASS
++	select REGMAP_SOUNDWIRE
++	select REGMAP_IRQ
++	select SND_SOC_WCD_COMMON
+ 	help
+ 	  This enables support for the Qualcomm Tambora (WCD9378) headset
+-	  codec when driven via the SDCA class driver on ARM platforms
+-	  without ACPI/DisCo tables. It provides the static SDCA topology
+-	  and SoundWire data port properties transcribed from the factory
+-	  ACPI tables.
++	  codec, found on Qualcomm SM7635 boards such as the Fairphone 6.
++	  It has three ADCs for analog microphones, mic bias supplies,
++	  headphone/earpiece outputs and MBHC.
++
++	  The same part is fused either SDCA-compliant or not and both
++	  fusings enumerate identically, so one driver serves both. An
++	  SDCA-compliant part is driven via the SDCA class driver on ARM
++	  platforms without ACPI/DisCo tables, using a static SDCA
++	  topology and SoundWire data port properties transcribed from the
++	  factory ACPI tables. A part that is not SDCA-compliant is driven
++	  directly over its SDCA control register space.
+ config SND_SOC_WM0010
+ 	tristate
+diff --git a/sound/soc/codecs/Makefile b/sound/soc/codecs/Makefile
+index 459a2aa463f3..2114acc430bb 100644
+--- a/sound/soc/codecs/Makefile
++++ b/sound/soc/codecs/Makefile
+@@ -369,11 +369,11 @@ snd-soc-wcd9335-y := wcd9335.o
+ snd-soc-wcd934x-y := wcd934x.o
+ snd-soc-wcd937x-y := wcd937x.o
+ snd-soc-wcd937x-sdw-y := wcd937x-sdw.o
++snd-soc-wcd9378-y := wcd9378.o wcd9378-sdca.o wcd9378-sdw.o
+ snd-soc-wcd938x-y := wcd938x.o
+ snd-soc-wcd938x-sdw-y := wcd938x-sdw.o
+ snd-soc-wcd939x-y := wcd939x.o
+ snd-soc-wcd939x-sdw-y := wcd939x-sdw.o
+-snd-soc-wcd9378-y := wcd9378-sdw.o wcd9378-sdca.o
+ snd-soc-wm-adsp-y := wm_adsp.o
+ snd-soc-wm-adsp-test-y := wm_adsp_fw_find_test.o
+ snd-soc-wm0010-y := wm0010.o
+@@ -824,6 +824,7 @@ ifdef CONFIG_SND_SOC_WCD937X_SDW
+ # avoid link failure by forcing sdw code built-in when needed
+ obj-$(CONFIG_SND_SOC_WCD937X) += snd-soc-wcd937x-sdw.o
+ endif
++obj-$(CONFIG_SND_SOC_WCD9378)	+= snd-soc-wcd9378.o
+ obj-$(CONFIG_SND_SOC_WCD938X)	+= snd-soc-wcd938x.o
+ ifdef CONFIG_SND_SOC_WCD938X_SDW
+ # avoid link failure by forcing sdw code built-in when needed
+@@ -834,7 +835,6 @@ ifdef CONFIG_SND_SOC_WCD939X_SDW
+ # avoid link failure by forcing sdw code built-in when needed
+ obj-$(CONFIG_SND_SOC_WCD939X) += snd-soc-wcd939x-sdw.o
+ endif
+-obj-$(CONFIG_SND_SOC_WCD9378_SDCA) += snd-soc-wcd9378.o
+ obj-$(CONFIG_SND_SOC_WM0010)	+= snd-soc-wm0010.o
+ obj-$(CONFIG_SND_SOC_WM1250_EV1) += snd-soc-wm1250-ev1.o
+ obj-$(CONFIG_SND_SOC_WM2000)	+= snd-soc-wm2000.o
+diff --git a/sound/soc/codecs/wcd9378-sdca.c b/sound/soc/codecs/wcd9378-sdca.c
+index efbbeb3dc721..58727df962e8 100644
+--- a/sound/soc/codecs/wcd9378-sdca.c
++++ b/sound/soc/codecs/wcd9378-sdca.c
+@@ -979,14 +979,6 @@ int wcd9378_sdca_probe(struct sdw_slave *slave,
+ 	struct gpio_desc *reset;
+ 	int ret;
+-	/*
+-	 * 0x0217:0x0110 covers both mobile (non-SDCA) and SDCA-compliant
+-	 * fuse variants. Only SDCA-compliant nodes bind to this driver;
+-	 * mobile-mode nodes are handled by a different driver.
+-	 */
+-	if (!device_property_read_bool(dev, "qcom,sdca-compliant"))
+-		return -ENODEV;
+-
+ 	priv = devm_kzalloc_obj(dev, *priv);
+ 	if (!priv)
+ 		return -ENOMEM;
+@@ -1077,4 +1069,8 @@ int wcd9378_sdca_system_resume(struct device *dev)
+ 	return sdca_class_system_resume(&priv->class);
+ }
+-/* SoundWire slave-driver plumbing lives in wcd9378-sdw.c. */
++/*
++ * The SoundWire slave driver lives in wcd9378-sdw.c, which is shared
++ * with the non-SDCA fusing of the same part and dispatches into the
++ * entry points above for an SDCA-compliant device.
++ */
+diff --git a/sound/soc/codecs/wcd9378-sdw.c b/sound/soc/codecs/wcd9378-sdw.c
+index 52295e7646cf..cb9a9fc15272 100644
+--- a/sound/soc/codecs/wcd9378-sdw.c
++++ b/sound/soc/codecs/wcd9378-sdw.c
+@@ -1,51 +1,641 @@
+-// SPDX-License-Identifier: (GPL-2.0 OR BSD-3-Clause)
+-// Copyright (c) 2025 Qualcomm Technologies, Inc.
+-
++// SPDX-License-Identifier: GPL-2.0-only
+ /*
+- * WCD9378 (Tambora) SoundWire driver glue for the SDCA compute-mode
+- * codec.  The SDCA topology and hardware-specific probe logic live in
+- * wcd9378-sdca.c; this file carries the SoundWire slave driver plumbing
+- * and the module boilerplate.
++ * Copyright (c) 2025 Qualcomm Technologies, Inc.
++ * Copyright (c) 2026, Jorijn van der Graaf
++ *
++ * SoundWire slave driver for the Qualcomm WCD9378 (Tambora) audio codec.
++ *
++ * The same silicon is fused either SDCA-compliant or not. Both fusings
++ * enumerate with the same device ID (mfg 0x0217, part 0x0110) and with
++ * SoundWire class ID 0, so there is nothing on the bus to tell them
++ * apart and one driver serves both; the qcom,sdca-compliant device
++ * property is the discriminator.
++ *
++ * An SDCA-compliant part is a single slave aggregating both data paths.
++ * Its static SDCA topology and its probe live in wcd9378-sdca.c.
++ *
++ * A part that is not SDCA-compliant splits into an RX and a TX slave,
++ * usually on two different masters. Only the TX slave reaches the codec
++ * control space - a 32-bit paged SDCA register map - so it owns the
++ * codec; the ASoC component and the analog control live in wcd9378.c.
+  */
++#include <linux/component.h>
++#include <linux/device.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/pm.h>
+ #include <linux/pm_runtime.h>
++#include <linux/property.h>
++#include <linux/regmap.h>
+ #include <linux/soundwire/sdw.h>
++#include <linux/soundwire/sdw_registers.h>
+ #include <linux/soundwire/sdw_type.h>
++#include <sound/pcm_params.h>
++
++#include "wcd-common.h"
+ #include "wcd9378-sdca.h"
++#include "wcd9378.h"
+-static const struct dev_pm_ops wcd9378_sdw_pm_ops = {
+-	SYSTEM_SLEEP_PM_OPS(wcd9378_sdca_system_suspend,
+-			    wcd9378_sdca_system_resume)
+-	RUNTIME_PM_OPS(wcd9378_sdca_runtime_suspend,
+-		       wcd9378_sdca_runtime_resume, NULL)
++/*
++ * Both fusings enumerate identically, so only the device property tells
++ * them apart. The two paths keep unrelated driver data on the device, so
++ * this deliberately does not look at drvdata: it is called from callbacks
++ * that run for either fusing.
++ */
++static bool wcd9378_is_sdca(struct device *dev)
++{
++	return device_property_read_bool(dev, "qcom,sdca-compliant");
++}
++
++#define WCD9378_SDW_CH(id, pn, cmask, mmask)	\
++	[id] = {				\
++		.port_num = pn,			\
++		.ch_mask = cmask,		\
++		.master_ch_mask = mmask,	\
++	}
++
++/*
++ * Each ADC sits alone on its own TX device port (channel 1); by default
++ * they land on channels 1/2/3 of the same master port. The DMIC and
++ * MBHC channels share device ports, so each picks its channel within
++ * the shared port.
++ */
++static const struct wcd_sdw_ch_info wcd9378_sdw_tx_ch_info[] = {
++	WCD9378_SDW_CH(WCD9378_ADC1, WCD9378_ADC_1_PORT, BIT(0), BIT(0)),
++	WCD9378_SDW_CH(WCD9378_ADC2, WCD9378_ADC_2_PORT, BIT(0), BIT(1)),
++	WCD9378_SDW_CH(WCD9378_ADC3, WCD9378_ADC_3_PORT, BIT(0), BIT(2)),
++	WCD9378_SDW_CH(WCD9378_DMIC0, WCD9378_DMIC_0_1_MBHC_PORT, BIT(2), BIT(0)),
++	WCD9378_SDW_CH(WCD9378_DMIC1, WCD9378_DMIC_0_1_MBHC_PORT, BIT(3), BIT(1)),
++	WCD9378_SDW_CH(WCD9378_MBHC, WCD9378_DMIC_0_1_MBHC_PORT, BIT(2), BIT(2)),
++	WCD9378_SDW_CH(WCD9378_DMIC2, WCD9378_DMIC_2_5_PORT, BIT(0), BIT(2)),
++	WCD9378_SDW_CH(WCD9378_DMIC3, WCD9378_DMIC_2_5_PORT, BIT(1), BIT(3)),
++	WCD9378_SDW_CH(WCD9378_DMIC4, WCD9378_DMIC_2_5_PORT, BIT(2), BIT(0)),
++	WCD9378_SDW_CH(WCD9378_DMIC5, WCD9378_DMIC_2_5_PORT, BIT(3), BIT(1)),
++};
++
++static const struct wcd_sdw_ch_info wcd9378_sdw_rx_ch_info[] = {
++	WCD9378_SDW_CH(WCD9378_HPH_L, WCD9378_HPH_PORT, BIT(0), BIT(0)),
++	WCD9378_SDW_CH(WCD9378_HPH_R, WCD9378_HPH_PORT, BIT(1), BIT(1)),
++	WCD9378_SDW_CH(WCD9378_CLSH, WCD9378_CLSH_PORT, BIT(0), BIT(0)),
++	WCD9378_SDW_CH(WCD9378_COMP_L, WCD9378_COMP_PORT, BIT(0), BIT(0)),

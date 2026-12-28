@@ -1,0 +1,50 @@
+From: Willem de Bruijn <willemdebruijn.kernel@gmail.com>
+Date: Tue, 24 Nov 2026 12:05:39 -0500
+Subject: [PATCH net-next 1/6] net: ipa: remove ethernet-specific artifacts from modem netdev setup
+Message-ID: <20261124170551.1874487-2-willemdebruijn.kernel@gmail.com>
+
+Commit 75944b040bbc ("net: ipa: open-code ether_setup()") open-coded
+ether_setup(), including fields that do not apply to this headerless
+ARPHRD_RAWIP device:
+- min_header_len = ETH_HLEN, while hard_header_len is 0
+- an Ethernet broadcast address, while addr_len is 0
+- clearing IFF_BROADCAST | IFF_MULTICAST, which are never set
+Remove these and the now unused etherdevice.h include.
+With min_header_len left at 0, the device behaves like other headerless
+devices (such as tun and rmnet) in af_packet's vlan_get_tci(), where
+min_header_len == hard_header_len instead of returning early on the
+mismatch. Normal IPA traffic uses ETH_P_MAP rather than a VLAN
+ethertype, so it is unaffected.
+Cc: Alex Elder <elder@kernel.org>
+Signed-off-by: Willem de Bruijn <willemb@google.com>
+---
+ drivers/net/ipa/ipa_modem.c | 4 ----
+ 1 file changed, 4 deletions(-)
+diff --git a/drivers/net/ipa/ipa_modem.c b/drivers/net/ipa/ipa_modem.c
+index d84c1dbd3b1a..e8392d9d3a4f 100644
+--- a/drivers/net/ipa/ipa_modem.c
++++ b/drivers/net/ipa/ipa_modem.c
+@@ -5,7 +5,6 @@
+  */
+ #include <linux/errno.h>
+-#include <linux/etherdevice.h>
+ #include <linux/if_arp.h>
+ #include <linux/if_rmnet.h>
+ #include <linux/netdevice.h>
+@@ -223,15 +222,12 @@ static void ipa_modem_netdev_setup(struct net_device *netdev)
+ 	netdev->header_ops = NULL;
+ 	netdev->type = ARPHRD_RAWIP;
+ 	netdev->hard_header_len = 0;
+-	netdev->min_header_len = ETH_HLEN;
+ 	netdev->min_mtu = ETH_MIN_MTU;
+ 	netdev->max_mtu = IPA_MTU;
+ 	netdev->mtu = netdev->max_mtu;
+ 	netdev->addr_len = 0;
+ 	netdev->tx_queue_len = DEFAULT_TX_QUEUE_LEN;
+-	netdev->flags &= ~(IFF_BROADCAST | IFF_MULTICAST);
+ 	netdev->priv_flags |= IFF_TX_SKB_SHARING;
+-	eth_broadcast_addr(netdev->broadcast);
+ 	/* The endpoint is configured for QMAP */
+ 	netdev->needed_headroom = sizeof(struct rmnet_map_header);
+-- 
+2.56.1.839.g22a8290db9-goog

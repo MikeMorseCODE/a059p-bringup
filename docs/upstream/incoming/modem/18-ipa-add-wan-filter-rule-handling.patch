@@ -1,0 +1,269 @@
+From: Nickolay Goppen <setotau@mainlining.org>
+Date: Mon, 07 Dec 2026 15:46:41 +0300
+Subject: [PATCH 11/16] net: ipa: add WAN filter rule handling
+Message-ID: <20261207-qcom-ipa2-support-v1-11-b8c03d7f69d2@mainlining.org>
+
+---
+ drivers/net/ipa/ipa_modem.c   |   6 +
+ drivers/net/ipa/ipa_qmi.c     | 393 ++++++++++++++++++++++++++++--
+ drivers/net/ipa/ipa_qmi.h     |   9 +
+ drivers/net/ipa/ipa_qmi_msg.c | 555 ++++++++++++++++++++++++++++++++++++++++++
+ drivers/net/ipa/ipa_qmi_msg.h | 156 +++++++++++-
+ drivers/net/ipa/ipa_table.c   | 129 +++++++++-
+ 6 files changed, 1211 insertions(+), 37 deletions(-)
+diff --git a/drivers/net/ipa/ipa_modem.c b/drivers/net/ipa/ipa_modem.c
+index d84c1dbd3b1a..67d81e7954dd 100644
+--- a/drivers/net/ipa/ipa_modem.c
++++ b/drivers/net/ipa/ipa_modem.c
+@@ -71,6 +71,12 @@ static int ipa_open(struct net_device *netdev)
+ 	netif_start_queue(netdev);
++	/* The stock AP installs the WAN downlink filters when the interface
++	 * comes up; do the same so a modem call-setup filter reset cannot
++	 * leave the modem without them.
++	 */
++	ipa_qmi_wan_filters_install(ipa);
++
+ 	(void)pm_runtime_put_autosuspend(dev);
+ 	return 0;
+diff --git a/drivers/net/ipa/ipa_qmi.c b/drivers/net/ipa/ipa_qmi.c
+index 57f15a25e4ae..da59e3765ffe 100644
+--- a/drivers/net/ipa/ipa_qmi.c
++++ b/drivers/net/ipa/ipa_qmi.c
+@@ -5,6 +5,7 @@
+  */
+ #include <linux/qrtr.h>
++#include <linux/slab.h>
+ #include <linux/string.h>
+ #include <linux/types.h>
+@@ -12,6 +13,7 @@
+ #include "ipa_mem.h"
+ #include "ipa_modem.h"
+ #include "ipa_qmi_msg.h"
++#include "ipa_table.h"
+ /**
+  * DOC: AP/Modem QMI Handshake
+@@ -229,7 +231,310 @@ static void ipa_server_driver_init_complete(struct qmi_handle *qmi,
+ 	}
+ }
+-/* The server handles two request message types sent by the modem. */
++/* Generic success response for requests we acknowledge but do not parse */
++struct ipa_generic_rsp {
++	struct qmi_response_type_v01 rsp;
++};
++
++static const struct qmi_elem_info ipa_generic_rsp_ei[] = {
++	{
++		.data_type	= QMI_STRUCT,
++		.elem_len	= 1,
++		.elem_size	= sizeof(struct qmi_response_type_v01),
++		.tlv_type	= 0x02,
++		.offset		= 0,
++		.ei_array	= qmi_response_type_v01_ei,
++	},
++	{ }
++};
++
++/* Element info that decodes no TLVs; the handler just acknowledges */
++static const struct qmi_elem_info ipa_ignore_ei[] = {
++	{ .data_type = QMI_EOTI },
++};
++
++static void ipa_server_ack(struct qmi_handle *qmi, struct sockaddr_qrtr *sq,
++			   struct qmi_txn *txn, u16 msg_id)
++{
++	struct ipa_qmi *ipa_qmi = container_of(qmi, struct ipa_qmi, server_handle);
++	struct ipa *ipa = container_of(ipa_qmi, struct ipa, qmi);
++	struct ipa_generic_rsp rsp = { };
++	int ret;
++
++	rsp.rsp.result = QMI_RESULT_SUCCESS_V01;
++	rsp.rsp.error = QMI_ERR_NONE_V01;
++
++	ret = qmi_send_response(qmi, sq, txn, msg_id, 64,
++				ipa_generic_rsp_ei, &rsp);
++	if (ret)
++		dev_err(ipa->dev, "error %d sending QMI 0x%02x response\n",
++			ret, msg_id);
++}
++
++/* Tell the modem which pipe the rules were installed on, as downstream
++ * does after handling the Q6 UL filter request.
++ */
++static void ipa_server_filter_notif(struct ipa *ipa, u32 source_pipe,
++				    const struct ipa_install_fltr_rule_req *req)
++{
++	struct ipa_qmi *ipa_qmi = &ipa->qmi;
++	struct ipa_fltr_installed_notif_req notif = { };
++	struct qmi_response_type_v01 rsp;
++	struct qmi_txn txn;
++	u32 count;
++	u32 i;
++	int ret;
++
++	if (!req->filter_spec_list_valid)
++		return;
++
++	count = min_t(u32, req->filter_spec_list_len, IPA_QMI_MAX_FILTERS);
++	notif.source_pipe_index = source_pipe;
++	notif.install_status = QMI_RESULT_SUCCESS_V01;
++	notif.filter_index_list_len = count;
++	for (i = 0; i < count; i++) {
++		notif.filter_index_list[i].filter_handle = i + 1;
++		notif.filter_index_list[i].filter_index = i;
++	}
++
++	ret = qmi_txn_init(&ipa_qmi->client_handle, &txn,
++			   ipa_fltr_installed_notif_rsp_ei, &rsp);
++	if (ret < 0) {
++		dev_warn(ipa->dev, "no QMI transaction for filter notif\n");
++		return;
++	}
++	ret = qmi_send_request(&ipa_qmi->client_handle, &ipa_qmi->modem_sq,
++			       &txn, IPA_QMI_FILTER_INSTALLED_NOTIF,
++			       sizeof(notif),
++			       ipa_fltr_installed_notif_req_ei, &notif);
++	if (ret) {
++		qmi_txn_cancel(&txn);
++		dev_warn(ipa->dev, "error %d sending filter notification\n",
++			 ret);
++		return;
++	}
++	/* On success qmi_txn_wait() returns the number of decoded bytes */
++	ret = qmi_txn_wait(&txn, msecs_to_jiffies(1000));
++	if (ret < 0)
++		dev_warn(ipa->dev, "filter notification not acknowledged: %d\n",
++			 ret);
++}
++
++/* Fill in one filter spec for the stock WAN downlink default rule set.
++ * Both rules match on the IPv4 destination address, which the hardware
++ * encodes as an offset_meq_32 equation at byte offset 16.
++ */
++static void ipa_qmi_wan_dl_filter_init(struct ipa_filter_spec *spec, u32 id,
++				       u32 mask, u32 value, u32 mux_id)
++{
++	struct ipa_filter_rule *rule = &spec->filter_rule;
++
++	spec->filter_spec_identifier = id;
++	spec->ip_type = IPA_QMI_REQ_IP_TYPE_V4;
++	spec->filter_action = IPA_QMI_REQ_FILTER_ACTION_ROUTE;
++	spec->is_routing_table_index_valid = 1;
++	spec->route_table_index = IPA_QMI_WAN_DL_ROUTE_TABLE;
++	spec->is_mux_id_valid = 1;
++	spec->mux_id = mux_id;
++
++	rule->rule_eq_bitmap = BIT(2);		/* offset_meq_32_0 */
++	rule->num_offset_meq_32 = 1;
++	rule->offset_meq_32[0].offset = 16;	/* IPv4 destination address */
++	rule->offset_meq_32[0].mask = mask;
++	rule->offset_meq_32[0].value = value;
++}
++
++/* Send the WAN downlink filters the stock AP installs on the modem.
++ * ipacm sends these over QMI after its local route and header setup; do
++ * the same once the modem's uplink filter request has been handled.
++ */
++static void ipa_qmi_install_wan_filters(struct ipa *ipa)
++{
++	struct ipa_qmi *ipa_qmi = &ipa->qmi;
++	struct ipa_install_fltr_rule_req *req;
++	struct ipa_install_fltr_rule_rsp rsp = { };
++	struct qmi_txn txn;
++	int ret;
++
++	if (ipa->version > IPA_VERSION_2_6L)
++		return;
++
++	req = kzalloc_obj(*req);
++	if (!req)
++		return;
++
++	/* The WAN DL filters use mux ID 0, matching ModemManager's
++	 * default rmnet link.
++	 */
++	req->filter_spec_list_valid = 1;
++	req->filter_spec_list_len = IPA_QMI_WAN_DL_FILTER_COUNT;
++
++	/* ipacm walks the table backwards: broadcast first, then the
++	 * multicast prefix.
++	 */
++	ipa_qmi_wan_dl_filter_init(&req->filter_spec_list[0], 0,
++				   0xffffffff, 0xffffffff, 0);
++	ipa_qmi_wan_dl_filter_init(&req->filter_spec_list[1], 1,
++				   0xf0000000, 0xe0000000, 0);
++
++	ret = qmi_txn_init(&ipa_qmi->client_handle, &txn,
++			   ipa_install_fltr_rule_rsp_ei, &rsp);
++	if (ret < 0) {
++		dev_warn(ipa->dev,
++			 "no QMI transaction for WAN filter install\n");
++		goto out_free;
++	}
++
++	ret = qmi_send_request(&ipa_qmi->client_handle, &ipa_qmi->modem_sq,
++			       &txn, IPA_QMI_INSTALL_FILTER_RULE,
++			       IPA_QMI_INSTALL_FILTER_RULE_REQ_SZ,
++			       ipa_install_fltr_rule_req_ei, req);
++	if (ret) {
++		qmi_txn_cancel(&txn);
++		dev_warn(ipa->dev,
++			 "error %d sending WAN filter install request\n", ret);
++		goto out_free;
++	}
++
++	/* On success qmi_txn_wait() returns the number of decoded bytes */
++	ret = qmi_txn_wait(&txn, msecs_to_jiffies(1000));
++	if (ret < 0) {
++		dev_warn(ipa->dev,
++			 "WAN filter install not acknowledged: %d\n", ret);
++		goto out_free;
++	}
++
++	if (rsp.rsp.result != QMI_RESULT_SUCCESS_V01) {
++		dev_warn(ipa->dev,
++			 "modem rejected WAN filters: result %u error %u\n",
++			 rsp.rsp.result, rsp.rsp.error);
++		goto out_free;
++	}
++
++	dev_dbg(ipa->dev,
++		"installed WAN DL filters on modem (rt %u, %u handles)\n",
++		 IPA_QMI_WAN_DL_ROUTE_TABLE,
++		 rsp.filter_handle_list_valid ? rsp.filter_handle_list_len : 0);
++
++out_free:
++	kfree(req);
++}
++
++/* Re-install the WAN downlink filters on the modem.  The stock AP does this
++ * when the WAN interface comes up (ipacm install_wan_filtering_rule), i.e.
++ * after the data call exists; installing only at modem boot can be undone
++ * by the modem's call setup.
++ *
++ * On IPA v2.6L the modem installs its own WAN downlink filters; an AP-side
++ * INSTALL_FILTER_RULE request for the WAN DL path conflicts with the modem
++ * and leaves DL at 0 pps, so do not install them there.
++ */
++void ipa_qmi_wan_filters_install(struct ipa *ipa)
++{
++	if (ipa->version == IPA_VERSION_2_6L)
++		return;
++
++	ipa_qmi_install_wan_filters(ipa);
++}
++
++static void ipa_server_install_filter_rule(struct qmi_handle *qmi,
++					   struct sockaddr_qrtr *sq,
++					   struct qmi_txn *txn,
++					   const void *decoded)
++{
++	struct ipa_qmi *ipa_qmi = container_of(qmi, struct ipa_qmi, server_handle);
++	struct ipa *ipa = container_of(ipa_qmi, struct ipa, qmi);
++	const struct ipa_install_fltr_rule_req *req = decoded;
++	struct ipa_install_fltr_rule_rsp rsp = { };
++	u32 count;
++	u32 i;
++	int ret;
++
++	if (ipa->version > IPA_VERSION_2_6L)
++		return;

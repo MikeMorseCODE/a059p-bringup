@@ -1,0 +1,64 @@
+From: Murali Krishna <muralikrishna2444b@gmail.com>
+Date: Mon,  7 Dec 2026 09:10:44 +0530
+Subject: [PATCH net] net: ipa: ignore BYE for nodes other than the modem's
+Message-ID: <20261207034316.310232-1-muralikrishna2444b@gmail.com>
+
+When any QRTR node goes away, the name server sends a BYE carrying
+that node's id to every local server (ctrl_cmd_bye()), and the QMI
+helpers pass the id to the handle's bye callback. ipa_server_bye()
+ignores the id and treats every BYE as the modem going away: it clears
+modem_sq and the modem_ready, indication_requested and indication_sent
+handshake flags, whichever node the BYE was for.
+A BYE for another node is sent whenever another QRTR endpoint is
+unregistered: for example when another remote processor using GLINK or
+SMD stops or crashes, when an MHI device's IPCR channel is removed, or
+when /dev/qrtr-tun is closed after it has carried traffic.
+That state is used only by the AP/modem QMI handshake, at boot and
+after a modem restart. A BYE for another node during the handshake can
+stall it. If modem_ready is cleared after the INIT_DRIVER response,
+nothing sets it again until the modem's QMI service reappears, normally
+when the modem restarts, so ipa_qmi_ready() never calls
+ipa_modem_start() and the modem network device is not created. A
+zeroed modem_sq also makes a pending INIT_DRIVER request or
+INIT_COMPLETE indication fail with -EINVAL. A BYE that arrives after
+the handshake has no immediate effect: nothing reads this state again
+before the modem's next restart, which resets it anyway.
+Ignore a BYE for any node other than the modem's. Until the modem's
+QMI service has been seen its node is not known, so keep resetting on
+any BYE in that case, as before. The only other in-tree bye callback,
+in the Qualcomm USB audio offload driver, already checks the node.
+This was found by an AI code review agent while reviewing a QRTR
+selftest that closes /dev/qrtr-tun, and confirmed by reading the code.
+The Sashiko AI review of an earlier, withdrawn IPA patch had noted in
+passing that ipa_server_bye() ignores its node argument [1]. On a
+distribution 7.0 kernel, with no kernel change, closing /dev/qrtr-tun
+after it has carried one frame from a test node delivers a BYE for that
+node to an unrelated local QRTR server socket, which is the message
+IPA's QMI server gets; without the frame, no BYE arrives. The IPA reset
+itself has not been triggered, and the fix is build-tested only (arm64,
+W=1): I have no IPA hardware. The fix and this message were drafted
+with an LLM coding assistant and reviewed by me.
+Fixes: 530f9216a953 ("soc: qcom: ipa: AP/modem communications")
+Link: https://lore.kernel.org/178915233401.219967.3094305844336909787@kernel.org [1]
+Signed-off-by: Murali Krishna <muralikrishna2444b@gmail.com>
+---
+ drivers/net/ipa/ipa_qmi.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+diff --git a/drivers/net/ipa/ipa_qmi.c b/drivers/net/ipa/ipa_qmi.c
+index d771f3a71f94..17a14de4b802 100644
+--- a/drivers/net/ipa/ipa_qmi.c
++++ b/drivers/net/ipa/ipa_qmi.c
+@@ -154,6 +154,13 @@ static void ipa_server_bye(struct qmi_handle *qmi, unsigned int node)
+ 	ipa_qmi = container_of(qmi, struct ipa_qmi, server_handle);
++	/* We get a BYE when any node goes away.  Once the modem's node
++	 * is known, ignore those for other nodes.
++	 */
++	if (ipa_qmi->modem_sq.sq_family == AF_QIPCRTR &&
++	    node != ipa_qmi->modem_sq.sq_node)
++		return;
++
+ 	/* The modem client and server go away at the same time */
+ 	memset(&ipa_qmi->modem_sq, 0, sizeof(ipa_qmi->modem_sq));
+base-commit: c1c39137dcc3134010566ff29a81c93124efa539
+-- 
+2.43.0

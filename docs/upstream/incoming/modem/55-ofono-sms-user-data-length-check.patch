@@ -1,0 +1,24 @@
+From d40b2587766f27a1506ad7572c161ab8ad74c42f Mon Sep 17 00:00:00 2001
+From: Jean-Marie Lemetayer <j.lemetayer@kerlink.fr>
+Date: Mon, 12 Aug 2024 10:51:34 +0200
+Subject: [PATCH] smsutil: check that user data length fits in internal buffer
+
+This addresses CVE-2023-2794.
+---
+ ofono/src/smsutil.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/ofono/src/smsutil.c b/ofono/src/smsutil.c
+index 1f20ba7ff..c9837aa8b 100644
+--- a/ofono/src/smsutil.c
++++ b/ofono/src/smsutil.c
+@@ -783,6 +783,9 @@ static gboolean decode_deliver(const unsigned char *pdu, int len,
+ 
+ 	expected = sms_udl_in_bytes(out->deliver.udl, out->deliver.dcs);
+ 
++	if (expected < 0 || expected > (int)sizeof(out->deliver.ud))
++		return FALSE;
++
+ 	if ((len - offset) < expected)
+ 		return FALSE;
+ 

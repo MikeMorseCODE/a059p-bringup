@@ -1,0 +1,25 @@
+From 224b551feb88ab64b63377cf74a19685acec7c6a Mon Sep 17 00:00:00 2001
+From: Slava Monich <slava@monich.com>
+Date: Mon, 2 Jan 2023 00:38:40 +0200
+Subject: [PATCH] [voicecall] Fix use after free. JB#54354
+
+Thanks to Denis Grigorev for pointing it out.
+---
+ ofono/src/voicecall.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/ofono/src/voicecall.c b/ofono/src/voicecall.c
+index afb76e417..16af0fcf5 100644
+--- a/ofono/src/voicecall.c
++++ b/ofono/src/voicecall.c
+@@ -2665,9 +2665,9 @@ void ofono_voicecall_disconnected(struct ofono_voicecall *vc, int id,
+ 	if (l) {
+ 		/* Incoming call was disconnected in the process of being
+ 		 * filtered. voicecall_destroy cancels it. */
++		voicecall_destroy(l->data);
+ 		vc->incoming_filter_list = g_slist_delete_link
+ 					(vc->incoming_filter_list, l);
+-		voicecall_destroy(l->data);
+ 		return;
+ 	}
+ 

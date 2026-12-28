@@ -1,0 +1,371 @@
+From: Jorijn van der Graaf <jorijnvdgraaf@catcrafts.net>
+Date: Mon,  6 Jul 2026 21:22:29 +0200
+Subject: [PATCH 3/3] ASoC: codecs: wcd9378: add TX/capture codec driver
+Message-ID: <20260706192229.144137-4-jorijnvdgraaf@catcrafts.net>
+
+The Qualcomm WCD9378 is the audio codec found on SM7635 boards such as
+the Fairphone 6. It pairs a WCD937x-compatible analog core with
+SDCA-style function blocks (SmartMIC0/1/2, SmartJACK, SmartAMP) whose
+built-in sequencers perform the analog power-up/down autonomously:
+capture is started by programming the ADC usage mode, requesting power
+state 0 on the function's power domain entity and letting the sequencer
+ramp the ADC and the mic bias selected through SMx_MB_SEL.
+Like the other codecs of the family the WCD9378 presents two SoundWire
+slaves (manufacturer 0x0217, part 0x0110); a platform device created
+from the codec DT node acts as component master over the two slave
+devices, reusing the wcd-common helpers. Unlike the older family
+members, all control registers - the SDCA function blocks and the
+analog core alike - live in a 32-bit paged SDCA control address space
+accessed through the TX slave, so the slave regmap needs
+prop.paging_support (on Qualcomm controllers this in turn needs SCP
+address paging support in the controller driver).
+Two hardware behaviours deserve a note:
+ - The SDCA function engine does not survive SoundWire bus clock-stop.
+   Every register keeps its value (so a regcache sync restores
+   nothing), but the sequencers ignore all subsequent power requests,
+   including forced trigger and soft-reset writes; only a codec reset
+   revives the engine. The downstream driver sidesteps this by marking
+   the TX SoundWire master "qcom,is-always-on"; do the equivalent and
+   hold a runtime PM reference on the TX slave for as long as the
+   codec is bound. The FUNC_ACT class-load activation is likewise done
+   with plain writes rather than update_bits so the 0->1 activation
+   edge always reaches the wire regardless of regcache state.
+   Scoping the reference to active capture and reviving the engine
+   with a codec reset on runtime resume was considered and rejected
+   for now: the reset tears down every SDCA function (including
+   future jack-detection state), forces re-enumeration of both slaves
+   and adds the ~65 ms class-load ritual to each capture start.
+   System sleep is untested and will need a reset-based recovery on
+   resume, since a runtime PM reference does not prevent clock-stop
+   across system suspend; that is a known limitation of this patch.
+ - The TX analog gain field steps 1.5 dB per code (+30 dB over the
+   0..20 range), measured acoustically on a Fairphone 6 against a
+   fixed reference tone. The downstream wcd9378 driver corroborates
+   this: its TLV declares a 0..30 dB min/max over the same range.
+   (The wcd937x-family drivers declare 0.25 dB steps for the
+   equivalent field; whether that is correct for those chips has not
+   been verified here.)
+Only the TX/capture paths (ADC1-3 fed from AMIC1-4, mic bias 1-3) are
+implemented; RX/playback, MBHC and the SmartAMP function can be added
+on top. The RX slave and a playback DAI are still registered: the
+codec is one component master over both slaves (the power topology
+and device links need the RX device bound), and registering both DAIs
+now keeps the DAI indices stable for machine drivers once playback
+lands. The ADC input muxes expose the full hardware routing;
+combinations not covered by any of the chip's 13 canned sys-usage
+profiles are rejected at sequencer power-up.
+Register sequences are derived from the GPL downstream wcd9378 driver
+in Qualcomm's audio-kernel-ar tree.
+Verified on the Fairphone 6: handset mic capture through the LPASS TX
+macro at 48 kHz, repeated across reboots, including UCM-driven use by
+PipeWire in a Plasma Mobile session.
+Assisted-by: Claude:claude-fable-5
+Signed-off-by: Jorijn van der Graaf <jorijnvdgraaf@catcrafts.net>
+---
+ sound/soc/codecs/Kconfig       |   19 +
+ sound/soc/codecs/Makefile      |    7 +
+ sound/soc/codecs/wcd9378-sdw.c |  495 ++++++++++++
+ sound/soc/codecs/wcd9378.c     | 1382 ++++++++++++++++++++++++++++++++
+ sound/soc/codecs/wcd9378.h     |  246 ++++++
+ 5 files changed, 2149 insertions(+)
+ create mode 100644 sound/soc/codecs/wcd9378-sdw.c
+ create mode 100644 sound/soc/codecs/wcd9378.c
+ create mode 100644 sound/soc/codecs/wcd9378.h
+diff --git a/sound/soc/codecs/Kconfig b/sound/soc/codecs/Kconfig
+index a41d0f50825a..ac926a41305b 100644
+--- a/sound/soc/codecs/Kconfig
++++ b/sound/soc/codecs/Kconfig
+@@ -305,6 +305,7 @@ config SND_SOC_ALL_CODECS
+ 	imply SND_SOC_WCD9335
+ 	imply SND_SOC_WCD934X
+ 	imply SND_SOC_WCD937X_SDW
++	imply SND_SOC_WCD9378_SDW
+ 	imply SND_SOC_WCD938X_SDW
+ 	imply SND_SOC_WCD939X_SDW
+ 	imply SND_SOC_LPASS_MACRO_COMMON
+@@ -2469,6 +2470,24 @@ config SND_SOC_WCD937X_SDW
+ 	  via soundwire.
+ 	  To compile this codec driver say Y or m.
++config SND_SOC_WCD9378
++	depends on SND_SOC_WCD9378_SDW
++	tristate
++	depends on SOUNDWIRE || !SOUNDWIRE
++	select SND_SOC_WCD_COMMON
++
++config SND_SOC_WCD9378_SDW
++	tristate "WCD9378 Codec - SDW"
++	select SND_SOC_WCD9378
++	depends on SOUNDWIRE
++	select REGMAP_SOUNDWIRE
++	help
++	  The WCD9378 is an audio codec IC connected to the host over
++	  SoundWire, found on Qualcomm SM7635 boards such as the
++	  Fairphone 6. It has three ADCs for analog microphones, mic
++	  bias supplies, headphone/earpiece outputs and MBHC.
++	  To compile this codec driver say Y or m.
++
+ config SND_SOC_WCD938X
+ 	depends on SND_SOC_WCD938X_SDW
+ 	tristate
+diff --git a/sound/soc/codecs/Makefile b/sound/soc/codecs/Makefile
+index aa0396e5b575..ef987493054e 100644
+--- a/sound/soc/codecs/Makefile
++++ b/sound/soc/codecs/Makefile
+@@ -360,6 +360,8 @@ snd-soc-wcd9335-y := wcd9335.o
+ snd-soc-wcd934x-y := wcd934x.o
+ snd-soc-wcd937x-y := wcd937x.o
+ snd-soc-wcd937x-sdw-y := wcd937x-sdw.o
++snd-soc-wcd9378-y := wcd9378.o
++snd-soc-wcd9378-sdw-y := wcd9378-sdw.o
+ snd-soc-wcd938x-y := wcd938x.o
+ snd-soc-wcd938x-sdw-y := wcd938x-sdw.o
+ snd-soc-wcd939x-y := wcd939x.o
+@@ -804,6 +806,11 @@ ifdef CONFIG_SND_SOC_WCD937X_SDW
+ # avoid link failure by forcing sdw code built-in when needed
+ obj-$(CONFIG_SND_SOC_WCD937X) += snd-soc-wcd937x-sdw.o
+ endif
++obj-$(CONFIG_SND_SOC_WCD9378)	+= snd-soc-wcd9378.o
++ifdef CONFIG_SND_SOC_WCD9378_SDW
++# avoid link failure by forcing sdw code built-in when needed
++obj-$(CONFIG_SND_SOC_WCD9378) += snd-soc-wcd9378-sdw.o
++endif
+ obj-$(CONFIG_SND_SOC_WCD938X)	+= snd-soc-wcd938x.o
+ ifdef CONFIG_SND_SOC_WCD938X_SDW
+ # avoid link failure by forcing sdw code built-in when needed
+diff --git a/sound/soc/codecs/wcd9378-sdw.c b/sound/soc/codecs/wcd9378-sdw.c
+new file mode 100644
+index 000000000000..d9a99a6db500
+--- /dev/null
++++ b/sound/soc/codecs/wcd9378-sdw.c
+@@ -0,0 +1,495 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Copyright (c) 2026, Jorijn van der Graaf
++ *
++ * SoundWire slave driver for the Qualcomm WCD9378 audio codec.
++ *
++ * The codec presents two SoundWire slaves (RX and TX, mfg 0x0217 part
++ * 0x0110); the SDCA control space is a 32-bit paged register map accessed
++ * through the TX slave.
++ */
++
++#include <linux/component.h>
++#include <linux/device.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/pm_runtime.h>
++#include <linux/regmap.h>
++#include <linux/soundwire/sdw.h>
++#include <linux/soundwire/sdw_registers.h>
++#include <linux/soundwire/sdw_type.h>
++#include <sound/pcm_params.h>
++
++#include "wcd-common.h"
++#include "wcd9378.h"
++
++#define WCD9378_SDW_CH(id, pn, cmask, mmask)	\
++	[id] = {				\
++		.port_num = pn,			\
++		.ch_mask = cmask,		\
++		.master_ch_mask = mmask,	\
++	}
++
++/*
++ * Each ADC sits alone on its own TX device port (channel 1); by default
++ * they land on channels 1/2/3 of the same master port (SWRM_TX1 on the
++ * FP6). DMIC/MBHC masks per the downstream qcom,tx_swr_ch_map.
++ */
++static struct wcd_sdw_ch_info wcd9378_sdw_tx_ch_info[] = {
++	WCD9378_SDW_CH(WCD9378_ADC1, WCD9378_ADC_1_PORT, BIT(0), BIT(0)),
++	WCD9378_SDW_CH(WCD9378_ADC2, WCD9378_ADC_2_PORT, BIT(0), BIT(1)),
++	WCD9378_SDW_CH(WCD9378_ADC3, WCD9378_ADC_3_PORT, BIT(0), BIT(2)),
++	WCD9378_SDW_CH(WCD9378_DMIC0, WCD9378_DMIC_0_1_MBHC_PORT, BIT(2), BIT(0)),
++	WCD9378_SDW_CH(WCD9378_DMIC1, WCD9378_DMIC_0_1_MBHC_PORT, BIT(3), BIT(1)),
++	WCD9378_SDW_CH(WCD9378_MBHC, WCD9378_DMIC_0_1_MBHC_PORT, BIT(2), BIT(2)),
++	WCD9378_SDW_CH(WCD9378_DMIC2, WCD9378_DMIC_2_5_PORT, BIT(0), BIT(2)),
++	WCD9378_SDW_CH(WCD9378_DMIC3, WCD9378_DMIC_2_5_PORT, BIT(1), BIT(3)),
++	WCD9378_SDW_CH(WCD9378_DMIC4, WCD9378_DMIC_2_5_PORT, BIT(2), BIT(0)),
++	WCD9378_SDW_CH(WCD9378_DMIC5, WCD9378_DMIC_2_5_PORT, BIT(3), BIT(1)),
++};
++
++static struct wcd_sdw_ch_info wcd9378_sdw_rx_ch_info[] = {
++	WCD9378_SDW_CH(WCD9378_HPH_L, WCD9378_HPH_PORT, BIT(0), BIT(0)),
++	WCD9378_SDW_CH(WCD9378_HPH_R, WCD9378_HPH_PORT, BIT(1), BIT(1)),
++	WCD9378_SDW_CH(WCD9378_CLSH, WCD9378_CLSH_PORT, BIT(0), BIT(0)),
++	WCD9378_SDW_CH(WCD9378_COMP_L, WCD9378_COMP_PORT, BIT(0), BIT(0)),
++	WCD9378_SDW_CH(WCD9378_COMP_R, WCD9378_COMP_PORT, BIT(1), BIT(1)),
++	WCD9378_SDW_CH(WCD9378_LO, WCD9378_LO_PORT, BIT(0), BIT(0)),
++	WCD9378_SDW_CH(WCD9378_DSD_L, WCD9378_DSD_PORT, BIT(0), BIT(0)),
++	WCD9378_SDW_CH(WCD9378_DSD_R, WCD9378_DSD_PORT, BIT(1), BIT(1)),
++};
++
++static struct sdw_dpn_prop wcd9378_dpn_prop[WCD9378_MAX_SWR_PORTS] = {
++	{
++		.num = 1,
++		.type = SDW_DPN_SIMPLE,
++		.min_ch = 1,
++		.max_ch = 8,
++		.simple_ch_prep_sm = true,
++	}, {
++		.num = 2,
++		.type = SDW_DPN_SIMPLE,
++		.min_ch = 1,
++		.max_ch = 4,
++		.simple_ch_prep_sm = true,
++	}, {
++		.num = 3,
++		.type = SDW_DPN_SIMPLE,
++		.min_ch = 1,
++		.max_ch = 4,
++		.simple_ch_prep_sm = true,
++	}, {
++		.num = 4,
++		.type = SDW_DPN_SIMPLE,
++		.min_ch = 1,
++		.max_ch = 4,
++		.simple_ch_prep_sm = true,
++	}, {
++		.num = 5,
++		.type = SDW_DPN_SIMPLE,
++		.min_ch = 1,
++		.max_ch = 4,
++		.simple_ch_prep_sm = true,
++	}
++};
++
++int wcd9378_sdw_hw_params(struct wcd9378_sdw_priv *wcd,
++			  struct snd_pcm_substream *substream,
++			  struct snd_pcm_hw_params *params,
++			  struct snd_soc_dai *dai)
++{
++	struct sdw_port_config port_config[WCD9378_MAX_SWR_PORTS];
++	unsigned long ch_mask;
++	int i, j;
++
++	wcd->sconfig.ch_count = 1;
++	wcd->active_ports = 0;
++	for (i = 0; i < WCD9378_MAX_SWR_PORTS; i++) {
++		ch_mask = wcd->port_config[i].ch_mask;
++		if (!ch_mask)
++			continue;
++
++		for_each_set_bit(j, &ch_mask, 4)
++			wcd->sconfig.ch_count++;
++
++		port_config[wcd->active_ports] = wcd->port_config[i];
++		wcd->active_ports++;
++	}
++
++	wcd->sconfig.bps = 1;
++	wcd->sconfig.frame_rate = params_rate(params);
++	wcd->sconfig.direction = wcd->is_tx ? SDW_DATA_DIR_TX : SDW_DATA_DIR_RX;
++	wcd->sconfig.type = SDW_STREAM_PCM;
++
++	return sdw_stream_add_slave(wcd->sdev, &wcd->sconfig,
++				    &port_config[0], wcd->active_ports,
++				    wcd->sruntime);
++}
++EXPORT_SYMBOL_GPL(wcd9378_sdw_hw_params);
++
++/*
++ * Tell the codec the bus clock: base 19.2 MHz plus a scale (div) per bank.
++ * The downstream driver writes these raw SCP registers on every capture
++ * start; here the bus_config callback covers bank switches.
++ */
++static int wcd9378_bus_config(struct sdw_slave *slave,
++			      struct sdw_bus_params *params)
++{
++	u8 scale;
++
++	switch (params->curr_dr_freq) {
++	case 4800000:
++		scale = WCD9378_SWRS_CLK_SCALE_DIV4;
++		break;
++	case 9600000:
++	default:
++		scale = WCD9378_SWRS_CLK_SCALE_DIV2;
++		break;
++	}
++
++	sdw_write(slave, WCD9378_SWRS_SCP_HOST_CLK_DIV2_CTL(params->next_bank),
++		  0x01);
++	sdw_write(slave, WCD9378_SWRS_SCP_BASE_CLK,
++		  WCD9378_SWRS_BASE_CLK_19P2MHZ);
++	sdw_write(slave, WCD9378_SWRS_SCP_BUSCLK_SCALE_BANK0, scale);
++	sdw_write(slave, WCD9378_SWRS_SCP_BUSCLK_SCALE_BANK1, scale);
++
++	return 0;
++}
++
++static const struct sdw_slave_ops wcd9378_slave_ops = {
++	.update_status = wcd_update_status,
++	.bus_config = wcd9378_bus_config,
++};
++
++static const struct reg_default wcd9378_defaults[] = {
++	{ WCD9378_ANA_BIAS,			0x00 },
++	{ WCD9378_ANA_TX_CH1,			0x20 },
++	{ WCD9378_ANA_TX_CH2,			0x00 },
++	{ WCD9378_ANA_TX_CH3,			0x20 },
++	{ WCD9378_ANA_TX_CH3_HPF,		0x00 },
++	{ WCD9378_ANA_MICB2_RAMP,		0x00 },
++	{ WCD9378_BIAS_VBG_FINE_ADJ,		0x55 },
++	{ WCD9378_MBHC_CTL_SPARE_1,		0x02 },
++	{ WCD9378_MICB1_TEST_CTL_2,		0x00 },
++	{ WCD9378_MICB2_TEST_CTL_2,		0x00 },
++	{ WCD9378_MICB3_TEST_CTL_2,		0x80 },
++	{ WCD9378_TX_COM_TXFE_DIV_CTL,		0x22 },
++	{ WCD9378_SLEEP_CTL,			0x16 },
++	{ WCD9378_TX_NEW_CH12_MUX,		0x11 },
++	{ WCD9378_TX_NEW_CH34_MUX,		0x23 },
++	{ WCD9378_TOP_CLK_CFG,			0x00 },
++	{ WCD9378_CDC_ANA_TX_CLK_CTL,		0x0e },
++	{ WCD9378_CDC_AMIC_CTL,			0x07 },
++	{ WCD9378_PDM_WD_CTL0,			0x0f },
++	{ WCD9378_PDM_WD_CTL1,			0x0f },
++	{ WCD9378_PLATFORM_CTL,			0x01 },
++	{ WCD9378_SYS_USAGE_CTRL,		0x00 },
++	{ WCD9378_HPH_UP_T0,			0x02 },
++	{ WCD9378_HPH_UP_T9,			0x02 },
++	{ WCD9378_HPH_DN_T0,			0x05 },
++	{ WCD9378_MICB_REMAP_TABLE_VAL_3,	0x00 },
++	{ WCD9378_MICB_REMAP_TABLE_VAL_4,	0x00 },
++	{ WCD9378_MICB_REMAP_TABLE_VAL_5,	0x00 },
++	{ WCD9378_SM0_MB_SEL,			0x00 },
++	{ WCD9378_SM1_MB_SEL,			0x00 },
++	{ WCD9378_SM2_MB_SEL,			0x00 },
++	{ WCD9378_MB_PULLUP_EN,			0x00 },
++	{ WCD9378_SMP_AMP_FUNC_ACT,		0x00 },
++	{ WCD9378_CMT_GRP_MASK,			0x00 },
++	{ WCD9378_SMP_JACK_IT31_MICB,		0x00 },
++	{ WCD9378_SMP_JACK_IT31_USAGE,		0x03 },
++	{ WCD9378_SMP_JACK_PDE34_REQ_PS,	0x03 },
++	{ WCD9378_SMP_JACK_FUNC_ACT,		0x00 },
++	{ WCD9378_SMP_MIC_IT11_MICB(0),		0x00 },
++	{ WCD9378_SMP_MIC_IT11_USAGE(0),	0x03 },
++	{ WCD9378_SMP_MIC_PDE11_REQ_PS(0),	0x03 },
++	{ WCD9378_SMP_MIC_FUNC_ACT(0),		0x00 },
++	{ WCD9378_SMP_MIC_IT11_MICB(1),		0x00 },
++	{ WCD9378_SMP_MIC_IT11_USAGE(1),	0x03 },
++	{ WCD9378_SMP_MIC_PDE11_REQ_PS(1),	0x03 },
++	{ WCD9378_SMP_MIC_FUNC_ACT(1),		0x00 },
++	{ WCD9378_SMP_MIC_IT11_MICB(2),		0x00 },
++	{ WCD9378_SMP_MIC_IT11_USAGE(2),	0x03 },
++	{ WCD9378_SMP_MIC_PDE11_REQ_PS(2),	0x03 },
++	{ WCD9378_SMP_MIC_FUNC_ACT(2),		0x00 },
++};
++
++static bool wcd9378_rdwr_register(struct device *dev, unsigned int reg)
++{
++	switch (reg) {
++	case WCD9378_ANA_BIAS:
++	case WCD9378_ANA_TX_CH1:
++	case WCD9378_ANA_TX_CH2:
++	case WCD9378_ANA_TX_CH3:
++	case WCD9378_ANA_TX_CH3_HPF:
++	case WCD9378_ANA_MICB2_RAMP:
++	case WCD9378_BIAS_VBG_FINE_ADJ:
++	case WCD9378_MBHC_CTL_SPARE_1:
++	case WCD9378_MICB1_TEST_CTL_2:
++	case WCD9378_MICB2_TEST_CTL_2:
++	case WCD9378_MICB3_TEST_CTL_2:
