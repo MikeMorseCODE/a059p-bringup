@@ -2,7 +2,7 @@ name: A059P bring-up artifacts
 
 on:
   push:
-    branches: [main, "ci/**"]
+    branches: [main, "ci/**", "swarm/**"]
   pull_request:
   workflow_dispatch:
 
@@ -25,7 +25,8 @@ jobs:
       - name: Install host build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential make python3 gzip tar coreutils diffutils
+          sudo apt-get install -y build-essential make python3 gzip tar coreutils diffutils \
+            dosfstools mtools
 
       - name: Validate scripts and regression suite
         run: |
@@ -59,12 +60,12 @@ jobs:
           Source revision: ${GITHUB_SHA}
           Version: ${version}
 
-          This is a tested development-tooling/source bundle, NOT a bootable
-          Linux image, kernel image, initramfs, or root filesystem.
+          This bundle holds tooling and sources only. The bootable image is the
+          a059p-ram-boot-${GITHUB_SHA} artifact of the same run.
 
-          CI validates shell/Python tooling, regression tests, and APK packaging.
-          It does not compile a device kernel, build an aarch64 postmarketOS
-          rootfs, validate a phone DTB on hardware, or prove boot-to-userspace.
+          CI validates shell/Python tooling, regression tests, and APK packaging,
+          and builds a RAM-only boot.img. It does not build a rootfs, test on a
+          phone, or prove boot-to-userspace.
           See README.md and BRINGUP-TEST-PROCEDURE.md for current limitations.
           EOF
 
@@ -88,5 +89,75 @@ jobs:
         with:
           name: asteroids-port-tools-aport-${{ github.sha }}
           path: dist/apk/
+          if-no-files-found: error
+          retention-days: 30
+
+  ram-boot:
+    name: Build RAM-bootable boot.img
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out toolkit
+        uses: actions/checkout@v4
+        with:
+          path: toolkit
+
+      - name: Read the kernel base commit
+        id: base
+        run: echo "commit=$(cat toolkit/probe/BASE_COMMIT)" >> "$GITHUB_OUTPUT"
+
+      - name: Check out Milos kernel
+        uses: actions/checkout@v4
+        with:
+          repository: milos-mainline/linux
+          ref: ${{ steps.base.outputs.commit }}
+          path: kernel
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential cpio device-tree-compiler flex \
+            libelf-dev libssl-dev gcc-aarch64-linux-gnu clang lld llvm python3 gzip
+
+      # Only BusyBox comes from this image. pack-ram-check.sh pins its hash.
+      - name: Fetch the base image
+        run: |
+          curl -fsSL --retry 3 -o base.img \
+            https://github.com/qu33rl1nk/pmos-nothing-phone-3a/releases/download/v0.1/pmos-3a-boot.img
+
+      - name: Build and check boot.img
+        run: sh toolkit/scripts/build-ram-boot.sh kernel base.img ram-boot
+
+      - name: Check that damaged images are rejected
+        run: python3 toolkit/tests/ram-boot.py ram-boot/boot.img
+
+      - name: Add the runner and a build note
+        run: |
+          cp toolkit/scripts/ram-boot.py ram-boot/
+          {
+            echo "A059P RAM boot image, built from ${GITHUB_SHA}"
+            echo "Kernel: milos-mainline/linux $(cat toolkit/probe/BASE_COMMIT) plus:"
+            grep -v '^#' toolkit/probe/series
+            echo
+            echo "Built and checked in CI. Not booted on a phone by CI."
+            echo "RAM only: use ram-boot.py or 'fastboot boot boot.img'. Never flash it."
+          } > ram-boot/BUILD-STATUS.txt
+          cat ram-boot/SHA256SUMS | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload RAM boot image
+        uses: actions/upload-artifact@v4
+        with:
+          name: a059p-ram-boot-${{ github.sha }}
+          path: |
+            ram-boot/boot.img
+            ram-boot/Image
+            ram-boot/probe.dtb
+            ram-boot/kernel.config
+            ram-boot/modules/
+            ram-boot/SHA256SUMS
+            ram-boot/BUILD-STATUS.txt
+            ram-boot/ram-boot.py
           if-no-files-found: error
           retention-days: 30

@@ -1,7 +1,8 @@
 # Nothing Phone (3a) Pro (A059P) Linux bring-up toolkit
 #
 #   make check          syntax-check every script
-#   make test           run the regression suite against tests/expected
+#   make test           run the regression suite and the RAM boot tests
+#   make ram-boot       KERNEL=<milos checkout> BASE=<pmos-3a-boot.img> [OUT=dist/ram-boot]
 #   make update-goldens rewrite the goldens after an intended change
 #   make install        PREFIX=/usr/local by default, honours DESTDIR
 #   make dist           build dist/asteroids-port-<version>.tar.gz
@@ -20,7 +21,7 @@ SCRIPTS := $(wildcard scripts/*.sh)
 TOOLS := check-payload assemble-unixnu-payload build-initramfs inject-boot-dump \
 	diagnose-boot ufs-layout rootfs-plan
 
-.PHONY: all check test update-goldens install dist apk clean
+.PHONY: all check test ram-boot update-goldens install dist apk clean
 
 all: check
 
@@ -28,18 +29,27 @@ check:
 	@for f in $(SCRIPTS) tests/regress.sh; do \
 		sh -n "$$f" || { echo "syntax error: $$f"; exit 1; }; \
 	done
-	@$(PYTHON) -c "compile(open('scripts/cpio-tool.py').read(), 'cpio-tool.py', 'exec')"
+	@for f in scripts/*.py tests/*.py; do \
+		$(PYTHON) -c "import sys; compile(open(sys.argv[1]).read(), sys.argv[1], 'exec')" "$$f" || exit 1; \
+	done
 	@echo "check: all scripts parse"
 
 test: check
 	@sh tests/regress.sh
+	@$(PYTHON) tests/serial-ram.py
+	@$(PYTHON) tests/ram-boot.py
+
+OUT ?= dist/ram-boot
+ram-boot: check
+	@mkdir -p "$(dir $(OUT))"
+	@sh scripts/build-ram-boot.sh "$(KERNEL)" "$(BASE)" "$(OUT)"
 
 update-goldens:
 	@sh tests/regress.sh --update
 
 install:
 	@mkdir -p "$(SHARE)" "$(BINDIR)"
-	@cp -R scripts initramfs tests "$(SHARE)/"
+	@cp -R scripts initramfs probe tests "$(SHARE)/"
 	@cp README.md VERSION BRINGUP-TEST-PROCEDURE.md DEVICE-PACKAGE-CHECKLIST.md \
 		"$(SHARE)/"
 	@cp a059p-fixes.patch "0001-arm64-dts-qcom-milos-enable-ufs.patch" "$(SHARE)/"

@@ -83,7 +83,7 @@ else
 	case "$magic" in
 	7f454c46)
 		ok "ELF"
-		readelf -h "$work/k" 2>/dev/null | grep -q 'AArch64' && ok "aarch64" || bad "not aarch64"
+		[ "$(od -An -tx1 -j18 -N2 "$work/k" | tr -d ' ')" = b700 ] && ok "aarch64" || bad "not aarch64"
 		file "$work/k" 2>/dev/null | grep -qi 'EFI' && ok "EFI application" ||
 			note "no EFI metadata visible; confirm CONFIG_EFI_STUB=y"
 		;;
