@@ -32,8 +32,8 @@
 
 	chosen {
 		bootargs = "console=tty0 console=ttyMSM0,115200n8 loglevel=8 ignore_loglevel clk_ignore_unused pd_ignore_unused regulator_ignore_unused arm-smmu.disable_bypass=0 panic=0 rdinit=/init";
-		linux,initrd-start = <0x9 0x10000000>;
-		linux,initrd-end = <0x9 0x10000000>;
+		linux,initrd-start = <0x0 0xa7000000>;
+		linux,initrd-end = <0x0 0xa7000000>;
 		/* shimc.c copies ABL's own DTB here: read it at /proc/device-tree/chosen/abl-dtb */
 		abl-dtb = /incbin/("abl-placeholder.bin");
 	};

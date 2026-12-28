@@ -85,3 +85,16 @@ for the node to bind.
 
 Compile-time success is not link-up. The next test is a temporary boot with the
 firmware FDT and `pmos.debug-shell`, then `dmesg | grep -i ufs`.
+
+## Pro-specific facts
+
+- Panel is a Visionox RM69220 with DSC (540x8 slices, 30 bpp, inverted-DBV
+  backlight, ESD 0x9c). Mainline `panel-raydium-rm69220.c` has no matching
+  descriptor. The UFS probe uses the firmware framebuffer, so the panel is not
+  a probe dependency.
+- The stock map has two carve-outs that the upstream reserved list does not
+  describe: `oem_vm@f7c00000` (0x4c00000) and `trust_ui_vm@f3800000`
+  (0x4400000). The board patch now reserves both. Do not build a private DTB
+  without them.
+- Remoteproc firmware lives under `qcom/milos/nothing/asteroidspro/`.
+- The Pro panel reset is GPIO 12, not TLMM 102.

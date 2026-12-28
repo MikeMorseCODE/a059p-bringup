@@ -1,9 +1,35 @@
 --- a/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dts
 +++ b/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dts
-@@ -905,6 +905,38 @@
+@@ -95,7 +95,7 @@
+ 		regulator-boot-on;
+ 	};
+ 
+-	reserved-memory {
++reserved-memory {
+ 		#address-cells = <2>;
+ 		#size-cells = <2>;
+ 		ranges;
+@@ -905,6 +905,55 @@
  	status = "okay";
  };
  
++&{/reserved-memory} {
++		/*
++		 * Stock carve-outs inside the usable map that the upstream
++		 * reserved list does not describe. Without these Linux
++		 * allocates over firmware memory.
++		 */
++		trust_ui_vm_mem: trust-ui-vm@f3800000 {
++			reg = <0x0 0xf3800000 0x0 0x4400000>;
++			no-map;
++		};
++
++		oem_vm_mem: oem-vm@f7c00000 {
++			reg = <0x0 0xf7c00000 0x0 0x4c00000>;
++			no-map;
++		};
++	};
++
 +&ufs_mem_hc {
 +	/* GPIO167, ACTIVE_LOW, from the stock runtime DT. */
 +	reset-gpios = <&tlmm 167 GPIO_ACTIVE_LOW>;
