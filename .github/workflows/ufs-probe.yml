@@ -51,7 +51,7 @@ jobs:
 
       - name: Configure
         run: |
-          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 fp6_defconfig
+          cp toolkit/probe/config-milos.aarch64 out/.config
           make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 olddefconfig
           kernel/scripts/config --file out/.config \
             -e FB_SIMPLE -e DRM_SIMPLEDRM -e FRAMEBUFFER_CONSOLE -e VT -e VT_CONSOLE \
@@ -114,7 +114,12 @@ jobs:
             blkid || true
           } | tee -a $OUT
           [ -e /dev/pmsg0 ] && dmesg > /dev/pmsg0
-          echo "--- done, shell on GS0, poweroff in 300s ---" | tee -a $OUT
+          echo "--- done, shell on GS0 ---" | tee -a $OUT
+          if [ -e /dev/ttyGS0 ]; then
+            exec 0</dev/ttyGS0
+            exec 1>/dev/ttyGS0 2>&1
+            exec sh -i
+          fi
           sleep 300
           poweroff -f
           INIT
