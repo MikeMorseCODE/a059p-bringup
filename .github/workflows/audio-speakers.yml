@@ -14,7 +14,6 @@ concurrency:
 
 env:
   S: audio/speakers
-  KERNEL: ae506b2c9129a5a4462cb1afa08239c80dd36b81
   VERMAGIC: 7.2.0-gae506b2c9129-dirty SMP preempt mod_unload aarch64
   TOPOLOGY: 592149f12d1606ba905f4a70dfa4d436c3aac160
 
@@ -43,14 +42,14 @@ jobs:
       - name: Scripts
         run: |
           shellcheck -s dash -S warning $S/tools/stage.sh
-          python3 $S/tools/make_wavs.py wavs
+          python3 $S/tools/make_wavs.py dist
+          mv dsp-test.txt dist/
       - uses: actions/upload-artifact@v4
         with:
-          name: dsp-test
-          path: dsp-test.txt
+          name: part-dsp
+          path: dist
 
-  build:
-    needs: dsp
+  modules:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -69,8 +68,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential device-tree-compiler flex libelf-dev libssl-dev \
-            gcc-aarch64-linux-gnu python3 m4 alsa-utils kmod squashfs-tools zstd
+            bc bison build-essential flex libelf-dev libssl-dev gcc-aarch64-linux-gnu kmod
 
       # git apply and not git am: a commit would change the release string and with it the vermagic
       - name: Patch
@@ -120,8 +118,36 @@ jobs:
           done
           python3 toolkit/$S/ci/check_symbols.py Image kernel dist/*.ko
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-modules
+          path: dist
+          if-no-files-found: error
+
+  devicetree:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: toolkit
+      - uses: actions/checkout@v4
+        with:
+          repository: milos-mainline/linux
+          ref: ae506b2c9129a5a4462cb1afa08239c80dd36b81
+          path: kernel
+          fetch-depth: 1
+          sparse-checkout: |
+            arch/arm64/boot/dts
+            include
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends device-tree-compiler
+      - name: Patch
+        run: |
+          git -C kernel apply --include='arch/arm64/boot/dts/*' --include='include/*' \
+            "$PWD/toolkit/probe/nura-frogger-milos-7.2.patch"
       - name: Device tree
         run: |
+          mkdir dist
           P=(cpp -nostdinc -undef -D__DTS__ -x assembler-with-cpp -I kernel/include
              -I kernel/arch/arm64/boot/dts/qcom -I kernel/arch/arm64/boot/dts)
           for o in a059p-amp-bus a059p-speakers; do
@@ -140,10 +166,23 @@ jobs:
           [ "$(fdtget all.dtb $I2C/amplifier@34 compatible)" = nothing,a059p-tfa9873 ]
           [ "$(fdtget all.dtb $I2C/amplifier@35 compatible)" = nothing,a059p-tfa9873 ]
           [ "$(fdtget all.dtb /sound compatible)" = nothing,asteroids-pro-sndcard ]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-devicetree
+          path: dist
+          if-no-files-found: error
 
+  topology:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: toolkit
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends m4 alsa-utils
       - name: Topology
         run: |
-          mkdir tp
+          mkdir tp dist
           curl -fsSL "https://codeload.github.com/linux-msm/audioreach-topology/tar.gz/$TOPOLOGY" |
             tar xz -C tp --strip-components=1
           m4 -I toolkit/$S/topology -I tp toolkit/$S/topology/Nothing-Phone-3a-Pro.m4 > pro.conf
@@ -153,10 +192,27 @@ jobs:
           alsatplg -d dist/Nothing-Phone-3a-Pro-tplg.bin -o decoded.conf
           if grep -i volume decoded.conf; then exit 1; fi
           test -s dist/Nothing-Phone-3a-Pro-tplg.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-topology
+          path: dist
+          if-no-files-found: error
 
-      - name: Upload
-        run: |
-          python3 toolkit/$S/tools/make_wavs.py dist
+  # one directory for the phone, only if everything above passed
+  bundle:
+    needs: [dsp, modules, devicetree, topology]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: toolkit
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: dist
+          merge-multiple: true
+      - run: |
           cp toolkit/$S/tools/stage.sh toolkit/$S/TEST-PLAN.md dist/
           cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
       - uses: actions/upload-artifact@v4

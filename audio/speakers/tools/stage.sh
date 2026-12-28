@@ -62,6 +62,7 @@ off() {
 	for m in snd_soc_sc8280xp snd_soc_a059p_tfa9873; do
 		! loaded $m || rmmod $m || die "$m is in use: close the application"
 	done
+	# shellcheck disable=SC2046  # a list of process numbers
 	[ ! -f "$FROZEN" ] || { kill -CONT $(cat "$FROZEN") 2>/dev/null; rm -f "$FROZEN"; }
 	return 0
 }
