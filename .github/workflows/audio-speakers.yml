@@ -85,7 +85,7 @@ jobs:
           mkdir -p out
           cp toolkit/probe/config-release.aarch64 out/.config
           $MK olddefconfig
-          for s in SND_SOC_QDSP6_APM_DAI SND_SOC_QDSP6_APM_LPASS_DAI SND_SOC_SC8280XP; do
+          for s in SND_SOC_QDSP6_APM SND_SOC_QDSP6_APM_DAI SND_SOC_QDSP6_APM_LPASS_DAI SND_SOC_SC8280XP; do
             grep -x "CONFIG_$s=m" out/.config
           done
 
@@ -93,16 +93,17 @@ jobs:
         run: |
           export KBUILD_MODPOST_WARN=1
           Q=sound/soc/qcom
+          # snd-q6apm.ko carries the upstream DSP shared memory unmap backports (patches 0010-0012)
           # -k and both builds in any case: show every error at once
-          $MK -k -j"$(nproc)" $Q/qdsp6/q6apm-dai.ko $Q/qdsp6/q6apm-lpass-dais.ko $Q/snd-soc-sc8280xp.ko \
-            2>&1 | tee build.log || bad=1
+          $MK -k -j"$(nproc)" $Q/qdsp6/snd-q6apm.ko $Q/qdsp6/q6apm-dai.ko $Q/qdsp6/q6apm-lpass-dais.ko \
+            $Q/snd-soc-sc8280xp.ko 2>&1 | tee build.log || bad=1
           $MK -j"$(nproc)" M="$PWD/toolkit/$S/kernel/modules" W=1 -k modules 2>&1 | tee -a build.log || bad=1
           # warnings in the files of this branch are errors
-          if grep -E '(q6apm-dai|q6apm-lpass-dais|sc8280xp|spkprot[a-z_]*|a059p[a-z0-9-]*)\.[ch]:[0-9]+:[0-9]+: (warning|error)' build.log; then bad=1; fi
+          if grep -E '(q6apm[a-z-]*|sc8280xp|spkprot[a-z_]*|a059p[a-z0-9-]*)\.[ch]:[0-9]+:[0-9]+: (warning|error)' build.log; then bad=1; fi
           [ -z "${bad:-}" ]
           mkdir dist
-          cp out/$Q/qdsp6/q6apm-dai.ko out/$Q/qdsp6/q6apm-lpass-dais.ko out/$Q/snd-soc-sc8280xp.ko \
-            toolkit/$S/kernel/modules/*.ko dist/
+          cp out/$Q/qdsp6/snd-q6apm.ko out/$Q/qdsp6/q6apm-dai.ko out/$Q/qdsp6/q6apm-lpass-dais.ko \
+            out/$Q/snd-soc-sc8280xp.ko toolkit/$S/kernel/modules/*.ko dist/
           aarch64-linux-gnu-strip --strip-debug dist/*.ko
 
       - name: Fetch the released system the modules are for

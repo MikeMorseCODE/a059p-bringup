@@ -47,10 +47,11 @@ if len(image) < 5000:
     sys.exit('export table not found')
 src = pathlib.Path(sys.argv[2])
 mods = sys.argv[3:]
-# modules of the release that stay as they are
+# modules of the release that stay as they are; snd-q6apm.ko is built here (q6apm.c,
+# audioreach.c and topology.c), so its exports come from the modules themselves
 STOCK = ['sound/soc/qcom/qdsp6/' + f for f in
-         ('q6apm.c', 'audioreach.c', 'topology.c', 'q6dsp-common.c', 'q6dsp-lpass-ports.c',
-          'q6dsp-lpass-clocks.c', 'q6prm.c')] + ['sound/soc/qcom/common.c', 'sound/soc/qcom/sdw.c']
+         ('q6dsp-common.c', 'q6dsp-lpass-ports.c', 'q6dsp-lpass-clocks.c', 'q6prm.c')] + \
+        ['sound/soc/qcom/common.c', 'sound/soc/qcom/sdw.c']
 
 
 def nm(m, *opt):

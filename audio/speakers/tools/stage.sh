@@ -14,6 +14,7 @@ set -u
 cd "$(dirname "$0")" || exit 1
 LOG=/tmp/a059p-speakers.log
 OKB=/run/a059p-speakers.b2-ok
+Q6APM=/run/a059p-speakers.q6apm
 FROZEN=/run/a059p-speakers.frozen
 SWITCH='PRIMARY_MI2S_RX Audio Mixer MultiMedia1'
 
@@ -65,6 +66,21 @@ off() {
 	# shellcheck disable=SC2046  # a list of process numbers
 	[ ! -f "$FROZEN" ] || { kill -CONT $(cat "$FROZEN") 2>/dev/null; rm -f "$FROZEN"; }
 	return 0
+}
+
+# The artifact's snd-q6apm has the DSP shared memory unmap backports (patches 0010-0012). The stock
+# one leaks the mapping when the sound card is removed, and then the card cannot be mapped again.
+# Loaded once per boot, before q6prm: modprobe would pull the stock snd_q6apm in.
+ensure_q6apm() {
+	if [ -e "$Q6APM" ] && loaded snd_q6apm; then
+		return 0
+	fi
+	# q6prm uses snd-q6apm, so it goes first; q6prm_clocks uses q6prm
+	for m in q6apm_dai q6apm_lpass_dais q6prm_clocks q6prm snd_q6apm; do
+		! loaded $m || rmmod $m || die "$m is in use: close the application, or reboot"
+	done
+	insmod ./snd-q6apm.ko || die "snd-q6apm"
+	: > "$Q6APM"
 }
 
 load() { # allow_start
@@ -121,7 +137,8 @@ stage_b() {
 	if ! loaded snd_soc_a059p_tfa9873; then
 		card >/dev/null && die "a sound card exists already"
 		ls -d /proc/device-tree/sound >/dev/null 2>&1 || overlay 1
-		for m in snd_q6apm q6prm q6prm_clocks snd_soc_qcom_common snd_soc_qcom_sdw; do
+		ensure_q6apm
+		for m in q6prm q6prm_clocks snd_soc_qcom_common snd_soc_qcom_sdw; do
 			modprobe $m || die "no $m"
 		done
 		# the stock ones have no protection, and they have not seen the bit clock of the overlay

@@ -63,13 +63,17 @@ Phone (1). The estimate behind them assumes the worst case of 15 V at full scale
 | `dsp/`, `tests/` | protection maths in integers, one header for kernel and tests |
 | `kernel/patches/0001`–`0007` | upstream commits (`milos-7.2.y-wip-audio-speaker-only`) and the reverts they need |
 | `kernel/patches/0008`, `0009` | card entry for the Pro; protection in `q6apm-dai` |
+| `kernel/patches/0010`–`0012` | upstream backports for `q6apm`: release the DSP buffer mapping before the topology goes away |
 | `kernel/modules/` | amplifier driver, overlay loader |
 | `dts/`, `topology/` | two overlays (bus only; amplifiers and card), one-stream topology |
 | `tools/`, `ci/` | test stages, test signals, module checks |
 
-The release's `snd-q6apm.ko` is not the plain build: the reference port added vendor module loading to it
-(its patch 0003). That patch appends one field to `struct q6apm`, which nothing here looks into, so the
-shared structures should match. CI checks symbol names, not structure layouts.
+`snd-q6apm.ko` is built here from the same tree, with three upstream backports (patches `0010`–`0012`).
+Without them the first sound card reload fails: on unbind the ADSP keeps the old shared memory mapping,
+so the next card load cannot map its buffer again (`0x0100100d` times out, `0x0100100c` returns error 1).
+Stage C reloads the card, so it needs this. `stage.sh` loads the artifact's `snd-q6apm.ko` before
+`q6prm`, once per boot. The release's copy has vendor module loading added by the reference port (its
+patch 0003), which nothing here uses.
 
 Modules go with exactly `7.2.0-gae506b2c9129-dirty`. The patches change the source but not the release
 string, which is why CI uses `git apply` and never commits.
@@ -82,8 +86,8 @@ starts at prepare. The reference port (`qcom,milos-sndcard`) keeps the clock on 
 Not taken, with reasons:
 
 - `822f34b650`: this kernel installs the APR callback after probe, so the race it fixes cannot occur.
-- `394e1d6c5e`, `f278b3c5c6` (payload sizes): they are in `snd-q6apm.ko`, which stays stock here. Replacing it
-  means unloading the clock provider too. Take them if stage B2 shows that the ADSP rejects the media format.
+- `394e1d6c5e`, `f278b3c5c6` (payload sizes): not needed for the silence test; take them if stage B2 shows
+  that the ADSP rejects the media format.
 - AW88261 and Fairphone 6 device tree: other amplifiers.
 - No TFA9873 driver was found upstream. The vendor driver has a profile and register interface for user space.
 
@@ -92,8 +96,8 @@ Not taken, with reasons:
 - One sound card has one device tree node, so both have to share it. Build `a059p-speakers.dtso` with
   `-DA059P_CAPTURE_LINKS='"file.dtsi"'` to add dai-links.
 - Topology: put `a059p-capture.m4` on the m4 path. Free numbers are in `Nothing-Phone-3a-Pro.m4`.
-- `q6apm-dai`, `q6apm-lpass-dais` and `snd-soc-sc8280xp` are shared: use the ones built here. Capture in
-  `q6apm-dai` keeps its own path; patch 0007 changes when capture graphs start as well.
+- `snd-q6apm`, `q6apm-dai`, `q6apm-lpass-dais` and `snd-soc-sc8280xp` are shared: use the ones built
+  here. Capture in `q6apm-dai` keeps its own path; patch 0007 changes when capture graphs start as well.
 
 ## Guesses, to be confirmed on the phone
 

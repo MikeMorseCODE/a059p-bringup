@@ -36,9 +36,10 @@ Send the log. Revision 0b73 has been read on a Phone (3a) only, not on a Pro.
 sudo ./stage.sh b
 ```
 
-Loads the protected `q6apm-dai`, the amplifier driver with `allow_start=0`, and the sound card. The
-driver releases each reset for 10 ms, reads the revision, asserts reset again. Audio servers are stopped
-(SIGSTOP) so that they do not open the new card.
+Loads the artifact's `snd-q6apm` (with the DSP shared memory unmap backports), the protected
+`q6apm-dai`, the amplifier driver with `allow_start=0`, and the sound card. The driver releases each
+reset for 10 ms, reads the revision, asserts reset again. Audio servers are stopped (SIGSTOP) so that
+they do not open the new card.
 
 - Pass: card `Nothing-Phone-3a-Pro`; both amplifiers `state reset`, `allow_start 0`; `adsp_gain_q13 2057`.
 - **Stop** on any other state, any noise from the speakers, kernel warnings, or a warm phone.
@@ -65,6 +66,9 @@ amplifier. May I play it?"* Only after a yes:
 ```
 sudo ./stage.sh c left --user-approved-this-tone
 ```
+
+This reloads the sound card. `snd-q6apm.ko` from the artifact makes the ADSP release the old buffer
+mapping first, so the reload works.
 
 Expected level: at most 12 mV peak at the coil if the amplifier turned full scale into 15 V (assumed
 worst case), below 0.02 mW into 4 ohm. **It may well be inaudible; hold an ear at some distance in a
