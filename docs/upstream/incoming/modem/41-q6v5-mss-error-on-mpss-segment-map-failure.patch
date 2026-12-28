@@ -1,0 +1,206 @@
+From patchwork Tue Dec  1 06:00:41 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Gopikrishna Garmidi
+ <gopikrishna.garmidi@oss.qualcomm.com>
+X-Patchwork-Id: 15040442
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.remote-ip=205.220.168.131
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1796104850;
+	b=Jk3Y/I/0ftCZ1FFrWIinhCYHNH35mWqinhUn/QybGbY2IT4skECxlAmO1XkCuU6cwccW
+	 OS/wNRFLhuHbHCEEH+1kA/0FO8Bnvnw7HybM+VIVMv4klhBOhMxV975Rmvsz13V8P1hAU
+	 4UyFXbP3ZLR8I+TkSP6wtOL1RLB3ZI75UUfVR5RViORJMwbt8AInwESG7U0pRgmXUKvAP
+	 66MkwOGarQwZVjZT0XtV37iV7xZq3h4zAjkJ2h8bw4u8A1NiQiIxo6Z27Dp8idLctEKgn
+	 Sv+H318LohRfvrSP/VnnL5HW28kQwVJpnt1YI26vbe5tzPBnpbt8p2gB3GUgzEE8Hig==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1796104850;
+	h=DMARC-Filter:Received:DKIM-Signature:Received:Received:
+	 DKIM-Signature:X-Google-DKIM-Signature:X-Forwarded-Encrypted:
+	 X-Gm-Message-State:X-Gm-Gg:X-Received:X-Received:Received:From:To:Cc:
+	 Subject:Date:Message-Id:X-Mailer:MIME-Version:
+	 Content-Transfer-Encoding:X-Proofpoint-Spam-Details-Enc:
+	 X-Proofpoint-Spam-Info:X-Authority-Analysis:X-Proofpoint-ORIG-GUID:
+	 X-Proofpoint-GUID:X-Proofpoint-Virus-Version:
+	 X-Proofpoint-Spam-Details;
+	bh=0Di3vnzPIcRuTIanBTW5P417OWyqL1tRCD5c4GlCVwY=;
+	b=dP5uySy4+tjyP7FsMMKwnvQ21sbzlybCeHSrrbAwKFYLfVWYeGlTcBRqtsadEgYbZ2X2
+	 GqHuRvNhuOPGB9fN/GVpqX2jVsuxY63xyrXZGuvHhijgT3nBs5CYOIVRwBrIupd/hg23Z
+	 4xRPBJOEVY9aEgZBdwKMd4lX1VoeJthGa/eQu0r6aZWz34gmIk8w/j0qOlPME6FL+Ryxq
+	 ZH+5DLcSs7Tggq1m91li2dLvq76RAzRqGNWH6u59nqhoMZ7i6K0GhaLKJZDUVfLJEpu+f
+	 gVzHeqrNrbMuJg6x4UWNR6DLjlnUzgItB11k8gCSNXs/dTAPlgH3HNuZKdd0Y2ooNxw==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+	dmarc=pass header.from=oss.qualcomm.com;
+	spf=pass smtp.mailfrom=oss.qualcomm.com;
+	dkim=pass header.d=qualcomm.com header.i=@qualcomm.com header.a=rsa-sha256
+ header.s=qcppdkim1 header.b=FH6flTy7;
+	dkim=pass header.d=oss.qualcomm.com header.i=@oss.qualcomm.com
+ header.a=rsa-sha256 header.s=google header.b=KAIxAc0P;
+	arc=none smtp.remote-ip=205.220.168.131
+Received: from mx0a-0031df01.pphosted.com (mx0a-0031df01.pphosted.com
+ [205.220.168.131])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id C9FCC606A329
+	for <linux-arm-msm@vger.kernel.org>; Tue,  1 Dec 2026 06:00:49 +0000 (UTC)
+DMARC-Filter: OpenDMARC Filter v1.4.2 smtp.subspace.kernel.org C9FCC606A329
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=oss.qualcomm.com
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=oss.qualcomm.com
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=qualcomm.com header.i=@qualcomm.com
+ header.a=rsa-sha256 header.s=qcppdkim1 header.b=FH6flTy7;
+	dkim=pass (2048-bit key) header.d=oss.qualcomm.com header.i=@oss.qualcomm.com
+ header.a=rsa-sha256 header.s=google header.b=KAIxAc0P
+Received: from pps.filterd (m0279862.ppops.net [127.0.0.1])
+	by mx0a-0031df01.pphosted.com (8.18.1.11/8.18.1.11) with ESMTP id
+ 6B13xlg04156949
+	for <linux-arm-msm@vger.kernel.org>; Tue, 1 Dec 2026 06:00:49 GMT
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=qualcomm.com; h=
+	cc:content-transfer-encoding:date:from:message-id:mime-version
+	:subject:to; s=qcppdkim1; bh=0Di3vnzPIcRuTIanBTW5P417OWyqL1tRCD5
+	c4GlCVwY=; b=FH6flTy7dOThbMQ5iuV1hT3mS57akuYI3DCvEEehFZKKqzm7GtY
+	wT19ZIgzHLjuBFlHJc48cdB8n8DadCDRsnxJMfZOIGkvSM6f/2e9hyFts8Tbgw93
+	N/xS/1XaLKxDtDPac4RZS9TmBlIpIeBSxaUxfTAV1pc0Jq5gRJPlIDa4kxhv9TOy
+	id8ODN18TqRPvX4My9mwMdKx9vDlPa0wist2IYLFuvm6L4I+EyjsjCUb8SeUaQIW
+	UWAAYu9AA5IAYYVS0zEK0LJyI7gg8zR0BbaHQwDRWxvyjacVmy82DYhnSf75vPuN
+	BUk4dxv9N/H5+5XFapF0xw0VKfZprJMmfIw==
+Received: from mail-ot1-f71.google.com (mail-ot1-f71.google.com
+ [209.85.210.71])
+	by mx0a-0031df01.pphosted.com (PPS) with ESMTPS id 4j9pts0cqv-1
+	(version=TLSv1.3 cipher=TLS_AES_128_GCM_SHA256 bits=128 verify=NOT)
+	for <linux-arm-msm@vger.kernel.org>; Tue, 01 Dec 2026 06:00:48 +0000 (GMT)
+Received: by mail-ot1-f71.google.com with SMTP id
+ 46e09a7af769-8638cec661bso2538596a34.3
+        for <linux-arm-msm@vger.kernel.org>;
+ Mon, 30 Nov 2026 22:00:48 -0800 (PST)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=oss.qualcomm.com; s=google; t=1796104847; x=1796709647;
+ darn=vger.kernel.org;
+        h=content-transfer-encoding:mime-version:message-id:date:subject:cc
+         :to:from:from:to:cc:subject:date:message-id:reply-to:content-type;
+        bh=0Di3vnzPIcRuTIanBTW5P417OWyqL1tRCD5c4GlCVwY=;
+        b=KAIxAc0PItjg3ZkaktTlnote59ENxExEhslt7o9FsfGR4MTyJ2Aw36EYZsRW1+ePny
+         i05cyx8xK2wsmR5gB0o7xARRpjM9tCuOvtDxpu40BQCExFETbRy7O/CAbJbkgrb8De/9
+         D3tLEWXSXyMSb1IabUdg3BLiXKMmWacQ9B3UFxkz837jsYaqeIikdYW5A2EnLO+N0Wl1
+         o2ehRnrpRJ71FnNF9NlWFWV3I6ODzU+N0bM+xgi83a59GiQvbMNayKLYnlzhiKxbsBSh
+         /aDMmukksUSxTDzYMEJLi2W4X7TVkB5dyHu2nzT3K1P1O4CsVqh82Qh0nGXCMI/eBmj9
+         RuGg==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20260707; t=1796104847; x=1796709647;
+        h=content-transfer-encoding:mime-version:message-id:date:subject:cc
+         :to:from:x-gm-gg:x-gm-message-state:from:to:cc:subject:date
+         :message-id:reply-to:content-type;
+        bh=0Di3vnzPIcRuTIanBTW5P417OWyqL1tRCD5c4GlCVwY=;
+        b=2flO71pkDATtM4tw6zmslX9iXUuzD48W3X1R1XL7oe8M85MjojmCFfX0DkrVLPjd6V
+         inur6RNx594zzu1ABpPKfTpPqdbRb+QsjJUFduLSa7/20UHgAL81CPBfzq2IW38+nT9I
+         GPHZeEivGNjK8fTcbogKMq/vrHvpf6T65ha2MvgReaMJqe8GCgOe4aqOdwnRdqTCL+hK
+         WdB9C9sw9iHy9vbwaL9sdY9APQTHJkvCnbSHhDwL5vR5zz706quc6b1Tf+inno8PuDn5
+         YbxM/c4Wgf8sMXl3lWMyTsvELmmYeq8RT8Nc0Z26B/PMpc0ZQ/b8MCC83vuW+jM5Il+2
+         aF8w==
+X-Forwarded-Encrypted: i=1;
+ AL+hErGeZ2Sw4ufydigHOKOlItv6rTCo0/pvLhnhKMHJPmYvpc2wupLU0dUrOw17o7/GV0xLO4zsR2WzbvRwccWB@vger.kernel.org
+X-Gm-Message-State: APuU4Z9/u3dUMX63FRxH8IGLxsAE4mKh3/eLAZMyCRuXup1XAINfsYjq
+	XPqwowPxHg1ZdRFFW5j2w66Cei/OFgYFWM0nz01rkrPyOEQIlrdszx4ma22xm9Mjvv59Ew8i3kw
+	em4o+/X/x/BkjnriIcnV8tDUvGSjZAqhTSuEHqBLuZZdoIRs1MMMVT0A+3MN12AbP1A8V
+X-Gm-Gg: AZFdTZc4M672/DHy4AqOTdH/1fmG5WvojSXecuBCssCKu5lD9Ww0L9VjSyOoHtrkT1n
+	pwG10Aoj0zLsVIbs1YyQzyYqOzqAye61xxMLhbIUoZLbLTAQvgDEfciO2k6m4aFUcUoJYExlhm1
+	q2+xbcmR3eXcfJYzNCb5SqoudkfFbnehIva076tosjZku6MRzkLyOpTtixsMpL6OAwoBS42LqJ3
+	dgHQfeqtOG60IJNYAEw86slWplyENvQZ5fu0LnYucdJA0cIIPAzdSVcVV9MghrGI1Imm9TkfaOy
+	3BcOtWPZaXubzpglAYl1E6ozqVIDK/ZcumHf3Dyr6u/ABYxh2kLhGxOCRlXAPQAPwhfs3E/50n+
+	bSrkZq94Aegcs669WbYNcbVORke/tgZgd+MOimP9izF/gSQrDLG/HrdMuag2QGz+mlHaBMkJ3CU
+	Yw4QBGSkGuguaBtZnVV/4ya20Cd2gO01iVlzY8Qg==
+X-Received: by 2002:a05:6830:2e13:b0:822:95ff:43f3 with SMTP id
+ 46e09a7af769-863157b02famr46017827a34.24.1796104846590;
+        Mon, 30 Nov 2026 22:00:46 -0800 (PST)
+X-Received: by 2002:a05:6830:2e13:b0:822:95ff:43f3 with SMTP id
+ 46e09a7af769-863157b02famr46017786a34.24.1796104846071;
+        Mon, 30 Nov 2026 22:00:46 -0800 (PST)
+Received: from hu-ggarmidi-lv.qualcomm.com (Global_NAT1.qualcomm.com.
+ [129.46.96.20])
+        by smtp.gmail.com with ESMTPSA id
+ 46e09a7af769-863168f6d9asm26783079a34.17.2026.11.30.22.00.44
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Mon, 30 Nov 2026 22:00:45 -0800 (PST)
+From: Gopikrishna Garmidi <gopikrishna.garmidi@oss.qualcomm.com>
+To: andersson@kernel.org, mathieu.poirier@linaro.org,
+        konrad.dybcio@oss.qualcomm.com, dmitry.baryshkov@oss.qualcomm.com
+Cc: srini@kernel.org, sibi.sankar@oss.qualcomm.com,
+        linux-arm-msm@vger.kernel.org, linux-remoteproc@vger.kernel.org,
+        Gopikrishna Garmidi <gopikrishna.garmidi@oss.qualcomm.com>
+Subject: [PATCH] remoteproc: qcom_q6v5_mss: Return an error when mapping an
+ MPSS segment fails
+Date: Mon, 30 Nov 2026 22:00:41 -0800
+Message-Id: <20261201060041.1519883-1-gopikrishna.garmidi@oss.qualcomm.com>
+X-Mailer: git-send-email 2.34.1
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Post: <mailto:linux-arm-msm@vger.kernel.org>
+List-Help: <mailto:linux-arm-msm+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-arm-msm+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+X-Proofpoint-Spam-Details-Enc: AW1haW4tMjYxMjAxMDAyMyBTYWx0ZWRfX/fXT97ES9bws
+ LyrVDi6twk3NrXgCjMWTHFKpNie0PGGT3hiwHy1d1yAaiRi6IBWDUSrvyoNAaBbGApAn2bJK+L5
+ nsRimYVflSy1HMFNe6GJXnWlFTCNr6mkoJ1AFiV8YRtS1LkRhsFljDjXqrd5LK/W4uX6fmnJhqU
+ 6kMo58vEzog5V+qLTEoc4ubM14klJSzouE1w9JiYtL+R7Yuw5Zh3Flyw44CiQGPt4nJDFt9fCcY
+ PYDgVGl0Rsns32/5nKBhW7RRX5yHhSy7ogVAOUOVszWrpPrAJj2y/bFk4VRc3owA4XThlTEj9HH
+ fc1FKBQhFAbZa7PGRqCnozw+q4oajh5yJ5QeKNMy0R3mjQ4HMcExsCi1ga0thL3TKE/1eceRrU1
+ ODYvCwiinbGeJtQ8hC2/yYDh0QqPm4haiwYTZVrY8FO3vDz33omJISYaULHS5Rejrw0bGo7NB+7
+ ysJo5fERw4jV6GBs3Bg==
+X-Proofpoint-Spam-Info: AW1haW4tMjYxMjAxMDAyMyBTYWx0ZWRfXyJAxOQwG72m6
+ irU3C9tDsVJdR4M+gt8Ihzk/NV7MsV1RXcYpM4Uzsu8glECHajEMwT4dolmNM6PfEOaVP3pSOFv
+ eFZVhZCgqCVQ1qOvg+5NxSnIlvGI7DY=
+X-Authority-Analysis: v=2.4 cv=Cqoq4X4D c=1 sm=1 tr=0 ts=6b0e6290 cx=c_pps
+ a=OI0sxtj7PyCX9F1bxD/puw==:117 a=ouPCqIW2jiPt+lZRy3xVPw==:17
+ a=pUM-KoujPXoA:10 a=s4-Qcg_JpJYA:10 a=VkNPw1HP01LnGYTKEx00:22
+ a=u7WPNUs3qKkmUXheDGA7:22 a=_K5XuSEh1TEqbUxoQ0s3:22 a=EUspDBNiAAAA:8
+ a=2F5eBJr1lg-XPoOZaJsA:9 a=Z1Yy7GAxqfX1iEi80vsk:22
+X-Proofpoint-ORIG-GUID: JN1bkdNsTdVEO00F6M1p9gR1XeV_SyEj
+X-Proofpoint-GUID: JN1bkdNsTdVEO00F6M1p9gR1XeV_SyEj
+X-Proofpoint-Virus-Version: vendor=baseguard
+ engine=ICAP:2.0.293,Aquarius:18.0.1176,Hydra:6.1.138,FMLib:17.12.100.49
+ definitions=2026-12-01_01,2026-11-30_01,2025-10-01_01
+X-Proofpoint-Spam-Details: rule=outbound_notspam policy=outbound score=0
+ phishscore=0 adultscore=0 priorityscore=1501 suspectscore=0 malwarescore=0
+ spamscore=0 lowpriorityscore=0 impostorscore=0 bulkscore=0 clxscore=1015
+ classifier=typeunknown authscore=0 authtc= authcc= route=outbound adjust=0
+ reason=mlx scancount=1 engine=8.22.0-2611040001 definitions=main-2612010023
+
+If memremap() fails in q6v5_mpss_load(), the error path jumps to
+release_firmware without setting ret. At that point ret still holds 0
+from the earlier memory ownership transfer, or a non-negative status
+read back from the previous segment, and the function returns
+"ret < 0 ? ret : 0", which is 0.
+
+The caller then treats the load as successful and waits for the modem to
+start, which can't happen because the image was never authenticated, and
+fails only after the start timeout.
+
+Return -ENOMEM so the failure is reported right away.
+
+Fixes: 051fb70fd4ea ("remoteproc: qcom: Driver for the self-authenticating Hexagon v5")
+Signed-off-by: Gopikrishna Garmidi <gopikrishna.garmidi@oss.qualcomm.com>
+Reviewed-by: Konrad Dybcio <konrad.dybcio@oss.qualcomm.com>
+---
+ drivers/remoteproc/qcom_q6v5_mss.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/remoteproc/qcom_q6v5_mss.c b/drivers/remoteproc/qcom_q6v5_mss.c
+index dd052a62b858..f6cd6cb688c6 100644
+--- a/drivers/remoteproc/qcom_q6v5_mss.c
++++ b/drivers/remoteproc/qcom_q6v5_mss.c
+@@ -1539,6 +1539,7 @@ static int q6v5_mpss_load(struct q6v5 *qproc)
+ 			dev_err(qproc->dev,
+ 				"unable to map memory region: %pa+%zx-%x\n",
+ 				&qproc->mpss_phys, offset, phdr->p_memsz);
++			ret = -ENOMEM;
+ 			goto release_firmware;
+ 		}
+ 

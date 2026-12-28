@@ -1,0 +1,55 @@
+From 83d638076dde5273c8307fee05d233e9eae3de73 Mon Sep 17 00:00:00 2001
+From: Achill Gilgenast <achill@achill.org>
+Date: Fri, 28 Nov 2025 16:38:15 +0100
+Subject: [PATCH] Add systemd service file
+
+Copied from pmaports: https://gitlab.postmarketos.org/postmarketOS/pmaports/-/blob/master/extra-repos/systemd/systemd-services/system-q6voiced.service
+
+See https://gitlab.postmarketos.org/postmarketOS/pmaports/-/work_items/4099
+
+Part-of: https://gitlab.postmarketos.org/postmarketOS/q6voiced/-/merge_requests/7
+---
+ meson.build         |  6 ++++++
+ q6voiced.service.in | 16 ++++++++++++++++
+ 2 files changed, 22 insertions(+)
+ create mode 100644 q6voiced.service.in
+
+diff --git a/meson.build b/meson.build
+index 3a02e8a..1c1d2b4 100644
+--- a/meson.build
++++ b/meson.build
+@@ -8,3 +8,9 @@ executable('q6voiced',
+            'q6voiced.c',
+            dependencies: [dbus, alsa],
+            install: true)
++
++configure_file(input: 'q6voiced.service.in',
++               output: 'q6voiced.service',
++               configuration: { 'bindir': get_option('prefix') / get_option('bindir') },
++               install: true,
++               install_dir: get_option('prefix') / 'lib' / 'systemd' / 'system')
+diff --git a/q6voiced.service.in b/q6voiced.service.in
+new file mode 100644
+index 0000000..7ae2d3e
+--- /dev/null
++++ b/q6voiced.service.in
+@@ -0,0 +1,16 @@
++[Unit]
++Description=q6voice call audio routing
++Requires=dbus.service
++ConditionPathExists=/etc/conf.d/q6voiced
++
++[Service]
++EnvironmentFile=/etc/conf.d/q6voiced
++ExecStart=@bindir@/q6voiced hw:${q6voice_card},${q6voice_device}
++KillMode=process
++Restart=always
++RestartSec=1
++User=nobody
++Group=audio
++
++[Install]
++WantedBy=multi-user.target
+-- 
+GitLab
+

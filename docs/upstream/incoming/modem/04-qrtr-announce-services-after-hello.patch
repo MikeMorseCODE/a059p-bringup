@@ -1,0 +1,232 @@
+From patchwork Thu Oct 22 16:31:16 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Joonhoe Kim <26rote@gmail.com>
+X-Patchwork-Id: 14908187
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.remote-ip=74.125.82.177
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1792686683;
+	b=szBRhUdGzyOtSgPrisxVyPmIQ0yleOeKTWPFyc5rVxaXXd7NUlt0aEJ0DQXXKNwF5kC1
+	 Fe9YKwxpqx60oY0/P0R6Tovl8nef8VHGfRqb3et0//+SQ8y7+m5gMpVlvDkZEnH/3xZA3
+	 elw4atQf6WP41mTEB0X1mdJrhXjeXfb3GMSFJfUIm81L4SH9tHPr0TBYrj/eNE7i0xmjO
+	 qM0JMD6ND43AnUu++Vn/4YxfhMaojjH09fCezZoQOcOMsXaHMhq03K/dkTiyFQYYdcB+O
+	 Q9tOA0GucKnuDiH6icwEPwKultAO0m9kvHnPjJhgpUHALiXHXnDpBOBcrfJsmi9wzng==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1792686683;
+	h=DMARC-Filter:Received:DKIM-Signature:X-Google-DKIM-Signature:
+	 X-Forwarded-Encrypted:X-Gm-Message-State:X-Gm-Gg:X-Received:Received:
+	 From:To:Cc:Subject:Date:Message-ID:X-Mailer:MIME-Version:
+	 Content-Transfer-Encoding;
+	bh=aleyTKbyUPwkKdibUq3IwvSz2dQSx+D+0Ibacr1mokc=;
+	b=cXaiwXhHkxQxDlgi5kYj25TP07HRCSeP5+KlrdlfQzXSP2OIlHauvGGuc/aDFhk3WxSS
+	 oGv6kuxGdRl+bdxKyWYwF4lEr0D1IAunF4IYdxwzmrB7s4YJLXkldTTgXU8hdJjPtLkLK
+	 nkvm84o2jof/mYI7IFDgIosnQwvM4a/ycmPwM3+b2teMB5LlP/f0IVwJIsmyck+hjTCa6
+	 SXJunBT6mmFuRazBXThaBc7m7B6dRQG9wSnNx4fPxIAVEFmaHObxfUWwbkkAcUJTVr+oN
+	 rZSUQPAPAw1m05eUOb4n8OYTSMQ1Uvoj8w8FyhP25mEqO2EqCCDttvBlXg9g75XBPBw==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+	dmarc=pass header.from=gmail.com;
+	spf=pass smtp.mailfrom=gmail.com;
+	dkim=pass header.d=gmail.com header.i=@gmail.com header.a=rsa-sha256
+ header.s=20251104 header.b=qxpOClJj;
+	arc=none smtp.remote-ip=74.125.82.177
+Received: from mail-dy1-f177.google.com (mail-dy1-f177.google.com
+ [74.125.82.177])
+	(using TLSv1.3 with cipher TLS_AES_128_GCM_SHA256 (128/128 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 99A29606A321
+	for <linux-arm-msm@vger.kernel.org>; Thu, 22 Oct 2026 16:31:22 +0000 (UTC)
+DMARC-Filter: OpenDMARC Filter v1.4.2 smtp.subspace.kernel.org 99A29606A321
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=gmail.com
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=gmail.com
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key,
+ unprotected) header.d=gmail.com header.i=@gmail.com header.a=rsa-sha256
+ header.s=20251104 header.b=qxpOClJj
+Received: by mail-dy1-f177.google.com with SMTP id
+ 5a478bee46e88-3535bf8b3e0so6140eec.0
+        for <linux-arm-msm@vger.kernel.org>;
+ Thu, 22 Oct 2026 09:31:22 -0700 (PDT)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=gmail.com; s=20251104; t=1792686682; x=1793291482;
+ darn=vger.kernel.org;
+        h=content-transfer-encoding:mime-version:message-id:date:subject:cc
+         :to:from:from:to:cc:subject:date:message-id:reply-to:content-type;
+        bh=aleyTKbyUPwkKdibUq3IwvSz2dQSx+D+0Ibacr1mokc=;
+        b=qxpOClJjtfeOQfM044rAVrZ8LpRzlycX9HpUGrUusQc3d6Jrn+XIsSWVsOGux2SBaH
+         b8LZaKGD3dnhMoeCA3rch0Q91EpYMlq8uUtE7pCBcZ2pp1gllF4irMGlmR8Xh9ZuSY3y
+         71BdHuYB4qT/a8JcMytVm80z2vSTcEXxnxerXiE6MV+MmR+Gc385HsLfmC/6n+iKE3mg
+         y0jIq2I6DH6QjXvrzbprSEVsFQJ6Jz5EYl3LZ6FjnGb3cUjCxiP2DrsYtF/mi9+MeAQm
+         L0M2NuH+dQox3obSqNWDZ6pcckmCC1QAXqVis53tmJ1NzVNUC+shLbSu0QX7d0xk19VU
+         jTjw==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20260707; t=1792686682; x=1793291482;
+        h=content-transfer-encoding:mime-version:message-id:date:subject:cc
+         :to:from:x-gm-gg:x-gm-message-state:from:to:cc:subject:date
+         :message-id:reply-to:content-type;
+        bh=aleyTKbyUPwkKdibUq3IwvSz2dQSx+D+0Ibacr1mokc=;
+        b=gOwAW9hp99amAbmiaGGjKlZNk1fLTpBkJrxv3bwcirrKVO+TRJ3MRnBeF+kK6qnPXO
+         eUIhAws8O2JwWkERMxBZTf9aP6dLuKrLkhj3+DwxH5ko9dR6pnlv3bdvQVaqu2AD4jbP
+         Imcz/5WDKinPcOUyciF96gbzUeGqNJLp2WZ9cqMDmUY9UuwqgJLqAS68UtGxsM0BIIaq
+         yZ0vWpup26pe3sip6oo6dWlhi3FYaovH4KtdqAXvX4GNplzjqzyJSvSihi9gPpc8NCOj
+         be/rAJ/ltMKAyzlrIaJekaYDMGrQFYCprQbTbVpHSdnM2xjAIIBVnfGnSas9CggmtsIX
+         oo1A==
+X-Forwarded-Encrypted: i=1;
+ AKwUvBzswqyrJAjgkK9vziwFzI/egBdDo8tQabVf2/Xg6aHusb8KMvr0dLMqzSYwIHQ92GvRsrHee2YvN5tzb1Zl@vger.kernel.org
+X-Gm-Message-State: AFq9FYIQ1lLbnCcXPsZMO4dNaDl1JBPsWxonC+75UbzgBWvm75IJvx5Z
+	Sw1PGAUnlVO9A3bt1BQyyo7G/PLmPVuAQ5FutwNVyXkuS+6S0ZJ+r70U
+X-Gm-Gg: AYBFou0jMmv+nfzjh4pEpZ0m2Y480u2NUTt+W2iCAheCuP88iiLNq5sNwgV5/hQYwCd
+	o1ukF9FgZ4oPC4GiOWlOV1CM8fGGpHrTReUSeaHTiXEWXK6qVIM7WNVkG5enMeIod7JJEAvU96x
+	YBaI7tFxa7j1nbGIyuq6MrCnUtwmlpB+qZoFsi4abAU2e9xKyeoW47Ii1KbQ7pbfLjmuFHJuws0
+	qhG6NyOcce+3cl8v5f6uvgqBeF4F9fNDLtTJsUaCa2+pl65ychcZYrryh/o16D/MBr0AlPotWjl
+	V234wSS0lJgao2eQky0uUTmMQzTTy6jeB7qcjTvPMF2vq4ASvvLwCsXHI6cOba6FsLIQt7tYkF7
+	ne9YpCB+tRfYFSv9sruzC5WtZzLolFxJLpVWRuAWP8M+m9Xi26dd1sJm4QBZe69NrttG/1bBysE
+	0dRbPBydMSmgax7QTFf06+CDza9mTIT3A+lyNdBwWO36c4QzzbFn+3ht1XpfWZEdYRJZ1bINtTN
+	8aO0IGAHyeYFlfOiCBXrYY69P7RpJOYxrR/V8jkX8KJsU1x5WowzM9l6wWVFpCRld3FmtY=
+X-Received: by 2002:a05:701b:260d:b0:14a:8df8:56c5 with SMTP id
+ a92af1059eb24-190a599a5admr5852299c88.26.1792686680599;
+        Thu, 22 Oct 2026 09:31:20 -0700 (PDT)
+Received: from DESKTOP-NM9EKIA ([125.134.240.130])
+        by smtp.gmail.com with ESMTPSA id
+ a92af1059eb24-1903d87ab1bsm17079981c88.21.2026.10.22.09.31.17
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Thu, 22 Oct 2026 09:31:20 -0700 (PDT)
+From: Joonhoe Kim <26rote@gmail.com>
+To: mani@kernel.org,
+	davem@davemloft.net,
+	edumazet@kernel.org,
+	kuba@kernel.org,
+	pabeni@redhat.com
+Cc: horms@kernel.org,
+	christopher.lew@oss.qualcomm.com,
+	deepak.singh@oss.qualcomm.com,
+	pranav.phansalkar@oss.qualcomm.com,
+	andersson@kernel.org,
+	linux-arm-msm@vger.kernel.org,
+	netdev@vger.kernel.org,
+	linux-kernel@vger.kernel.org,
+	regressions@lists.linux.dev,
+	stable@vger.kernel.org
+Subject: [PATCH net v2] net: qrtr: announce local services again once our
+ HELLO is sent
+Date: Fri, 23 Oct 2026 01:31:16 +0900
+Message-ID: <20261022163116.1042-1-26rote@gmail.com>
+X-Mailer: git-send-email 2.55.0.windows.5
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Post: <mailto:linux-arm-msm@vger.kernel.org>
+List-Help: <mailto:linux-arm-msm+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-arm-msm+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+
+Since commit 544d85de4dc2 ("net: qrtr: Send HELLO message on endpoint
+register"), qrtr_node_enqueue() drops every packet but HELLO with
+-EAGAIN until our HELLO has gone out to the node. When the remote's
+HELLO arrives first, the NEW_SERVER replies from the name service are
+dropped, and so are the broadcasts for services registered before our
+HELLO goes out. Nothing announces these services again, so the remote
+never learns about them.
+
+On Kaanapali the modem sends its HELLO before it accepts ours. With
+rmtfs started first, the modem never learns about rmtfs and its
+watchdog resets the SoC about 40 s later.
+
+Remember that the remote has sent a HELLO. Once our HELLO has been
+sent to such a node, pass a HELLO from it to the local name service
+again, so that it announces the services it has at that point.
+
+The flag is not cleared when qrtr_endpoint_hello() restarts the
+handshake on resume, so a HELLO that the remote sent before then is
+not lost. The cost is that the remote gets the same NEW_SERVER
+announcements twice when its HELLO arrives before ours goes out but
+the name service handles it after, and on every resume.
+
+Fixes: 544d85de4dc2 ("net: qrtr: Send HELLO message on endpoint register")
+Cc: stable@vger.kernel.org
+Signed-off-by: Joonhoe Kim <26rote@gmail.com>
+Tested-by: Filippo Falezza <effeffe99@gmail.com> # Motorola Moto G 5G Plus nairo (SM7250)
+---
+Changes in v2:
+- Replay the remote's HELLO to the name service from the core once our
+  HELLO is out, instead of retrying in announce_servers(). Replaying
+  the announcements once hello_sent is set was suggested in the Sashiko
+  review of v1. This is also not the delayed work in the name service
+  that I mentioned to Mani: that would still miss the broadcasts
+  dropped before our HELLO. Nothing sleeps in the name service worker
+  and there is no time limit.
+- v1: https://lore.kernel.org/all/20261016124600.31-1-26rote@gmail.com/
+
+Tested on a Lenovo Legion Tab Y700 Gen 5 (out-of-tree board support)
+with rmtfs started before the modem: the modem's HELLO is still handled
+before ours is out ("failed to announce new service"), the replayed
+HELLO follows right after, rmtfs gets the modem_fs1/2 opens, and the
+modem stays up.
+
+ net/qrtr/af_qrtr.c | 22 +++++++++++++++++++++-
+ 1 file changed, 21 insertions(+), 1 deletion(-)
+
+
+base-commit: abeacca61eea4f6803df4a595b656ea45c2d3249
+
+diff --git a/net/qrtr/af_qrtr.c b/net/qrtr/af_qrtr.c
+index e7b364742..508a2dd2d 100644
+--- a/net/qrtr/af_qrtr.c
++++ b/net/qrtr/af_qrtr.c
+@@ -122,6 +122,7 @@ static DEFINE_XARRAY_ALLOC(qrtr_ports);
+  * @qrtr_tx_flow: xarray of qrtr_tx_flow, keyed by node << 32 | port
+  * @qrtr_tx_lock: lock for qrtr_tx_flow inserts
+  * @hello_sent: hello packet send successful
++ * @hello_rcvd: remote has sent a hello packet
+  * @rx_queue: receive queue
+  * @item: list item for broadcast list
+  * @say_hello: delayed work for sending hello packet
+@@ -136,6 +137,7 @@ struct qrtr_node {
+ 	struct mutex qrtr_tx_lock; /* for qrtr_tx_flow */
+ 
+ 	bool hello_sent;
++	bool hello_rcvd;
+ 
+ 	struct sk_buff_head rx_queue;
+ 	struct list_head item;
+@@ -541,6 +543,11 @@ int qrtr_endpoint_post(struct qrtr_endpoint *ep, const void *data, size_t len)
+ 		qrtr_node_assign(node, le32_to_cpu(pkt->server.node));
+ 	}
+ 
++	if (cb->type == QRTR_TYPE_HELLO) {
++		/* Pairs with smp_load_acquire() in qrtr_hello_work() */
++		smp_store_release(&node->hello_rcvd, true);
++	}
++
+ 	if (cb->type == QRTR_TYPE_RESUME_TX) {
+ 		qrtr_tx_resume(node, skb);
+ 	} else {
+@@ -619,7 +626,20 @@ static void qrtr_hello_work(struct work_struct *work)
+ 	pkt->cmd = cpu_to_le32(QRTR_TYPE_HELLO);
+ 	from.sq_node = qrtr_local_nid;
+ 	to.sq_node = node->nid;
+-	qrtr_node_enqueue(node, skb, QRTR_TYPE_HELLO, &from, &to);
++	if (qrtr_node_enqueue(node, skb, QRTR_TYPE_HELLO, &from, &to))
++		goto out;
++
++	/* Pairs with smp_store_release() in qrtr_endpoint_post() */
++	if (!smp_load_acquire(&node->hello_rcvd))
++		goto out;
++
++	skb = qrtr_alloc_ctrl_packet(&pkt, GFP_KERNEL);
++	if (skb) {
++		pkt->cmd = cpu_to_le32(QRTR_TYPE_HELLO);
++		to.sq_node = READ_ONCE(node->nid);
++		qrtr_local_enqueue(NULL, skb, QRTR_TYPE_HELLO, &to, &from);
++	}
++out:
+ 	qrtr_port_put(ctrl);
+ }
+ 

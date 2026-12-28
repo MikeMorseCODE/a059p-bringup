@@ -1,0 +1,25 @@
+From bb7d65f41aac4d32060d98d5e4bd0a5d460b889b Mon Sep 17 00:00:00 2001
+From: Denis Grigorev <d.grigorev@omp.ru>
+Date: Fri, 29 Dec 2023 13:30:04 +0300
+Subject: [PATCH] smsutil: Validate the length of the address field
+
+This addresses CVE-2023-4233.
+---
+ ofono/src/smsutil.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/ofono/src/smsutil.c b/ofono/src/smsutil.c
+index e8fb53448..1f20ba7ff 100644
+--- a/ofono/src/smsutil.c
++++ b/ofono/src/smsutil.c
+@@ -628,6 +628,10 @@ gboolean sms_decode_address_field(const unsigned char *pdu, int len,
+ 	if (!next_octet(pdu, len, offset, &addr_len))
+ 		return FALSE;
+ 
++	/* According to 23.040 9.1.2.5 Address-Length must not exceed 20 */
++	if (addr_len > 20)
++		return FALSE;
++
+ 	if (sc && addr_len == 0) {
+ 		out->address[0] = '\0';
+ 		return TRUE;

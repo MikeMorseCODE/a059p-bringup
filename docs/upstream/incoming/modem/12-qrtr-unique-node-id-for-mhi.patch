@@ -1,0 +1,230 @@
+From patchwork Wed Dec 16 09:03:07 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Manivannan Sadhasivam
+ <manivannan.sadhasivam@oss.qualcomm.com>
+X-Patchwork-Id: 15096525
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=pass header.oldest-pass=0 smtp.remote-ip=100.103.45.18
+ARC-Seal: i=2; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=pass;
+	t=1797411794;
+	b=yrpwxifbSa9GsV1pl1WIWF19mV7TkNPE7c+5Pn3ZE0ZNvo4u/y+45jc8RwhySiaH9KcC
+	 Mp5nazNKD4mm2c+KXoeUPbLI9cxDWdhl8rb3WNXxN7zEuObMHGw5b68G5yrwCiTnysWsS
+	 +CFRlsJ+C6ijsGAHtNG4CGMYxlJjLMN2sugKewJpGoFopgIrmvVbNxTn/MpRs4YIIZAxN
+	 p6KRVPfgthfoCVM1S00oY3T761r98T7BaoK0IHs3cPYuRd6fJmab18o+WCp60wYdWLN2u
+	 j0KjAecoCGYFDH8MlmTpGpQSPnGiCbCH/9sBZ3vsHOB2KBNuBLQEjw+qTqQ2ed+0ayw==
+ARC-Message-Signature: i=2; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1797411794;
+	h=Received:DKIM-Signature:Received:From:Date:Subject:MIME-Version:
+	 Content-Type:Message-Id:References:In-Reply-To:To:Cc:X-Mailer:
+	 X-Developer-Signature:X-Developer-Key:X-Endpoint-Received:
+	 X-Original-From:Reply-To:Content-Transfer-Encoding;
+	bh=AhH05593k4vDtIj8/4O9rP+aVUntd0yIi2Cjvb8S5K8=;
+	b=WFA2l7ar+5YbuEk2Ff96b2wCPo4UM4pbw8QAFfSsaHckOBACMbG5jHRXWU+/mvG7Z85f
+	 mIik0+b7z5DaEa8jO0MuOQvr/8PuQMH6CXr7dovIQE/pJs19VOqyTy6Vmw131lhqS72Kz
+	 Y8G4OuunbgDG8phtO/bHiM4cjae9pMY2JWWHwoH0EsCeyU8CCpLSRTcQhf5rGHcs92ZpA
+	 4SOZ6PEM5Sxiy8Q7BVP86R8Z27K2YjGuXEg8dURs2s5+j2AUaZTvKsxY1UhazcXj6ra7u
+	 uKyOR9Nt+HbsjySE9YH2Nu0ARjoXLEgNMR34PaUtui7vwrjjxGidxDulKUyWARR+T5Q==
+ARC-Authentication-Results: i=2; smtp.subspace.kernel.org;
+	dkim=pass header.d=kernel.org header.i=@kernel.org header.a=rsa-sha256
+ header.s=k20260515 header.b="X2BtK/RU";
+	arc=pass header.oldest-pass=0 smtp.remote-ip=100.103.45.18
+Received: from smtp.kernel.org (quasi.space.kernel.org [100.103.45.18])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id B80B6606A33E;
+	Wed, 16 Dec 2026 09:03:14 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=kernel.org header.i=@kernel.org
+ header.a=rsa-sha256 header.s=k20260515 header.b=X2BtK/RU
+Authentication-Results: smtp.kernel.org; arc=none smtp.remote-ip=100.80.115.77
+ARC-Seal: i=1; d=kernel.org; s=arc20260519; a=rsa-sha256; cv=none;
+	t=1797411794;
+	b=T3xrKFk8cZTvsl0ULsCtxlD2sIZAx7JNaPuaNCmyKeaRzyvC7tGbZ2hl62jl1hLzbOGM
+	 mofmC2p2z7LZzN6Wd0xAAYKyXeNRpD9wg+S9hRZs+X0kLAbzSfE8LjfIJmOgPKpoeV2oD
+	 XaIcUelfOYmSldB13b/mbIiJF/3CAZysLBUcqhcRKo3OIbQCtSXfY7lTvdu3Q/erFrTAA
+	 3bc5n2sCMdRGBOhw0hxkuocmSXG6BvkNx4Oj6oKW5ZBWH1EV2tws7vRpusijIo48bxBVW
+	 EorOe5v6blRC5eLuykop7mQHZsQ3MEuOKeHubYBOmvNK6iJ3H7CgMgoasOAsR2kaurA==
+ARC-Message-Signature: i=1; d=kernel.org; s=arc20260519; a=rsa-sha256;
+	c=relaxed/relaxed; t=1797411794;
+	h=DKIM-Signature:Received:From:Date:Subject:MIME-Version:Content-Type:
+	 Message-Id:References:In-Reply-To:To:Cc:X-Mailer:
+	 X-Developer-Signature:X-Developer-Key:X-Endpoint-Received:
+	 X-Original-From:Reply-To:Content-Transfer-Encoding;
+	bh=AhH05593k4vDtIj8/4O9rP+aVUntd0yIi2Cjvb8S5K8=;
+	b=NAm3CfCvq8i/tRzepNGrI2WUuRh4SJcN1QwIxfqqEFXktu/X5urNgMGKGxiRity1n4hV
+	 LBDxdtsS+/Y9PHJ2G1soBQG/hz2RFTY2w4qBR4BR+SbgJMRRTOp2FTR9lGDb+WbSkmYaO
+	 XEMzPCSMS08jIyK7rsTe9C8l69OyDinHS4Ub6TZ3KBiStAdtquZslCQISqPZuGNbUsTyI
+	 BvgM2u/Ed4NqivUY0phVA0JITi8SHkapITEi4PZAjXjCGdmoQmQVE6UNIBSZstg+nRy7N
+	 +1oWHVYXWaMaxytmv/pvOMaoofVNJsn1EEgTIItRfV57sJE46rm9ETx7MFrYNuMStow==
+ARC-Authentication-Results: i=1; smtp.kernel.org;
+	arc=none smtp.remote-ip=100.80.115.77
+Received: from lkml.kernel.org (nexus.subspace.kernel.org [100.80.115.77])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.kernel.org (Postfix) with ESMTPS id 6890B1F01565;
+	Wed, 16 Dec 2026 09:03:13 +0000 (UTC)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=kernel.org;
+	s=k20260515; t=1797411794;
+	bh=AhH05593k4vDtIj8/4O9rP+aVUntd0yIi2Cjvb8S5K8=;
+	h=From:Date:Subject:References:In-Reply-To:To:Cc:Reply-To;
+	b=X2BtK/RUOelhPhEC0KdcUD4BVsxopvSVFAZBjuUqEasmhbDM65V8jghnE3v8g4a0c
+	 dcSpN7j3mveRZopaNN2SOBQIbazAnC2ZCnVXB/D8yLjpmq7/wTvviKTtzavD5oyFfb
+	 15qxm1WYAjdXODIu/jCLrl5LCCatkbKqpwNr84j6ntzrW0o/YNWgl5buOGEmfPgSxA
+	 cc9330Jk5YzBMafzh6R93DU6E3+Xi50AcU8ptaWy0bM3Wua74di/zPNcCFoieZrSe7
+	 SaE8QXEmP+Ns3xZsgFuzOi1SWJeI897C57ct6/R6LVdo/B84vaG6GqGfe542pI4MvG
+	 6fc2iwbZupmDQ==
+Received: from nexus.subspace.kernel.org (localhost [IPv6:::1])
+	by lkml.kernel.org (Postfix) with ESMTP id F075F545C5;
+	Wed, 16 Dec 2026 09:03:12 +0000 (UTC)
+Date: Wed, 16 Dec 2026 10:03:07 +0100
+Subject: [PATCH net-next v7 2/4] net: qrtr: Assign unique node id for MHI
+ endpoints
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Post: <mailto:linux-arm-msm@vger.kernel.org>
+List-Help: <mailto:linux-arm-msm+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-arm-msm+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+Message-Id: <20261216-qrtr-multi-ep-v7-2-b7634376bfe6@oss.qualcomm.com>
+References: <20261216-qrtr-multi-ep-v7-0-b7634376bfe6@oss.qualcomm.com>
+In-Reply-To: <20261216-qrtr-multi-ep-v7-0-b7634376bfe6@oss.qualcomm.com>
+To: Manivannan Sadhasivam <mani@kernel.org>,
+ "David S. Miller" <davem@davemloft.net>, Jakub Kicinski <kuba@kernel.org>,
+ Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>,
+ Jeff Johnson <jjohnson@kernel.org>, Eric Dumazet <edumazet@kernel.org>,
+ Eric Dumazet <edumazet@kernel.org>
+Cc: linux-arm-msm@vger.kernel.org, netdev@vger.kernel.org,
+ linux-kernel@vger.kernel.org, linux-wireless@vger.kernel.org,
+ ath11k@lists.infradead.org, ath12k@lists.infradead.org,
+ Bjorn Andersson <andersson@kernel.org>,
+ Chris Lew <christopher.lew@oss.qualcomm.com>,
+ Deepak Kumar Singh <deepak.singh@oss.qualcomm.com>,
+ Raj Kumar Bhagat <raj.bhagat@oss.qualcomm.com>,
+ Juha-Matti Tilli <juha-matti.tilli@iki.fi>,
+ Jeff Hugo <jeff.hugo@oss.qualcomm.com>,
+ Manivannan Sadhasivam <manivannan.sadhasivam@oss.qualcomm.com>
+X-Mailer: b4 0.16.0
+X-Developer-Signature: v=1; a=openpgp-sha256; l=3627;
+ i=manivannan.sadhasivam@oss.qualcomm.com; h=from:subject:message-id;
+ bh=XZ62ygbuqzqzmADeFDPfxNF67PPvAX0S0DWHQ0SMGLk=;
+ b=owEBbQGS/pANAwAKAVWfEeb+kc71AcsmYgBrIlPN4VO0CSAAWfpcPyxboKP8wsWm8qvWJq4Fg
+ H4nWar+ZjmJATMEAAEKAB0WIQRnpUMqgUjL2KRYJ5dVnxHm/pHO9QUCayJTzQAKCRBVnxHm/pHO
+ 9VQ4B/9cxJRh3bDCwshLQxz4oMWeml5ZrXJT+Rd3CobPwl0K2iMn6vwU6BqHdYmyPDFJzl2Pqc4
+ ziv6ZzHNCCg9HnruXw5tfBFFZqdVc0TD3bPiQfSkl1YQ6RKMBA8BANKLnDg70+UodL3s8HhthmK
+ Jg21IX9V8JEeYhrITvb/korVs+Ojpm0LhMS/b7aBKxMJAj33TaCitcFi+kOedCuDo9mL4hcgC4i
+ 0nqTV3nDZgkYu4+5DekEobM7MMSGG1n3aRDGHcfUmtLvkiGN0Gkk4SmbN1rpcxYGjzc3qYxRkq6
+ kwh71BmMaB3yW0Hfyn1aWjoQD8tJJiE/DJ/zi6M1uDapbrWm
+X-Developer-Key: i=manivannan.sadhasivam@oss.qualcomm.com; a=openpgp;
+ fpr=C668AEC3C3188E4C611465E7488550E901166008
+X-Endpoint-Received: by B4 Relay for
+ manivannan.sadhasivam@oss.qualcomm.com/default with auth_id=461
+X-Original-From: Manivannan Sadhasivam
+ <manivannan.sadhasivam@oss.qualcomm.com>
+Reply-To: manivannan.sadhasivam@oss.qualcomm.com
+From: Manivannan Sadhasivam <manivannan.sadhasivam@oss.qualcomm.com>
+
+From: Manivannan Sadhasivam <manivannan.sadhasivam@oss.qualcomm.com>
+
+Now that the QRTR driver allows using the unique node id for each device,
+which is different from the node id received from the remote node, compute
+a unique node id using a new API, qrtr_host_node_id().
+
+This API takes the 'index' parameter and adds it to QRTR_NODE_HOST_BASE.
+The index comes from an allocator, so the host assigned ids are unique
+among themselves. The base is chosen just above the 16-bit range a v2
+header can express, so an endpoint using v2 can never advertise itself
+with an id in the host range. That is the only guarantee. An endpoint
+using v1 can advertise any 32-bit id for itself, and a bridged node id
+travels in a control packet, which is 32-bit for both header versions. So
+a collision is possible, but unlikely as the firmware assigned node ids
+are either smaller than this base or in the range of 0x08e5ff85. Such a
+collision is caught when the id is added to the node lookup table.
+
+Finally, call the new API from MHI endpoint driver by passing the MHI
+controller index as the parameter. The MHI controller index is unique for
+each controller, thereby for each MHI endpoint device.
+
+Signed-off-by: Manivannan Sadhasivam <manivannan.sadhasivam@oss.qualcomm.com>
+---
+ MAINTAINERS        |  1 +
+ include/net/qrtr.h | 29 +++++++++++++++++++++++++++++
+ net/qrtr/mhi.c     |  4 +++-
+ 3 files changed, 33 insertions(+), 1 deletion(-)
+
+diff --git a/MAINTAINERS b/MAINTAINERS
+index 0cf311e6c4be..dfec5181c6e1 100644
+--- a/MAINTAINERS
++++ b/MAINTAINERS
+@@ -23139,6 +23139,7 @@ QUALCOMM IPC ROUTER (QRTR) DRIVER
+ M:	Manivannan Sadhasivam <mani@kernel.org>
+ L:	linux-arm-msm@vger.kernel.org
+ S:	Maintained
++F:	include/net/qrtr.h
+ F:	include/trace/events/qrtr.h
+ F:	include/uapi/linux/qrtr.h
+ F:	net/qrtr/
+diff --git a/include/net/qrtr.h b/include/net/qrtr.h
+new file mode 100644
+index 000000000000..41e56e1d19f1
+--- /dev/null
++++ b/include/net/qrtr.h
+@@ -0,0 +1,29 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++
++#ifndef _NET_QRTR_H
++#define _NET_QRTR_H
++
++#include <linux/types.h>
++
++/*
++ * Base for the node ids the host assigns to endpoints. It sits just above the
++ * 16-bit range a v2 header can express, so an endpoint using v2 can never
++ * advertise itself with an id in this range, but that is the only guarantee.
++ * An endpoint using v1 can advertise any 32-bit id for itself, and a bridged
++ * node id travels in a control packet, which is 32-bit for both header
++ * versions. So a collision is possible, but unlikely as the firmware assigned
++ * node ids are either smaller than this base or in the range of 0x08e5ff85.
++ * A collision is caught when the id is added to the node lookup table.
++ */
++#define QRTR_NODE_HOST_BASE 0x10000u
++
++/*
++ * Compute host node id from a per-device index. The index must be unique among
++ * the host assigned endpoints.
++ */
++static inline unsigned int qrtr_host_node_id(unsigned int index)
++{
++	return QRTR_NODE_HOST_BASE + index;
++}
++
++#endif /* _NET_QRTR_H */
+diff --git a/net/qrtr/mhi.c b/net/qrtr/mhi.c
+index 1040c3c8cfd6..e9377f818b4d 100644
+--- a/net/qrtr/mhi.c
++++ b/net/qrtr/mhi.c
+@@ -6,6 +6,7 @@
+ #include <linux/mhi.h>
+ #include <linux/module.h>
+ #include <linux/skbuff.h>
++#include <net/qrtr.h>
+ #include <net/sock.h>
+ 
+ #include "qrtr.h"
+@@ -127,7 +128,8 @@ static int qcom_mhi_qrtr_probe(struct mhi_device *mhi_dev,
+ 	if (rc)
+ 		return rc;
+ 
+-	rc = qrtr_endpoint_register(&qdev->ep, QRTR_EP_NID_AUTO);
++	rc = qrtr_endpoint_register(&qdev->ep,
++				    qrtr_host_node_id(mhi_dev->mhi_cntrl->index));
+ 	if (rc)
+ 		goto err_unprepare;
+ 
