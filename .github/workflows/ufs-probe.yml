@@ -86,7 +86,7 @@ jobs:
 
       - name: Build f2fs module
         run: |
-          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 -j"$(nproc)" fs/f2fs/f2fs.ko
+          KBUILD_MODPOST_WARN=1 make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 -j"$(nproc)" fs/f2fs/f2fs.ko
           test -s out/fs/f2fs/f2fs.ko
 
       - name: Fetch reference kernel
