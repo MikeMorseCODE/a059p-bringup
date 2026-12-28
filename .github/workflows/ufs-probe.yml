@@ -106,18 +106,22 @@ jobs:
       - name: Build probe initramfs
         run: |
           set -euo pipefail
-          curl -fsSL -o alpine.tar.gz \
-            https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/aarch64/alpine-minirootfs-3.21.3-aarch64.tar.gz
+          curl -fsSL -o ref.img \
+            https://github.com/qu33rl1nk/pmos-nothing-phone-3a/releases/download/v0.1/pmos-3a-boot.img
+          python3 - <<'PY'
+          import struct
+          b = open('ref.img','rb').read()
+          ksize = struct.unpack_from('<I', b, 8)[0]
+          rsize = struct.unpack_from('<I', b, 12)[0]
+          off = 4096 + ksize
+          open('base-initramfs.gz','wb').write(b[off:off+rsize])
+          PY
           mkdir -p irfs
-          sudo tar -xzf alpine.tar.gz -C irfs
-          sudo mkdir -p irfs/lib
-          sudo cp out/fs/f2fs/f2fs.ko irfs/lib/
+          sudo sh -c 'cd irfs && gzip -dc ../base-initramfs.gz | cpio -idm --quiet'
           sudo cp toolkit/probe/initramfs-chroot irfs/init
-          sudo sed -i '/mount -t tmpfs/a insmod /lib/f2fs.ko 2>/dev/null || true' irfs/init
           sudo chmod 0755 irfs/init
-          echo '# pmos_asteroids_boot_dump (probe initramfs)' | sudo tee irfs/init_functions.sh >/dev/null
           sudo chown -R "$(id -u):$(id -g)" irfs
-          (cd irfs && find . -print0 | cpio --null -o -H newc | gzip -9) > initramfs.gz
+          (cd irfs && find . -print0 | cpio --null -o -H newc --owner root:root | gzip -9) > initramfs.gz
           test -s initramfs.gz
 
       - name: Build probe DTB and shim
@@ -176,5 +180,6 @@ jobs:
             SHA256SUMS
             initramfs.gz
             probe.dtb
+            out/fs/f2fs/f2fs.ko
           if-no-files-found: error
           retention-days: 14

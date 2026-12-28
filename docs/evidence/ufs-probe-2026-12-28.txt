@@ -72,3 +72,17 @@ this device until the gadget survives switch.
 `f2fs` is not in the initramfs, so `sda11`/`sda13` need a module before they
 can be mounted. `sda6` is a raw dynamic `super`, not a filesystem, so it needs
 `make-dynpart-mappings` plus device-mapper.
+
+## f2fs and metadata mount
+
+`f2fs.ko` built against the same base and config loads cleanly (`INSMOD:0`).
+`/dev/sda11` (metadata) mounts read-only and lists aconfig, apex, bootstat, gsi,
+ota, password_slots, prefetch, staged-install, tradeinmode, vold.
+
+Keep the module in the rootfs, not the initramfs: initramfs sizes above roughly
+4 MiB make the Pro reboot before USB comes up. The 3.8 MiB minimal initramfs
+works; an 8.8 MiB Alpine-based one does not. An 8.8 MiB squashfs rootfs still
+transfers fine.
+
+Mounting `/dev/sda13` (userdata, FBE) dropped USB once; retry with the ICE key
+path later.
