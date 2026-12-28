@@ -202,3 +202,16 @@ active. IMS registered after:
   The modem asks for the IMS connection once, as it comes online.
 With 81voltd started after the modem was online, or absent, it did not register.
 The profile and 4G steps were not tested separately. Not automated yet.
+
+## Speaker amplifiers and sound card, silent stages (2026-12-28)
+
+Branch audio/speakers, CI run 52286075011, released Image, live desktop.
+- Stage A: 0x34 and 0x35 both read register 0x03 = 0b73 (TFA9873) and 0x00 = 4201
+  (powered down). First read on a Pro.
+- Stage B: card Nothing-Phone-3a-Pro registered; both amplifiers held in reset.
+- Stage B2: 48000 frames of silence went through the protection, the ADSP and
+  Primary MI2S without an error; amplifiers stayed in reset.
+No sound has been played. Stage C (one quiet tone) needs the owner's approval.
+
+An incoming call was answered over VoLTE (ModemManager: incoming, active,
+accepted). Call audio does not work: no voice path to the codec or amplifiers.
