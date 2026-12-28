@@ -3,7 +3,7 @@
 **Device:** Nothing Phone (3a) Pro (A059P)  
 **Platform:** Qualcomm SM7635 / Milos  
 **Project status:** Active development — not boot-ready  
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-27
 
 ## Progress
 
@@ -55,12 +55,20 @@ Investigating controller and PHY dependencies, including clocks, resets, regulat
 
 The stock DT, supplies, current limits and partition table have been captured from the device. `milos-7.3.y` already has the host and PHY nodes; the board override now enables them with the stock rails. Remaining work is the ICE/key-manager path and hardware probing.
 
+**Milestone 8B — UFS probe payload (CI)**
+
+A manual GitHub Actions workflow (`.github/workflows/ufs-probe.yml`) builds the `milos-7.3.y` `Image` and the A059P DTB with the UFS board override, packs them with a throwaway Alpine initramfs that prints the UFS / PHY / SCSI probe result to `tty0`, and assembles a UniXNU FAT payload. The workflow does not produce an Android boot image; that still requires the Silicium / `unixnu` chain.
+
+As of 2026-12-27 the workflow passes `Configure` and `Build Image and DTB` — the UFS-enabled kernel compiles and the expected `CONFIG_SCSI_UFS_QCOM`, `CONFIG_PHY_QCOM_QMP_UFS` and `CONFIG_QCOM_INLINE_CRYPTO_ENGINE` symbols are present. An earlier failure in the patch-apply step (an unclosed quote in the workflow) and a root-owned-file failure in the initramfs packing step have both been fixed; the corrected payload build is being re-run.
+
+This is a build-host result only. It does not establish that the probe payload boots or that UFS enumerates on hardware.
+
 ### Outstanding work
 
 - Reconcile the static reserved-memory list with the captured stock map: `oem_vm`, `trust_ui_vm`, `adsp_heap`, `qseecom`, secure CDSP, non-secure display, debug kinfo, mem dump and demura are still absent.
 - Investigate the DTC duplicate unit-address warning involving `/memory@0` and `/soc@0` (cosmetic; different parents).
 - Complete clean-checkout reproducibility validation.
-- Probe the rewritten UFS board override on hardware; validate the `milos` PHY tables against the stock `qcom,ufs-phy-qmp-v4-crow` configuration.
+- Probe the rewritten UFS board override on hardware; validate the `milos` PHY tables against the stock `qcom,ufs-phy-qmp-v4-crow` configuration. The RAM probe payload is built in CI for this step.
 - Resolve the ICE / hardware key manager before encrypted `userdata` is usable.
 - Verify the A059P bootloader handoff and image packaging requirements.
 - Establish a reliable hardware diagnostic and recovery procedure.
