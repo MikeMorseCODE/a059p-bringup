@@ -3,7 +3,7 @@
 Tooling and development work for mainline Linux / postmarketOS on the **Nothing Phone (3a) Pro** (`A059P`, Qualcomm SM7635 / "Milos").
 
 > [!WARNING]
-> **Experimental — RAM-boot bring-up only; not an installable or daily-use system.** Mainline Linux has been booted on A059P to an initramfs/test shell using both the released reference kernel and a kernel built from source by this repository's CI workflow. The RAM-boot path has also demonstrated the framebuffer console, USB serial shell, and read-only enumeration of the six UFS LUNs. This does not establish a complete, reliable postmarketOS installation, full phone hardware support, or a verified persistent boot chain. Do not flash these experimental artifacts.
+> **Experimental — RAM-boot bring-up only; not an installable or daily-use system.** Mainline Linux has been manually booted on A059P to an initramfs/test shell using both the released reference kernel and a source-built kernel produced by this repository's CI workflow. The RAM-boot path has also demonstrated the framebuffer console, USB serial shell, and read-only enumeration of the six UFS LUNs. This does not establish a complete, reliable postmarketOS installation, full phone hardware support, or a verified persistent boot chain. Do not flash these experimental artifacts.
 
 **Current development status:** [DEVELOPMENT-STATUS.md](DEVELOPMENT-STATUS.md)
 
@@ -15,7 +15,7 @@ Tooling and development work for mainline Linux / postmarketOS on the **Nothing 
 | Stock memory map and reserved-memory layout | Runtime map captured from the device; 30 MiB claim resolved (4 MiB ramoops split, not 30); static reserved list still shorter than stock |
 | Mainline kernel Image | Host build completed |
 | Firstboot DTB | Host build completed |
-| Minimal initramfs | Built and inspected on host; not booted |
+| Original minimal firstboot initramfs | Built and inspected on host; distinct from the later RAM diagnostic image that has booted to a test shell |
 | Milestone 7 reproducibility | Final clean-checkout rebuild and matching hash record pending |
 | Milestone 8 UFS dependency audit | **Probed on hardware: UFS binds, six LUNs and GPT enumerate, no probe defer.** Working image: release `probe-2026-12-28` |
 | Bootloader handoff / recovery | Not yet verified on this device |
