@@ -1,0 +1,129 @@
+From patchwork Wed Dec  2 09:10:14 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Qianhui Xu <xiaqinghuan@mail.ustc.edu.cn>
+X-Patchwork-Id: 15045556
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.remote-ip=202.38.64.46
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1796202643;
+	b=OoUrBlL0Poxh+tM1sMgdG4B7ot7bslwPKPexeJvI22ztzbKt4cUKoHke5vBxk9XaOsU4
+	 oCk8yQsAGaPtA/NN6QrNWkOr/ooJ/MPLW1aNHDZjHMysnTOkASX/WeDYvFAiLPYSxMVpj
+	 JnlU9eK0j3lGzIaF6rSo21Q1l60ZiYBLTFCMo6gEUAYi0gzmJhztrTlK+pGITO0nm0AVx
+	 +wyvXfN82Xa1W0QXFjXRFCUudWuiBjBoGSA5i8PUq0eMoubXe9fmQTWi0/eT42CL2ZMh5
+	 8lsWX5grdaubSSdklvS2OBSWJL5CBa4vXArYId420Hrziy9Ol8e5E904YKzc/lRTRCA==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1796202643;
+	h=DMARC-Filter:DKIM-Signature:Received:From:To:Cc:Subject:Date:
+	 Message-ID:X-Mailer:In-Reply-To:References:MIME-Version:
+	 Content-Transfer-Encoding:X-CM-TRANSID:X-Coremail-Antispam:
+	 X-CM-SenderInfo;
+	bh=W1t7YqKfVOqWHlTRQo9tkliHems0Qr8M2UQeGyfQhP0=;
+	b=N+lAgN7lQ0SEAIG4XnE/frBtcb9xV9lupiY0NdSt8embzwVmKeBrbQK6+RGgY8vxAQIL
+	 lsHKrjqK4gQZy6Yldo443adlPs8+Z2ecMrHYD9/ssyx4d63W3rC00XxnY8veNXz110ipc
+	 oLfMLqWZPm9yjBgTGojTl1AVx5edRODz8v7nOs1aWqlWCHf2aTbWXq3p5FuYoI0GOx4Cc
+	 qf8UJsfYPKPiXELhXBkkj5VNHFrA2ul+xQA9rq0v0PSY8dwI7KKwghSnFl432TKih1dss
+	 LfpV2J12QzVCn/ROPwXcSK5gtgqSF9GIiU07EiBBEE1iYPymHOaJnx2kl6LgDIGFibw==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+	dmarc=pass header.from=mail.ustc.edu.cn;
+	spf=pass smtp.mailfrom=mail.ustc.edu.cn;
+	dkim=pass header.d=mail.ustc.edu.cn header.i=@mail.ustc.edu.cn
+ header.a=rsa-sha256 header.s=dkim header.b=l344HQh0;
+	arc=none smtp.remote-ip=202.38.64.46
+Received: from ustc.edu.cn (smtp.ustc.edu.cn [202.38.64.46])
+	by smtp.subspace.kernel.org (Postfix) with ESMTP id AEB45606A322;
+	Wed,  2 Dec 2026 09:10:40 +0000 (UTC)
+DMARC-Filter: OpenDMARC Filter v1.4.2 smtp.subspace.kernel.org AEB45606A322
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=quarantine dis=none) header.from=mail.ustc.edu.cn
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=mail.ustc.edu.cn
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (1024-bit key) header.d=mail.ustc.edu.cn header.i=@mail.ustc.edu.cn
+ header.a=rsa-sha256 header.s=dkim header.b=l344HQh0
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+	d=mail.ustc.edu.cn; s=dkim; h=Received:From:To:Cc:Subject:Date:
+	Message-ID:In-Reply-To:References:MIME-Version:
+	Content-Transfer-Encoding; bh=W1t7YqKfVOqWHlTRQo9tkliHems0Qr8M2U
+	QeGyfQhP0=; b=l344HQh09c8bwe5F6O+n6ZPQ10dtAY5pENSJijLCvIBUOusnHV
+	tFd6F0ZMUboVGevTsQPkx8blYSVVVZMlWJSE5arY8i0oVKlaoouvcPDDjMpKcm2a
+	z8d81gES2OhEym/6tLJHo13Xg8R5uBHWyJYLPYQQyka+8mV1LqKDQqUOM=
+Received: from xuqianhui.tail7a2807.ts.net (unknown [114.214.184.233])
+	by mailimap2024 (Coremail) with SMTP id 3pYKCgCnMkd34A9rvSUcAQ--.867S7;
+	Wed, 02 Dec 2026 17:10:34 +0800 (CST)
+From: Qianhui Xu <xiaqinghuan@mail.ustc.edu.cn>
+To: dmitry.torokhov@gmail.com,
+	hansg@kernel.org
+Cc: linux-input@vger.kernel.org,
+	devicetree@vger.kernel.org,
+	linux-kernel@vger.kernel.org,
+	robh@kernel.org,
+	krzk+dt@kernel.org,
+	conor+dt@kernel.org,
+	konrad.dybcio@oss.qualcomm.com,
+	kholk11@gmail.com,
+	gchan9527@gmail.com
+Subject: [PATCH v5 6/7] dt-bindings: input: novatek,nvt-ts - add the NT36536
+ compatible
+Date: Wed,  2 Dec 2026 17:10:14 +0800
+Message-ID: <20261202091015.4003538-6-xiaqinghuan@mail.ustc.edu.cn>
+X-Mailer: git-send-email 2.53.0
+In-Reply-To: <20261202091015.4003538-1-xiaqinghuan@mail.ustc.edu.cn>
+References: <20261202091015.4003538-1-xiaqinghuan@mail.ustc.edu.cn>
+X-Mailing-List: linux-input@vger.kernel.org
+List-Id: <linux-input.vger.kernel.org>
+List-Post: <mailto:linux-input@vger.kernel.org>
+List-Help: <mailto:linux-input+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-input+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-input+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-input+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+X-CM-TRANSID: 3pYKCgCnMkd34A9rvSUcAQ--.867S7
+X-Coremail-Antispam: 1UD129KBjvdXoW7JF47Xr1xAFWfWw4rJFWxXrb_yoWkAFc_Wr
+	WxAF1kuwn8tFs2gan0vw43Ar9rZF4jvryxA345XwsYy34xCrZxJa9xK34rArWxGF43Z3Wk
+	W3s3WrZagw47CjkaLaAFLSUrUUUUjb8apTn2vfkv8UJUUUU8Yxn0WfASr-VFAUDa7-sFnT
+	9fnUUIcSsGvfJTRUUUbkkYjsxI4VWxJwAYFVCjjxCrM7AC8VAFwI0_Wr0E3s1l1xkIjI8I
+	6I8E6xAIw20EY4v20xvaj40_Wr0E3s1l1IIY67AEw4v_Jr0_Jr4l82xGYIkIc2x26280x7
+	IE14v26r126s0DM28IrcIa0xkI8VCY1x0267AKxVW5JVCq3wA2ocxC64kIII0Yj41l84x0
+	c7CEw4AK67xGY2AK021l84ACjcxK6xIIjxv20xvE14v26w1j6s0DM28EF7xvwVC0I7IYx2
+	IY6xkF7I0E14v26r4UJVWxJr1l84ACjcxK6I8E87Iv67AKxVW0oVCq3wA2z4x0Y4vEx4A2
+	jsIEc7CjxVAFwI0_GcCE3s1le2I262IYc4CY6c8Ij28IcVAaY2xG8wAqx4xG64xvF2IEw4
+	CE5I8CrVC2j2WlYx0E2Ix0cI8IcVAFwI0_Jrv_JF1lYx0Ex4A2jsIE14v26r4j6F4UMcvj
+	eVCFs4IE7xkEbVWUJVW8JwACjcxG0xvY0x0EwIxGrwACI402YVCY1x02628vn2kIc2xKxw
+	CY1x0262kKe7AKxVWUtVW8ZwCF04k20xvY0x0EwIxGrwCFx2IqxVCFs4IE7xkEbVWUJVW8
+	JwC20s026c02F40E14v26r1j6r18MI8I3I0E7480Y4vE14v26r106r1rMI8E67AF67kF1V
+	AFwI0_Jw0_GFylIxkGc2Ij64vIr41lIxAIcVC0I7IYx2IY67AKxVW8JVW5JwCI42IY6xII
+	jxv20xvEc7CjxVAFwI0_Gr1j6F4UJwCI42IY6xAIw20EY4v20xvaj40_Jr0_JF4lIxAIcV
+	C2z280aVAFwI0_Gr0_Cr1lIxAIcVC2z280aVCY1x0267AKxVW8Jr0_Cr1UYxBIdaVFxhVj
+	vjDU0xZFpf9x07j5gAwUUUUU=
+X-CM-SenderInfo: 50ld1x5qjk3t3q6ptxnoox23vfohv3gofq/1tbiAREJB2sPWKIDYAA+sd
+
+The NT36536 uses the same register space and SPI framing as the parts
+already described here, it just reports a different touch packet layout.
+
+Signed-off-by: Qianhui Xu <xiaqinghuan@mail.ustc.edu.cn>
+---
+
+*** AI-assistance disclosure ***
+This patch was prepared with the help of an LLM coding assistant.  The
+author reviewed every line, checked every quoted claim against the tree,
+and ran the gates quoted in the cover letter; the design decisions and
+any errors are the author's.
+
+ .../devicetree/bindings/input/touchscreen/novatek,nvt-ts.yaml    | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/input/touchscreen/novatek,nvt-ts.yaml b/Documentation/devicetree/bindings/input/touchscreen/novatek,nvt-ts.yaml
+index f1992c1fb76e1..4b6b05397fee3 100644
+--- a/Documentation/devicetree/bindings/input/touchscreen/novatek,nvt-ts.yaml
++++ b/Documentation/devicetree/bindings/input/touchscreen/novatek,nvt-ts.yaml
+@@ -17,6 +17,7 @@ properties:
+   compatible:
+     enum:
+       - novatek,nt11205-ts
++      - novatek,nt36536-ts
+       - novatek,nt36672a-ts
+ 
+   reg:

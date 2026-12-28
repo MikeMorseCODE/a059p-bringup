@@ -1,0 +1,2358 @@
+From 961fe796d0ab72052bcf9da1a4b617d8af716e1e Mon Sep 17 00:00:00 2001
+From: psyclyx <me@psyclyx.xyz>
+Date: Mon, 21 Dec 2026 03:05:04 -0800
+Subject: [PATCH] input/nt36672c: Add Novatek NT36672C SPI touchscreen with
+ SRAM firmware loading
+
+---
+ Cargo.lock                                    |  28 ++
+ Cargo.toml                                    |   4 +
+ drivers/input/nt36672c/Cargo.toml             |  36 ++
+ drivers/input/nt36672c/README.md              |  63 +++
+ drivers/input/nt36672c/benches/datapath.rs    |  17 +
+ drivers/input/nt36672c/model/Cargo.toml       |  27 ++
+ .../model/examples/nt36672c_wasm_demo.rs      |  22 +
+ drivers/input/nt36672c/model/src/lib.rs       | 335 +++++++++++++
+ drivers/input/nt36672c/src/config.rs          |  81 ++++
+ drivers/input/nt36672c/src/ctrl.rs            | 324 +++++++++++++
+ drivers/input/nt36672c/src/error.rs           |  47 ++
+ drivers/input/nt36672c/src/firmware.rs        | 149 ++++++
+ drivers/input/nt36672c/src/lib.rs             |  59 +++
+ drivers/input/nt36672c/src/link.rs            | 226 +++++++++
+ drivers/input/nt36672c/src/power.rs           |  61 +++
+ drivers/input/nt36672c/src/proofs.rs          |  48 ++
+ drivers/input/nt36672c/src/wire.rs            | 149 ++++++
+ drivers/input/nt36672c/tests/audit.rs         |  47 ++
+ drivers/input/nt36672c/tests/controller.rs    | 459 ++++++++++++++++++
+ 19 files changed, 2182 insertions(+)
+ create mode 100644 drivers/input/nt36672c/Cargo.toml
+ create mode 100644 drivers/input/nt36672c/README.md
+ create mode 100644 drivers/input/nt36672c/benches/datapath.rs
+ create mode 100644 drivers/input/nt36672c/model/Cargo.toml
+ create mode 100644 drivers/input/nt36672c/model/examples/nt36672c_wasm_demo.rs
+ create mode 100644 drivers/input/nt36672c/model/src/lib.rs
+ create mode 100644 drivers/input/nt36672c/src/config.rs
+ create mode 100644 drivers/input/nt36672c/src/ctrl.rs
+ create mode 100644 drivers/input/nt36672c/src/error.rs
+ create mode 100644 drivers/input/nt36672c/src/firmware.rs
+ create mode 100644 drivers/input/nt36672c/src/lib.rs
+ create mode 100644 drivers/input/nt36672c/src/link.rs
+ create mode 100644 drivers/input/nt36672c/src/power.rs
+ create mode 100644 drivers/input/nt36672c/src/proofs.rs
+ create mode 100644 drivers/input/nt36672c/src/wire.rs
+ create mode 100644 drivers/input/nt36672c/tests/audit.rs
+ create mode 100644 drivers/input/nt36672c/tests/controller.rs
+
+diff --git a/Cargo.lock b/Cargo.lock
+index 5ed516d6..f7cc98ca 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -2409,6 +2409,34 @@ dependencies = [
+  "proptest",
+ ]
+ 
++[[package]]
++name = "pure-nt36672c"
++version = "0.1.0"
++dependencies = [
++ "criterion",
++ "proptest",
++ "pure-hw",
++ "pure-nt36672c-model",
++ "pure-probe",
++ "pure-qcom-geni",
++ "pure-qcom-geni-model",
++ "pure-sim",
++ "pure-spi",
++ "pure-spi-model",
++ "pure-touch",
++]
++
++[[package]]
++name = "pure-nt36672c-model"
++version = "0.1.0"
++dependencies = [
++ "pure-hw",
++ "pure-nt36672c",
++ "pure-sim",
++ "pure-spi",
++ "pure-spi-model",
++]
++
+ [[package]]
+ name = "pure-nvme"
+ version = "0.1.0"
+diff --git a/Cargo.toml b/Cargo.toml
+index 076ce989..c0459a2f 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -259,6 +259,8 @@ members = [
+   "drivers/platform/qcom-geni/model",
+   "drivers/platform/exynos-usi",
+   "drivers/platform/exynos-usi/model",
++  "drivers/input/nt36672c",
++  "drivers/input/nt36672c/model",
+   "drivers/input/ili7807s",
+   "drivers/input/ili7807s/model",
+   "drivers/display/qcom-dsi",
+@@ -628,6 +630,8 @@ qcom-geni = { package = "pure-qcom-geni", path = "drivers/platform/qcom-geni" }
+ qcom-geni-model = { package = "pure-qcom-geni-model", path = "drivers/platform/qcom-geni/model" }
+ exynos-usi = { package = "pure-exynos-usi", path = "drivers/platform/exynos-usi" }
+ exynos-usi-model = { package = "pure-exynos-usi-model", path = "drivers/platform/exynos-usi/model" }
++nt36672c = { package = "pure-nt36672c", path = "drivers/input/nt36672c" }
++nt36672c-model = { package = "pure-nt36672c-model", path = "drivers/input/nt36672c/model" }
+ ili7807s = { package = "pure-ili7807s", path = "drivers/input/ili7807s" }
+ ili7807s-model = { package = "pure-ili7807s-model", path = "drivers/input/ili7807s/model" }
+ qcom-dsi = { package = "pure-qcom-dsi", path = "drivers/display/qcom-dsi" }
+diff --git a/drivers/input/nt36672c/Cargo.toml b/drivers/input/nt36672c/Cargo.toml
+new file mode 100644
+index 00000000..db32d0b4
+--- /dev/null
++++ b/drivers/input/nt36672c/Cargo.toml
+@@ -0,0 +1,36 @@
++[package]
++name = "pure-nt36672c"
++description = "Novatek NT36672C SPI touchscreen with SRAM firmware loading"
++version.workspace = true
++edition.workspace = true
++rust-version.workspace = true
++license.workspace = true
++repository.workspace = true
++
++[lib]
++name = "nt36672c"
++
++[package.metadata.drivers]
++role = "driver"
++
++[dependencies]
++hw.workspace = true
++spi.workspace = true
++touch.workspace = true
++
++[dev-dependencies]
++proptest.workspace = true
++sim.workspace = true
++probe.workspace = true
++nt36672c-model.workspace = true
++spi-model.workspace = true
++qcom-geni.workspace = true
++qcom-geni-model.workspace = true
++criterion = { version = "0.5", default-features = false }
++
++[[bench]]
++name = "datapath"
++harness = false
++
++[lints]
++workspace = true
+diff --git a/drivers/input/nt36672c/README.md b/drivers/input/nt36672c/README.md
+new file mode 100644
+index 00000000..846ed06c
+--- /dev/null
++++ b/drivers/input/nt36672c/README.md
+@@ -0,0 +1,63 @@
++# pure-nt36672c
++
++Novatek NT36672C no-flash SPI touchscreen. A matching trim ID selects
++the NT36675 XDATA map. The read path drops both the address and dummy
++cycles. The interrupt worker returns ten-slot snapshots, wake gestures
++and explicit ESD and watchdog reports.
++
++## Integrating
++
++The caller supplies trusted firmware, the SPI client and reset timing.
++`Firmware::parse` checks the footer, version pair, overlay table and
++SRAM ranges, then recomputes the ILM and DLM CRCs. Call `start` after
++reset or `adopt` for an existing application. `Config::LINUX` supplies
++bounded waits and retry counts, including two additional downloads
++after a boot timeout. The final failure retains the controller's CRC
++diagnostics in `boot_crc`. Only the display owner may call
++`request_display_off` for a confirmed instruction bank failure.
++
++Use `Panel` with `touch::power::Session` to replay edge rejection,
++charger, headset and game settings after each download. Choose
++`Suspend::Gesture` with `suspend_wake` to retain gesture sensing.
++On an IRQ call `report` from a worker and commit good frames through
++`touch::Tracker`. Ignore `Retry` events. After `Esd`, poll
++`esd_expired` while active. Valid contacts or successful tuning reset
++the inactivity interval. On expiry, a fourth watchdog report or display
++reset, release old contacts and use `Session::reload`. Recover a failed
++bus before attempting further panel operations.
++
++## Sources
++
++LineageOS
++[Novatek controller](https://github.com/LineageOS/android_kernel_oneplus_sm4350/blob/98a38783f42f5588bf00cd933e299aedc589bc10/drivers/input/touchscreen/oplus_touchscreen_v2/Novatek/NT36672C_noflash/nvt_drivers_nt36672c_noflash.c),
++[command IDs](https://github.com/LineageOS/android_kernel_oneplus_sm4350/blob/98a38783f42f5588bf00cd933e299aedc589bc10/drivers/input/touchscreen/oplus_touchscreen_v2/Novatek/NT36672C_noflash/nvt_drivers_nt36672c_noflash.h) and
++[panel image properties](https://github.com/LineageOS/android_kernel_oneplus_sm4350/blob/98a38783f42f5588bf00cd933e299aedc589bc10/arch/arm64/boot/dts/vendor/dre/dre_tp_firmware.dtsi).
++See `nvt_bin_header_parser`, `Download_Firmware_HW_CRC`,
++`nvt_check_crc_done_ilm_err`, `nvt_get_touch_points`,
++`nvt_get_gesture_info` and `nvt_extend_cmd_store`.
++
++## Verification
++
++[T1 properties](tests/controller.rs) cover firmware object parsing.
++[T2 model tests](tests/) cover boot, interrupt handling and link loss.
++[T3 Kani proofs](src/proofs.rs) cover page splits and wake coordinates.
++
++| Component | Evidence |
++| --- | --- |
++| Addressing and reports | Kani page, point and wake geometry proofs, randomized round trips, checksum and duplicate slot failures |
++| Boot | SRAM-backed CRC model, bad ILM and DLM, interrupted download, retained diagnostics and Kani display recovery flags |
++| IRQ worker | SPI model and GENI over its MMIO model, removal at 217 accesses, sync and fence audits |
++| Reference images | Set `NT36672C_IMAGES` to a path list of binary image properties. Both 139,264-byte images were checked against independent C CRCs and run through the SPI model |
++| Power | `touch-power/tests/incell.rs` covers retained gestures and settings across reload, suspend and display resume |
++
++An offline comparison against the two Linux report functions matched
++8,192 frames containing 41,196 contacts and 8,192 gesture packets.
++The test suite has 18 tests and four Kani harnesses. Debug x86-64 futures
++over GENI measure 1,488 bytes for start and 1,232 bytes for a report.
++The benchmark decodes ten contacts. The WASI demo boots and reads one.
++
++## Known gaps
++
++No factory calibration, raw matrix dump or debug log interface. The
++host must authenticate images and schedule ESD checks. No physical
++panel testing.
+diff --git a/drivers/input/nt36672c/benches/datapath.rs b/drivers/input/nt36672c/benches/datapath.rs
+new file mode 100644
+index 00000000..43b75ab3
+--- /dev/null
++++ b/drivers/input/nt36672c/benches/datapath.rs
+@@ -0,0 +1,17 @@
++//! Point decoder.
++#![allow(missing_docs)]
++use core::hint::black_box;
++use criterion::{Criterion, criterion_group, criterion_main};
++use nt36672c::wire;
++fn bench(c: &mut Criterion) {
++    let mut b = [0u8; wire::LENGTH];
++    for i in 0..10 {
++        b[i * 6] = (i as u8 + 1) * 8 + 1;
++        b[64] = b[64].wrapping_sub(b[i * 6]);
++    }
++    c.bench_function("nt36672c_ten_contacts", |ben| {
++        ben.iter(|| wire::decode(black_box(&b), false));
++    });
++}
++criterion_group!(benches, bench);
++criterion_main!(benches);
+diff --git a/drivers/input/nt36672c/model/Cargo.toml b/drivers/input/nt36672c/model/Cargo.toml
+new file mode 100644
+index 00000000..dc2b2b2e
+--- /dev/null
++++ b/drivers/input/nt36672c/model/Cargo.toml
+@@ -0,0 +1,27 @@
++[package]
++name = "pure-nt36672c-model"
++description = "Device model for pure-nt36672c"
++version.workspace = true
++edition.workspace = true
++rust-version.workspace = true
++license.workspace = true
++repository.workspace = true
++
++[lib]
++name = "nt36672c_model"
++
++[package.metadata.drivers]
++role = "model"
++model-of = "pure-nt36672c"
++
++[dependencies]
++sim.workspace = true
++hw.workspace = true
++spi.workspace = true
++spi-model.workspace = true
++
++[dev-dependencies]
++nt36672c.workspace = true
++
++[lints]
++workspace = true
+diff --git a/drivers/input/nt36672c/model/examples/nt36672c_wasm_demo.rs b/drivers/input/nt36672c/model/examples/nt36672c_wasm_demo.rs
+new file mode 100644
+index 00000000..760e89fb
+--- /dev/null
++++ b/drivers/input/nt36672c/model/examples/nt36672c_wasm_demo.rs
+@@ -0,0 +1,22 @@
++//! SRAM boot and one touch.
++use nt36672c::{Controller, Firmware, Report};
++use nt36672c_model::{Panel, image, packet};
++use spi_model::{SimSpi, TargetBus};
++fn main() {
++    let s = sim::Sim::new(sim::FlatRegs::new(0), sim::DMA_BASE);
++    let mut spi = SimSpi::new(TargetBus::default().with(0, Panel::new(9)));
++    let mut c = Controller::new(nt36672c_model::CLIENT);
++    let data = image();
++    let fw = Firmware::parse(&data).unwrap();
++    let info = s.run(c.start(&mut spi, &s, &fw)).unwrap();
++    spi.bus
++        .target::<Panel>(0)
++        .unwrap()
++        .queue(packet(&[9, 15, 17, 0x53, 4, 11]));
++    let Report::Touch(t) = s.run(c.report(&mut spi, &s)).unwrap() else {
++        panic!()
++    };
++    let p = t.get(0).unwrap();
++    assert_eq!(p.x, 245);
++    println!("NT36672C {info:?} {p:?}");
++}
+diff --git a/drivers/input/nt36672c/model/src/lib.rs b/drivers/input/nt36672c/model/src/lib.rs
+new file mode 100644
+index 00000000..55f1e1b5
+--- /dev/null
++++ b/drivers/input/nt36672c/model/src/lib.rs
+@@ -0,0 +1,335 @@
++//! Byte-level NT36672C target. Models the dummy cycle, address latch,
++//! trim, bootloader CRC engine, SRAM, reset and event mailbox.
++#![forbid(unsafe_code)]
++use spi_model::Target;
++
++/// Reported firmware identity.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub struct ModelConfig {
++    /// Running firmware version.
++    pub version: u8,
++    /// Firmware sub-version.
++    pub subversion: u8,
++    /// Project ID.
++    pub project: u16,
++}
++/// Hardware behavior at the next boot or mailbox transaction.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum Fault {
++    /// Suppress the ready state at startup.
++    BootStall(bool),
++    /// Leave the command port busy.
++    Stuck(bool),
++    /// Corrupt an SRAM byte immediately before the next CRC calculation.
++    Corrupt(usize),
++    /// Corrupt the ILM result on every download.
++    BadInstruction(bool),
++    /// Reject this many applications of a runtime command.
++    Nack(u8),
++    /// Fail this many F2C request checks.
++    DisplayRetry(u16),
++    /// Leave the F2C enable bit set.
++    DisplayBusy(bool),
++}
++const EVENT: usize = 0x22d00;
++
++/// Emulated NT36672C, initially running the given firmware.
++pub struct Panel {
++    config: ModelConfig,
++    presence: sim::Presence,
++    data: Vec<u8>,
++    tx: Vec<u8>,
++    page: usize,
++    event: Option<[u8; 78]>,
++    corrupt: Option<usize>,
++    bad_ilm: bool,
++    nack: u8,
++    display_retry: u16,
++    display_busy: bool,
++    display_off: bool,
++    downloads: u32,
++    packets: Vec<Vec<u8>>,
++    /// Ignore boot-ready to exercise reset timeouts.
++    crc_failure: bool,
++    /// Do not acknowledge a host command.
++    stuck: bool,
++    /// Commands in issue order.
++    pub commands: Vec<u8>,
++}
++impl Panel {
++    /// Project 0x1234, sub-version 2.
++    pub fn new(version: u8) -> Self {
++        Self::with_config(ModelConfig {
++            version,
++            subversion: 2,
++            project: 0x1234,
++        })
++    }
++    /// Create a controller with the chosen project and firmware IDs.
++    pub fn with_config(config: ModelConfig) -> Self {
++        let version = config.version;
++        let mut data = vec![0; 0x4_0000];
++        data[0x1f64e..0x1f654].copy_from_slice(&[12, 0x13, 0x2c, 0x72, 0x66, 3]);
++        data[EVENT + 0x60] = 0xa3;
++        data[EVENT + 0x78] = version;
++        data[EVENT + 0x79] = !version;
++        data[EVENT + 0x85] = config.subversion;
++        data[EVENT + 0x9a..EVENT + 0x9c].copy_from_slice(&config.project.to_le_bytes());
++        data[0x3f30e] = 5;
++        Self {
++            config,
++            presence: sim::Presence::new(data.len()),
++            data,
++            tx: vec![],
++            page: 0,
++            event: None,
++            corrupt: None,
++            bad_ilm: false,
++            nack: 0,
++            display_retry: 0,
++            display_busy: false,
++            display_off: false,
++            downloads: 0,
++            packets: vec![],
++            crc_failure: false,
++            stuck: false,
++            commands: vec![],
++        }
++    }
++    /// Initial firmware identity.
++    pub const fn config(&self) -> ModelConfig {
++        self.config
++    }
++    /// Simulate loss of power. Further transfers return idle high.
++    pub fn vanish(&mut self) {
++        self.presence.vanish();
++    }
++    /// Inject an interrupt.
++    pub fn queue(&mut self, data: [u8; 78]) {
++        self.event = Some(data);
++    }
++    /// XDATA, including SRAM, for inspection and fault injection.
++    pub fn data(&mut self) -> &mut [u8] {
++        &mut self.data
++    }
++
++    /// Inject a boot or command fault.
++    pub fn inject(&mut self, f: Fault) {
++        match f {
++            Fault::BootStall(v) => self.crc_failure = v,
++            Fault::Stuck(v) => self.stuck = v,
++            Fault::Corrupt(off) => self.corrupt = Some(off),
++            Fault::BadInstruction(v) => self.bad_ilm = v,
++            Fault::Nack(n) => self.nack = n,
++            Fault::DisplayRetry(n) => self.display_retry = n,
++            Fault::DisplayBusy(b) => self.display_busy = b,
++        }
++    }
++    /// Number of requests submitted to the hardware CRC engine.
++    pub const fn downloads(&self) -> u32 {
++        self.downloads
++    }
++    /// Successful panel display-off request sent over F2C.
++    pub const fn display_off(&self) -> bool {
++        self.display_off
++    }
++    /// Host command payloads since the last bootloader reset.
++    pub fn packets(&self) -> &[Vec<u8>] {
++        &self.packets
++    }
++    fn field(&self, off: usize) -> usize {
++        usize::from(self.data[off])
++            | usize::from(self.data[off + 1]) << 8
++            | usize::from(self.data[off + 2]) << 16
++    }
++    fn boot(&mut self) {
++        self.downloads += 1;
++        if let Some(offset) = self.corrupt.take()
++            && let Some(b) = self.data[..0x3_0000].get_mut(offset)
++        {
++            *b ^= 1;
++        }
++        let mut flags = 4;
++        for (index, (address, last)) in [(0x3f128, 0x3f118), (0x3f12c, 0x3f130)]
++            .into_iter()
++            .enumerate()
++        {
++            let off = self.field(address);
++            let len = (self.field(last) & 0x1_ffff) + 1;
++            let Some(bytes) = self.data[..0x3_0000].get(off..off + len) else {
++                flags |= 1 << index;
++                continue;
++            };
++            let mut value = hw::crc32::be(u32::MAX, bytes);
++            if self.bad_ilm && index == 0 {
++                value ^= 1;
++            }
++            let expected = 0x3f100 + 4 * index;
++            if self.data[expected..expected + 4] != value.to_le_bytes() {
++                flags |= 1 << index;
++            }
++            let actual = 0x3f120 + 4 * index;
++            self.data[actual..actual + 4].copy_from_slice(&value.to_le_bytes());
++        }
++        self.data[0x3f133] = flags;
++        if flags == 4 && !self.crc_failure {
++            self.data[EVENT + 0x60] = 0xa3;
++        }
++    }
++    fn display(&mut self) {
++        if self.display_busy {
++            return;
++        }
++        self.data[0x3f280] &= !1;
++        self.data[0x3f281] = 0;
++        if self.display_retry != 0 {
++            self.display_retry -= 1;
++            return;
++        }
++        if self.data[0x3f280] & 0x26 == 0x26
++            && self.data[0x3f284..0x3f286] == [0, 0x28]
++            && self.data[0x3f286..0x3f289] == [0x98, 0x51, 0]
++            && self.data[0x3f283] == 1
++            && self.data[0x3f291] == 1
++            && self.data[0x25198] == 0
++        {
++            self.data[0x3f281] = 4;
++            self.display_off = true;
++        }
++    }
++    fn commit(&mut self, offset: usize) {
++        match offset {
++            0x3f0fe if self.data[offset] == 0x69 => {
++                self.data[EVENT + 0x60] = 0;
++                self.data[0x3f100..0x3f134].fill(0);
++                self.data[0x3f30e] = 5;
++                self.commands.clear();
++                self.packets.clear();
++                self.event = None;
++            }
++            0x3f10d
++                if self.data[offset] == 1
++                    && self.data[0x3f30e] == 0x85
++                    && self.commands.last() == Some(&0xae) =>
++            {
++                self.boot();
++            }
++            0x3f280 if self.data[offset] & 1 != 0 => self.display(),
++            0x3f0fe if self.data[offset] == 0xaa => self.data[EVENT + 0x60] = 0,
++            0x22d50 => {
++                self.commands.push(self.data[offset]);
++                self.packets.push(self.tx[1..].to_vec());
++                if self.nack > 0 && self.data[offset] != 0xae {
++                    self.nack -= 1;
++                } else if !self.stuck {
++                    self.data[offset] = 0;
++                }
++            }
++            _ => (),
++        }
++    }
++}
++impl Target for Panel {
++    fn select(&mut self) {
++        self.tx.clear();
++    }
++    fn exchange(&mut self, b: u8) -> u8 {
++        if !self.presence.is_present() {
++            return 255;
++        }
++        let i = self.tx.len();
++        self.tx.push(b);
++        let cmd = self.tx[0];
++        if i < 2 || cmd & 128 != 0 {
++            return 0xff;
++        }
++        let offset = self.page + usize::from(cmd) + i - 2;
++        if cmd == 0
++            && self.page == EVENT
++            && let Some(data) = self.event.as_ref()
++        {
++            return data.get(i - 2).copied().unwrap_or(255);
++        }
++        self.data.get(offset).copied().unwrap_or(255)
++    }
++    fn deselect(&mut self) {
++        if !self.presence.is_present() {
++            return;
++        }
++        let Some((&cmd, payload)) = self.tx.split_first() else {
++            return;
++        };
++        if cmd == 255 && payload.len() == 2 {
++            self.page = usize::from(u16::from_be_bytes([payload[0], payload[1]])) << 7;
++        } else if cmd == 0 && self.page == EVENT && payload.len() == 79 {
++            self.event = None;
++        } else if cmd & 128 != 0 && !payload.is_empty() {
++            let a = self.page + usize::from(cmd & 127);
++            if let Some(dst) = self.data.get_mut(a..a + payload.len()) {
++                dst.copy_from_slice(payload);
++                self.commit(a);
++            }
++        }
++    }
++    fn irq_asserted(&self) -> bool {
++        self.presence.is_present() && self.event.is_some()
++    }
++}
++
++/// Two ILM packets, one DLM packet, one header block, one overlay.
++pub fn image() -> Vec<u8> {
++    let mut b = vec![0u8; 8196];
++    for (offset, value) in [
++        (0, 0x40u32),
++        (4, 0),
++        (8, 516),
++        (12, 0x400),
++        (16, 0x27040),
++        (20, 29),
++        (0x30, 0x2b000),
++        (0x34, 63),
++        (0x38, 0),
++        (0x400, 0x28f70),
++        (0x404, 7),
++        (0x408, 0x800),
++    ] {
++        b[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
++    }
++    b[0x28] = 0x11;
++    for (i, x) in b[64..581].iter_mut().enumerate() {
++        *x = i as u8;
++    }
++    b[0x800..0x808].copy_from_slice(b"OVERLAYS");
++    b[4096..4098].copy_from_slice(&[9, !9]);
++    b[8189..8192].copy_from_slice(b"NVT");
++    let ilm = hw::crc32::be(u32::MAX, &b[64..581]);
++    let dlm = hw::crc32::be(u32::MAX, &b[0x400..0x400 + 30]);
++    b[24..28].copy_from_slice(&ilm.to_le_bytes());
++    b[28..32].copy_from_slice(&dlm.to_le_bytes());
++    footer(&mut b);
++    b
++}
++/// Recompute the binary checksum of a test image with space for the footer.
++pub fn footer(b: &mut [u8]) {
++    let n = b.len() - 4;
++    let checksum = b[..n]
++        .iter()
++        .fold((n - 1) as u32, |s, &v| s.wrapping_add(u32::from(v)))
++        .wrapping_neg();
++    b[n..].copy_from_slice(&checksum.to_le_bytes());
++}
++
++/// Build a checksummed point packet from the supplied prefix.
++pub fn packet(prefix: &[u8]) -> [u8; 78] {
++    let mut out = [0u8; 78];
++    out[..prefix.len()].copy_from_slice(prefix);
++    out[64] = out[..64].iter().copied().fold(0u8, u8::wrapping_sub);
++    out
++}
++
++/// SPI wiring for the example and tests.
++pub const CLIENT: spi::Client = spi::Client {
++    cs: 0,
++    max_hz: 12_000_000,
++    mode: spi::Mode::Mode0,
++};
+diff --git a/drivers/input/nt36672c/src/config.rs b/drivers/input/nt36672c/src/config.rs
+new file mode 100644
+index 00000000..f82f4d56
+--- /dev/null
++++ b/drivers/input/nt36672c/src/config.rs
+@@ -0,0 +1,81 @@
++//! Caller-selected bounds for reset, boot and host command handling.
++use core::time::Duration;
++use hw::{Bound, time::ms};
++/// Controller settling intervals and polling bounds.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct Timeouts {
++    /// Bootloader reset delay.
++    pub reset: Duration,
++    /// Delay before another chip identification attempt.
++    pub trim: Duration,
++    /// Boot ready settling interval.
++    pub start: Duration,
++    /// Time to reach RESET_STATE_INIT after initial delay.
++    pub boot: Bound,
++    /// Host mailbox completion and reissue interval.
++    pub command: Bound,
++    /// Display bridge idle reset.
++    pub idle: Duration,
++    /// F2C request enable clear.
++    pub display: Bound,
++    /// Inactivity interval after a firmware recovery indication.
++    pub esd: Duration,
++}
++
++impl Timeouts {
++    /// Vendor Linux timings.
++    pub const LINUX: Self = Self {
++        reset: ms(5),
++        trim: ms(10),
++        start: ms(5),
++        boot: Bound::new(ms(100), ms(10)),
++        command: Bound::new(ms(80), ms(20)),
++        idle: ms(15),
++        display: Bound::new(ms(20), ms(1)),
++        esd: ms(2000),
++    };
++}
++/// Additional attempts after the first one.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct Retries {
++    /// Unrecognized chip ID.
++    pub trim: u8,
++    /// Boot did not reach ready state.
++    pub download: u8,
++    /// Inconsistent firmware version complement.
++    pub info: u8,
++    /// Unacknowledged host command.
++    pub command: u8,
++    /// Unsuccessful display bridge completion.
++    pub display: u16,
++}
++
++impl Retries {
++    /// Vendor Linux retry limits.
++    pub const LINUX: Self = Self {
++        trim: 4,
++        download: 2,
++        info: 3,
++        command: 4,
++        display: 1000,
++    };
++}
++/// Host-controlled boot and runtime policy.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct Config {
++    /// Settling intervals.
++    pub timeouts: Timeouts,
++    /// Retry policy.
++    pub retries: Retries,
++    /// Frame count for extended edge rejection commands.
++    pub monitor_frames: u8,
++}
++
++impl Config {
++    /// Reference behavior for a caller-supplied panel image.
++    pub const LINUX: Self = Self {
++        timeouts: Timeouts::LINUX,
++        retries: Retries::LINUX,
++        monitor_frames: 40,
++    };
++}
+diff --git a/drivers/input/nt36672c/src/ctrl.rs b/drivers/input/nt36672c/src/ctrl.rs
+new file mode 100644
+index 00000000..e7f14c7b
+--- /dev/null
++++ b/drivers/input/nt36672c/src/ctrl.rs
+@@ -0,0 +1,324 @@
++//! Serialized firmware, wake and recovery operations.
++use crate::{
++    Config, Error, Fault, Firmware, Invalid, Report, Result, Wait, error::bus, link::Link, wire,
++};
++use hw::{Clock, Diag, Instant, Sleep, lifecycle::enter};
++use spi::{Client, Spi};
++use touch::control::Edge;
++/// Bootloader diagnostic after a failed application launch.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct Crc {
++    /// Completion and bank errors.
++    pub flags: u8,
++    /// Actual ILM CRC.
++    pub instruction: u32,
++    /// Actual DLM CRC.
++    pub data: u32,
++}
++
++impl Crc {
++    /// linux: nvt_check_crc_done_ilm_err.
++    pub const fn display_recovery(self) -> bool {
++        self.flags & 5 == 5 || self.flags == 0xfe
++    }
++    const fn mismatch(self) -> bool {
++        self.flags == 0xfe || self.flags & 4 != 0 && self.flags & 3 != 0
++    }
++}
++
++/// Controller lifecycle.
++#[derive(Debug, Copy, Clone, PartialEq, Eq)]
++pub enum State {
++    /// Unprobed.
++    Attached,
++    /// Download in progress.
++    Loading,
++    /// Checking firmware or changing mode.
++    Handoff,
++    /// Touch reports.
++    Running,
++    /// Low-power gesture wake.
++    Gesture,
++    /// Waiting for reset.
++    Sleep,
++    /// Requires recovery.
++    Failed,
++}
++hw::staged! {
++    State {
++        Attached => Attached,
++        Loading => Reset,
++        Handoff => Handoff,
++        Running => Running,
++        Gesture => Stopped,
++        Sleep => Stopped,
++        Failed => Failed,
++    }
++}
++
++/// Running firmware identity.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct Info {
++    /// Major version and its sub-version.
++    pub version: (u8, u8),
++    /// Project ID at EVENT_MAP_PROJECTID.
++    pub project: u16,
++}
++
++/// Event mailbox commands.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum Command {
++    /// Quiesce for display power down.
++    Sleep,
++    /// Switch reports to wake gestures.
++    Gesture,
++    /// Select the charger noise filter.
++    Charging(bool),
++    /// Select the game profile.
++    Game(bool),
++    /// Connected headset.
++    Headset(bool),
++    /// Edge rejection and palm orientation.
++    Edge(Edge),
++    /// Enable periodic frequency hopping.
++    Hopping(bool),
++    /// Select a fixed hopping frequency.
++    FixedFrequency(bool),
++}
++impl Command {
++    pub(crate) const fn byte(self) -> u8 {
++        match self {
++            Self::Sleep => 0x11,
++            Self::Gesture => 0x13,
++            Self::Charging(true) => 0x53,
++            Self::Charging(false) => 0x51,
++            Self::Game(true) => 0x7d,
++            Self::Game(false) => 0x7e,
++            Self::Headset(true) => 0x77,
++            Self::Headset(false) => 0x78,
++            Self::Hopping(true) => 0x73,
++            Self::Hopping(false) => 0x74,
++            Self::FixedFrequency(true) => 0x75,
++            Self::FixedFrequency(false) => 0x76,
++            Self::Edge(Edge::Portrait) => 0x7a,
++            Self::Edge(Edge::Landscape270) => 0x7b,
++            Self::Edge(Edge::Landscape90) => 0x7c,
++        }
++    }
++}
++
++/// One touchscreen, with no borrowed bus or image.
++pub struct Controller {
++    client: Client,
++    state: State,
++    watchdog: u8,
++    cfg: Config,
++    crc: Option<Crc>,
++    activity: Option<Instant>,
++}
++impl Controller {
++    /// Attach on the chosen CS.
++    pub const fn new(client: Client) -> Self {
++        Self::with_config(client, Config::LINUX)
++    }
++    /// Attach with explicit timing and retry bounds.
++    pub const fn with_config(client: Client, cfg: Config) -> Self {
++        Self {
++            client,
++            cfg,
++            crc: None,
++            activity: None,
++            state: State::Attached,
++            watchdog: 0,
++        }
++    }
++    /// Controller state.
++    pub const fn state(&self) -> State {
++        self.state
++    }
++    fn finish<T>(&mut self, h: &(impl Diag + ?Sized), r: Result<T>, next: State) -> Result<T> {
++        enter(
++            h,
++            &mut self.state,
++            if r.is_ok() { next } else { State::Failed },
++        );
++        r
++    }
++    /// Reset, identify, download, program both CRC banks and check firmware.
++    pub async fn start<B: Spi + ?Sized, H: Sleep + Diag + ?Sized>(
++        &mut self,
++        spi: &mut B,
++        h: &H,
++        fw: &Firmware<'_>,
++    ) -> Result<Info> {
++        enter(h, &mut self.state, State::Loading);
++        self.watchdog = 0;
++        self.activity = None;
++        self.crc = None;
++        let mut link = Link {
++            client: self.client,
++            cfg: &self.cfg,
++            spi,
++            h,
++        };
++        let r = async {
++            link.identify().await?;
++            let mut retries = self.cfg.retries.download;
++            loop {
++                match link.load(fw).await {
++                    Err(
++                        e @ Error::Timeout {
++                            waiting_for: Wait::Boot,
++                            ..
++                        },
++                    ) => {
++                        let crc = link.crc().await?;
++                        if retries == 0 {
++                            self.crc = Some(crc);
++                            return Err(if crc.mismatch() {
++                                Fault::Crc(crc.flags).into()
++                            } else {
++                                e
++                            });
++                        }
++                        retries -= 1;
++                    }
++                    result => return result,
++                }
++            }
++        }
++        .await;
++        self.finish(h, r, State::Running)
++    }
++    /// Adopt a known matching, already loaded controller without reset.
++    pub async fn adopt<B: Spi + ?Sized, H: Sleep + Diag + ?Sized>(
++        &mut self,
++        spi: &mut B,
++        h: &H,
++    ) -> Result<Info> {
++        self.watchdog = 0;
++        self.activity = None;
++        self.crc = None;
++        enter(h, &mut self.state, State::Handoff);
++        let r = Link {
++            client: self.client,
++            cfg: &self.cfg,
++            spi,
++            h,
++        }
++        .ready()
++        .await;
++        self.finish(h, r, State::Running)
++    }
++    /// Wait for the firmware to clear the host command.
++    pub async fn command<B: Spi + ?Sized, H: Sleep + Diag + ?Sized>(
++        &mut self,
++        spi: &mut B,
++        h: &H,
++        cmd: Command,
++    ) -> Result<()> {
++        if self.state != State::Running {
++            return Err(Error::Invalid(Invalid::State));
++        }
++        let next = match cmd {
++            Command::Sleep => State::Sleep,
++            Command::Gesture => State::Gesture,
++            _ => State::Running,
++        };
++        enter(h, &mut self.state, State::Handoff);
++        let r = Link {
++            client: self.client,
++            cfg: &self.cfg,
++            spi,
++            h,
++        }
++        .send(cmd)
++        .await;
++        self.activity = if next == State::Running {
++            self.activity.map(|_| h.now())
++        } else {
++            None
++        };
++        self.finish(h, r, next)
++    }
++    /// Read the event page selected by start, adopt or command.
++    pub async fn report<B: Spi + ?Sized, H: Sleep + Diag + ?Sized>(
++        &mut self,
++        spi: &mut B,
++        h: &H,
++    ) -> Result<Report> {
++        if !matches!(self.state, State::Running | State::Gesture) {
++            return Err(Error::Invalid(Invalid::State));
++        }
++        let mut data = [0; wire::LENGTH];
++        if let Err(e) = self.client.write_read(spi, h, &[0, 0], &mut data, 0).await {
++            enter(h, &mut self.state, State::Failed);
++            return Err(bus(e));
++        }
++        if data == [255; wire::LENGTH] {
++            enter(h, &mut self.state, State::Failed);
++            return Err(Error::Gone);
++        }
++        if wire::watchdog(&data) {
++            self.watchdog += 1;
++            if self.watchdog == 4 {
++                enter(h, &mut self.state, State::Failed);
++                return Err(Error::Device(Fault::Watchdog));
++            }
++        } else {
++            self.watchdog = 0;
++        }
++        let report = wire::decode(&data, self.state == State::Gesture)?;
++        if self.state == State::Running {
++            match report {
++                Report::Esd => self.activity = Some(h.now()),
++                Report::Touch(f) if f.active() != 0 && self.activity.is_some() => {
++                    self.activity = Some(h.now());
++                }
++                _ => {}
++            }
++        }
++        Ok(report)
++    }
++
++    /// Last failed boot CRC registers. Cleared on a new boot or adoption.
++    pub const fn boot_crc(&self) -> Option<Crc> {
++        self.crc
++    }
++    /// Firmware has requested an ESD timer and no active contact or
++    /// mode command refreshed it in time. Use the power worker's reload
++    /// operation with the caller's selected image and input releases.
++    pub fn esd_expired(&self, h: &(impl Clock + ?Sized)) -> bool {
++        self.state == State::Running
++            && self
++                .activity
++                .is_some_and(|t| h.now() - t > self.cfg.timeouts.esd)
++    }
++
++    /// Request display ESD recovery after the bootloader reports ILM
++    /// failure. The display owner must coordinate the ensuing panel reset
++    /// and firmware reload. No display command is sent during normal boot.
++    pub async fn request_display_off<B: Spi + ?Sized, H: Sleep + Diag + ?Sized>(
++        &mut self,
++        spi: &mut B,
++        h: &H,
++    ) -> Result<()> {
++        if self.state != State::Failed || !self.crc.is_some_and(Crc::display_recovery) {
++            return Err(Invalid::State.into());
++        }
++        enter(h, &mut self.state, State::Handoff);
++        let r = Link {
++            client: self.client,
++            cfg: &self.cfg,
++            spi,
++            h,
++        }
++        .display_off()
++        .await;
++        if r.is_ok() {
++            self.crc = None;
++        }
++        enter(h, &mut self.state, State::Failed);
++        r
++    }
++}
+diff --git a/drivers/input/nt36672c/src/error.rs b/drivers/input/nt36672c/src/error.rs
+new file mode 100644
+index 00000000..48c80c8f
+--- /dev/null
++++ b/drivers/input/nt36672c/src/error.rs
+@@ -0,0 +1,47 @@
++//! Boot, bus and report errors.
++hw::errors! {
++    /// Wait labels.
++    pub enum Wait {
++        /// Touch-to-display bridge completion.
++        Display=>"display bridge",
++        /// Reset state in event buffer.
++        Boot => "firmware ready",
++        /// Host command consumption.
++        Command => "host command",
++    }
++    /// Caller errors.
++    pub enum Invalid {
++        /// Operation requires a running controller.
++        State => "touch state",
++        /// Malformed image, bad CRC footer, offsets or SRAM range.
++        Image => "NT36672C firmware",
++    }
++    /// Unsupported controller.
++    pub enum Unsupported {
++        /// Trim ID does not select the NT36675 memory map.
++        Trim => "chip trim",
++    }
++    /// Controller faults.
++    pub enum Fault {
++        /// Bootloader reported a CRC mismatch.
++        Crc(u8)=>"boot CRC flags {:#x}",
++        /// Bridge completed without controller acknowledgement.
++        Display=>"display recovery rejected",
++        /// Underlying SPI error.
++        Bus(hw::error::Kind) => "SPI {:?}",
++        /// Firmware information block is inconsistent.
++        Version => "firmware version",
++        /// Device request to reload SRAM.
++        Watchdog => "touch watchdog",
++        /// Bad packet checksum.
++        Checksum => "event checksum",
++        /// Duplicate slot or malformed object.
++        Object => "touch object",
++    }
++}
++pub(crate) fn bus(e: impl spi::BusError) -> Error {
++    match e.bus_kind() {
++        hw::error::Kind::Gone => Error::Gone,
++        k => Error::Device(Fault::Bus(k)),
++    }
++}
+diff --git a/drivers/input/nt36672c/src/firmware.rs b/drivers/input/nt36672c/src/firmware.rs
+new file mode 100644
+index 00000000..181d340e
+--- /dev/null
++++ b/drivers/input/nt36672c/src/firmware.rs
+@@ -0,0 +1,149 @@
++//! Novatek no-flash image. All offsets are little endian and the
++//! bootloader encodes lengths as the last index, with zero reserved.
++//! linux: nvt_get_fw_need_write_size, nvt_bin_header_parser, CheckSum.
++use crate::{Error, Invalid, Result};
++
++const BAD: Error = Error::Invalid(Invalid::Image);
++const SECTOR: usize = 4096;
++const INFO: usize = 0x30;
++const SRAM_END: usize = 0x3_0000;
++
++fn word(b: &[u8], offset: usize) -> Result<u32> {
++    let s = b
++        .get(offset..)
++        .and_then(|v| v.first_chunk::<4>())
++        .ok_or(BAD)?;
++    Ok(u32::from_le_bytes(*s))
++}
++
++/// One nonempty, prevalidated SRAM transfer.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct Partition<'a> {
++    /// SRAM start.
++    pub address: u32,
++    /// Exact bytes including the last encoded index.
++    pub bytes: &'a [u8],
++    /// Hardware CRC from the header.
++    pub crc: u32,
++}
++
++/// Validated, borrowed image. No allocation per header entry.
++#[derive(Clone, Copy, Debug)]
++pub struct Firmware<'a> {
++    image: &'a [u8],
++    info: usize,
++    overlays: usize,
++    version: u8,
++}
++impl<'a> Firmware<'a> {
++    /// Check footer, version pair, partition tables, every transfer extent
++    /// and the two 17-bit CRC lengths before bootloader reset.
++    pub fn parse(data: &'a [u8]) -> Result<Self> {
++        if !(SECTOR..=0x80_0000).contains(&data.len()) {
++            return Err(BAD);
++        }
++        let (image, tail) = data.split_at(data.len() - 4);
++        let sum = image
++            .iter()
++            .fold(image.len() as u32 - 1, |s, &b| s.wrapping_add(u32::from(b)));
++        if sum.wrapping_neg() != word(tail, 0)? {
++            return Err(BAD);
++        }
++        let sector = image
++            .as_chunks::<SECTOR>()
++            .0
++            .iter()
++            .rev()
++            .find(|s| s.ends_with(b"NVT") || s.ends_with(b"MOD"))
++            .ok_or(BAD)?;
++        if sector[0] != !sector[1] {
++            return Err(BAD);
++        }
++        let end = word(image, 0)? as usize;
++        if !(INFO..=SECTOR).contains(&end) || !end.is_multiple_of(16) {
++            return Err(BAD);
++        }
++        let count = image[0x28];
++        let overlays = if count & 16 == 0 {
++            0
++        } else {
++            usize::from(count & 15)
++        };
++        let fw = Self {
++            image,
++            info: (end - INFO) / 16,
++            overlays,
++            version: sector[0],
++        };
++        for i in 0..fw.count() {
++            let p = fw.partition(i)?;
++            if i < 2 {
++                let bank = p.ok_or(BAD)?;
++                let len = bank.bytes.len();
++                if hw::crc32::be(u32::MAX, bank.bytes) != bank.crc {
++                    return Err(BAD);
++                }
++                if len > 0x2_0000 || (i == 1 && len < overlays * 16) {
++                    return Err(BAD);
++                }
++            }
++        }
++        Ok(fw)
++    }
++
++    /// Version byte from the sector with the end marker.
++    pub const fn version(&self) -> u8 {
++        self.version
++    }
++
++    pub(crate) const fn count(&self) -> usize {
++        2 + self.info + self.overlays
++    }
++
++    pub(crate) fn partition(&self, i: usize) -> Result<Option<Partition<'a>>> {
++        let b = self.image;
++        let (offset, address, size, crc) = if i < 2 {
++            let p = 12 * i;
++            (
++                word(b, p)?,
++                word(b, p + 4)?,
++                word(b, p + 8)?,
++                word(b, 24 + 4 * i)?,
++            )
++        } else {
++            if i >= self.count() {
++                return Err(BAD);
++            }
++            let p = if i < 2 + self.info {
++                INFO + 16 * (i - 2)
++            } else {
++                (word(b, 12)? as usize)
++                    .checked_add(16 * (i - 2 - self.info))
++                    .ok_or(BAD)?
++            };
++            let h = b.get(p..).ok_or(BAD)?;
++            (word(h, 8)?, word(h, 0)?, word(h, 4)?, word(h, 12)?)
++        };
++        if size == 0 {
++            return Ok(None);
++        }
++        let len = (size as usize).checked_add(1).ok_or(BAD)?;
++        if (address as usize).checked_add(len).ok_or(BAD)? > SRAM_END {
++            return Err(BAD);
++        }
++        let bytes = b
++            .get(offset as usize..)
++            .and_then(|s| s.get(..len))
++            .ok_or(BAD)?;
++        Ok(Some(Partition {
++            address,
++            bytes,
++            crc,
++        }))
++    }
++
++    /// Iterate only the nonempty partitions, in download order.
++    pub fn partitions(&self) -> impl Iterator<Item = Partition<'a>> + '_ {
++        (0..self.count()).filter_map(|i| self.partition(i).ok().flatten())
++    }
++}
+diff --git a/drivers/input/nt36672c/src/lib.rs b/drivers/input/nt36672c/src/lib.rs
+new file mode 100644
+index 00000000..e600d7df
+--- /dev/null
++++ b/drivers/input/nt36672c/src/lib.rs
+@@ -0,0 +1,59 @@
++//! # pure-nt36672c
++//!
++//! Novatek NT36672C no-flash touchscreen over SPI.
++//!
++//! ## Layers
++//!
++//! [`firmware`] checks the vendor image before any writes. [`wire`] decodes
++//! the touch packets. The paged SPI interface and bootloader live in
++//! `link`. [`ctrl`] drives the lifecycle and event mailbox.
++//!
++//! ## Who owns what
++//!
++//! The caller supplies a trusted, panel-matched firmware image. A checksum
++//! detects transport errors and does not authenticate an image. The SPI
++//! adapter is borrowed per operation. The optional [`Panel`] worker
++//! borrows the firmware for recovery.
++//!
++//! ## Concurrency contract
++//!
++//! Mask the falling-edge interrupt until ready. Dispatch [`Controller::report`]
++//! from a worker with exclusive access. No I/O in hard IRQ context. Serialize
++//! against display reset, which loses the firmware.
++//!
++//! ## Lifecycle
++//!
++//! | Stage | API | Linux |
++//! | --- | --- | --- |
++//! | attach | `new` | SPI probe |
++//! | reset / start | `start` | nvt_ts_check_chip_ver_trim, Download_Firmware_HW_CRC |
++//! | handoff | `adopt` | nvt_get_fw_info_noflash |
++//! | run | `report` | nvt_trigger_reason, nvt_get_touch_points |
++//! | stop | `command` | nvt_enter_sleep, nvt_enable_black_gesture |
++//! | recover | `start` | nvt_reset |
++//!
++//! ## Wiring it into a kernel
++//!
++//! Supply the matching panel firmware and SPI settings, release reset
++//! and call `start`. Commit verified frames through [`touch::Tracker`].
++//! After a cancelled operation or a watchdog trip, reset the bus, release
++//! contacts and repeat `start`.
++#![no_std]
++#![forbid(unsafe_code)]
++/// Diagnostic name.
++pub const DEVICE: &str = "nt36672c";
++pub mod config;
++pub mod ctrl;
++pub mod error;
++pub mod firmware;
++mod link;
++pub mod power;
++pub use power::{Panel, Suspend};
++#[cfg(kani)]
++mod proofs;
++pub mod wire;
++pub use config::{Config, Retries, Timeouts};
++pub use ctrl::{Command, Controller, Crc, Info, State};
++pub use error::{Error, Fault, Invalid, Result, Unsupported, Wait};
++pub use firmware::Firmware;
++pub use wire::Report;
+diff --git a/drivers/input/nt36672c/src/link.rs b/drivers/input/nt36672c/src/link.rs
+new file mode 100644
+index 00000000..a82e0429
+--- /dev/null
++++ b/drivers/input/nt36672c/src/link.rs
+@@ -0,0 +1,226 @@
++//! NT36675 memory map selected by the NT36672C trim ID.
++use crate::{
++    Command, Config, Crc, Error, Fault, Firmware, Info, Result, Unsupported, Wait, error::bus,
++    firmware::Partition, wire,
++};
++use hw::{Diag, Sleep, wait::Paced};
++use spi::{Client, Spi, Transfer};
++
++const EVENT: u32 = 0x22d00;
++const RESET: u32 = EVENT + 0x60;
++const HOST: u32 = EVENT + 0x50;
++const INFO: u32 = EVENT + 0x78;
++const PROJECT: u32 = EVENT + 0x9a;
++const SWRST: u32 = 0x3f0fe;
++const TRIM: u32 = 0x1f64e;
++const BOOT: u32 = 0x3f10d;
++const BLD_CRC: u32 = 0x3f30e;
++const ILM: [u32; 3] = [0x3f128, 0x3f118, 0x3f100];
++const DLM: [u32; 3] = [0x3f12c, 0x3f130, 0x3f104];
++
++pub(crate) struct Link<'a, B: ?Sized, H: ?Sized> {
++    pub client: Client,
++    pub cfg: &'a Config,
++    pub spi: &'a mut B,
++    pub h: &'a H,
++}
++impl<B: Spi + ?Sized, H: Sleep + Diag + ?Sized> Link<'_, B, H> {
++    async fn page(&mut self, a: u32) -> Result<()> {
++        self.client
++            .write(self.spi, self.h, &wire::page(a))
++            .await
++            .map_err(bus)
++    }
++    async fn write(&mut self, a: u32, data: &[u8]) -> Result<()> {
++        self.page(a).await?;
++        self.spi
++            .transfer(
++                self.h,
++                self.client,
++                &mut [Transfer::Write(&[a as u8 | 0x80]), Transfer::Write(data)],
++            )
++            .await
++            .map_err(bus)
++    }
++    async fn read(&mut self, a: u32, data: &mut [u8]) -> Result<()> {
++        self.page(a).await?;
++        self.client
++            .write_read(self.spi, self.h, &[a as u8 & 127, 0], data, 0)
++            .await
++            .map_err(bus)
++    }
++    async fn reset(&mut self) -> Result<()> {
++        self.write(SWRST, &[0x69]).await?;
++        hw::wait::delay(self.h, self.cfg.timeouts.reset).await;
++        Ok(())
++    }
++    pub(crate) async fn identify(&mut self) -> Result<()> {
++        let mut id = [0; 6];
++        for attempt in 0..=self.cfg.retries.trim {
++            if attempt != 0 {
++                hw::wait::delay(self.h, self.cfg.timeouts.trim).await;
++            }
++            self.reset().await?;
++            self.read(TRIM, &mut id).await?;
++            if matches!(id, [0x0c, _, _, 0x72, 0x66, 3]) {
++                return Ok(());
++            }
++        }
++        Err(if id == [255; 6] {
++            Error::Gone
++        } else {
++            Error::Unsupported(Unsupported::Trim)
++        })
++    }
++    async fn bank(&mut self, regs: [u32; 3], part: Partition<'_>) -> Result<()> {
++        self.write(regs[0], &part.address.to_le_bytes()[..3])
++            .await?;
++        let last = part.bytes.len() as u32 - 1;
++        self.write(regs[1], &last.to_le_bytes()[..3]).await?;
++        self.write(regs[2], &part.crc.to_le_bytes()).await
++    }
++    pub(crate) async fn load(&mut self, fw: &Firmware<'_>) -> Result<Info> {
++        self.reset().await?;
++        for part in fw.partitions() {
++            let mut a = part.address;
++            for chunk in part.bytes.chunks(512) {
++                self.write(a, chunk).await?;
++                a += chunk.len() as u32;
++            }
++        }
++        for (regs, part) in [ILM, DLM].into_iter().zip(fw.partitions()) {
++            self.bank(regs, part).await?;
++        }
++        let mut v = [0];
++        self.read(BLD_CRC, &mut v).await?;
++        if v[0] == 255 {
++            return Err(Error::Gone);
++        }
++        self.write(BLD_CRC, &[v[0] | 128]).await?;
++        self.write(RESET, &[0]).await?;
++        self.write(HOST, &[0xae]).await?;
++        self.write(BOOT, &[1]).await?;
++        hw::wait::delay(self.h, self.cfg.timeouts.start).await;
++        let info = self.ready().await?;
++        if info.version.0 != fw.version() {
++            return Err(Error::Device(Fault::Version));
++        }
++        Ok(info)
++    }
++    pub(crate) async fn ready(&mut self) -> Result<Info> {
++        hw::wait::delay(self.h, self.cfg.timeouts.boot.poll).await;
++        let mut poll = Paced::start(self.h, Wait::Boot, self.cfg.timeouts.boot);
++        loop {
++            let mut reset = [0; 5];
++            self.read(RESET, &mut reset).await?;
++            if (0xa0..=0xaf).contains(&reset[0]) {
++                poll.ready(());
++                break;
++            }
++            if reset == [255; 5] {
++                return Err(Error::Gone);
++            }
++            poll.not_yet(reset[0]).await?;
++        }
++        let mut info = [0; 16];
++        for _ in 0..=self.cfg.retries.info {
++            self.read(INFO, &mut info).await?;
++            if info[0] == !info[1] {
++                break;
++            }
++            if info == [255; 16] {
++                return Err(Error::Gone);
++            }
++        }
++        if info[0] != !info[1] {
++            return Err(Error::Device(Fault::Version));
++        }
++        let mut pid = [0; 2];
++        self.read(PROJECT, &mut pid).await?;
++        self.page(EVENT).await?;
++        Ok(Info {
++            version: (info[0], info[13]),
++            project: u16::from_le_bytes(pid),
++        })
++    }
++    pub(crate) async fn send(&mut self, cmd: Command) -> Result<()> {
++        let mut retries = self.cfg.retries.command;
++        let bytes = [cmd.byte(), self.cfg.monitor_frames];
++        let n = if matches!(cmd, Command::Edge(_)) {
++            2
++        } else {
++            1
++        };
++        let bound = self.cfg.timeouts.command;
++        self.write(HOST, &bytes[..n]).await?;
++        hw::wait::delay(self.h, bound.poll).await;
++        let deadline = self.h.now() + bound.limit;
++        let mut poll = Paced::start(self.h, Wait::Command, bound);
++        loop {
++            let mut ack = [0; 2];
++            self.read(HOST, &mut ack[..n]).await?;
++            if ack[0] == 0 {
++                return poll.ready(Ok(()));
++            }
++            if ack[0] == 255 {
++                return Err(Error::Gone);
++            }
++            if retries > 0 && self.h.now() < deadline {
++                self.write(HOST, &bytes[..n]).await?;
++                retries -= 1;
++            }
++            poll.not_yet(ack[0]).await?;
++        }
++    }
++
++    pub(crate) async fn crc(&mut self) -> Result<Crc> {
++        let mut flags = [0];
++        self.read(0x3f133, &mut flags).await?;
++        if flags[0] == 255 {
++            return Err(Error::Gone);
++        }
++        let mut actual = [0; 8];
++        self.read(0x3f120, &mut actual).await?;
++        Ok(Crc {
++            flags: flags[0],
++            instruction: u32::from_le_bytes([actual[0], actual[1], actual[2], actual[3]]),
++            data: u32::from_le_bytes([actual[4], actual[5], actual[6], actual[7]]),
++        })
++    }
++
++    // nvt_f2c_disp_off. Only the defined recovery transaction is exposed.
++    pub(crate) async fn display_off(&mut self) -> Result<()> {
++        const F2C: u32 = 0x3f280;
++        self.write(SWRST, &[0xaa]).await?;
++        hw::wait::delay(self.h, self.cfg.timeouts.idle).await;
++        self.write(0x3f284, &[0, 0x28]).await?;
++        self.write(0x3f286, &[0x98, 0x51, 0]).await?;
++        self.write(0x25198, &[0]).await?;
++        self.write(0x3f283, &[1]).await?;
++        self.write(0x3f291, &[1]).await?;
++        for _ in 0..=self.cfg.retries.display {
++            let mut ctl = [0; 2];
++            self.read(F2C, &mut ctl[..1]).await?;
++            if ctl[0] == 255 {
++                return Err(Error::Gone);
++            }
++            self.write(F2C, &[ctl[0] | 0x27]).await?;
++            let mut poll = Paced::start(self.h, Wait::Display, self.cfg.timeouts.display);
++            loop {
++                self.read(F2C, &mut ctl).await?;
++                if ctl == [255; 2] {
++                    return Err(Error::Gone);
++                }
++                if ctl[0] & 1 == 0 {
++                    poll.ready(());
++                    break;
++                }
++                poll.not_yet(ctl[0]).await?;
++            }
++            if ctl[1] & 4 != 0 {
++                return Ok(());
++            }
++        }
++        Err(Fault::Display.into())
++    }
++}
+diff --git a/drivers/input/nt36672c/src/power.rs b/drivers/input/nt36672c/src/power.rs
+new file mode 100644
+index 00000000..4030fdc3
+--- /dev/null
++++ b/drivers/input/nt36672c/src/power.rs
+@@ -0,0 +1,61 @@
++//! In-cell power and recovery using the caller's validated application.
++use crate::{Command, Controller, Error, Firmware};
++use hw::{Diag, Sleep};
++use spi::Spi;
++use touch::control::{Setting, Volatile};
++
++/// Powered suspend policy for [`Panel`].
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum Suspend {
++    /// Stop event delivery.
++    Sleep,
++    /// Keep sensing gestures.
++    Gesture,
++}
++/// In-cell worker for [`touch::power::Session`]. Configure
++/// [`Suspend::Gesture`] for a retained IRQ and use
++/// [`touch::power::Session::suspend_wake`].
++pub type Panel<'a, 'fw> = touch::control::Panel<'a, Controller, Firmware<'fw>, Suspend>;
++
++impl From<Setting> for Command {
++    fn from(value: Setting) -> Self {
++        match value {
++            Setting::Edge(edge) => Self::Edge(edge),
++            Setting::Charging(v) => Self::Charging(v),
++            Setting::Headset(v) => Self::Headset(v),
++            Setting::Game(v) => Self::Game(v),
++        }
++    }
++}
++impl<B: Spi + ?Sized> Volatile<B, Firmware<'_>> for Controller {
++    type Error = Error;
++    type Suspend = Suspend;
++    async fn download<H: Sleep + Diag + ?Sized>(
++        &mut self,
++        bus: &mut B,
++        h: &H,
++        image: &Firmware<'_>,
++    ) -> Result<(), Error> {
++        self.start(bus, h, image).await.map(drop)
++    }
++    async fn apply<H: Sleep + Diag + ?Sized>(
++        &mut self,
++        bus: &mut B,
++        h: &H,
++        v: Setting,
++    ) -> Result<(), Error> {
++        self.command(bus, h, v.into()).await
++    }
++    async fn sleep<H: Sleep + Diag + ?Sized>(
++        &mut self,
++        bus: &mut B,
++        h: &H,
++        suspend: Suspend,
++    ) -> Result<(), Error> {
++        let cmd = match suspend {
++            Suspend::Sleep => Command::Sleep,
++            Suspend::Gesture => Command::Gesture,
++        };
++        self.command(bus, h, cmd).await
++    }
++}
+diff --git a/drivers/input/nt36672c/src/proofs.rs b/drivers/input/nt36672c/src/proofs.rs
+new file mode 100644
+index 00000000..f445c654
+--- /dev/null
++++ b/drivers/input/nt36672c/src/proofs.rs
+@@ -0,0 +1,48 @@
++use crate::wire;
++#[kani::proof]
++fn page_split() {
++    let a: u32 = kani::any();
++    let [cmd, h, l] = wire::page(a);
++    assert_eq!(cmd, 255);
++    assert_eq!(
++        (u32::from(h) << 15) | (u32::from(l) << 7) | (a & 127),
++        a & 0x7f_ffff
++    );
++}
++#[kani::proof]
++fn point_fields() {
++    let b: [u8; 6] = kani::any();
++    if let Some((slot, c)) = wire::point(b, kani::any()) {
++        assert!(slot < 10);
++        assert!(c.x < 4096 && c.y < 4096);
++        assert!((1..=1000).contains(&c.pressure));
++        assert_eq!(((c.x as u8) << 4) | ((c.y as u8) & 15), b[3]);
++    }
++}
++
++#[kani::proof]
++#[kani::unwind(6)]
++fn wake_coordinates() {
++    let bytes: [u8; wire::LENGTH] = kani::any();
++    if let Ok(wire::Report::Gesture(g)) = wire::path(&bytes) {
++        assert!(!(1..=10).contains(&g.code));
++        assert!(g.start.0 < 4096 && g.start.1 < 4096);
++        assert!(g.end.0 < 4096 && g.end.1 < 4096);
++        for p in g.points.into_iter().flatten() {
++            assert!(p.0 < 4096 && p.1 < 4096);
++        }
++    }
++}
++#[kani::proof]
++fn display_recovery_flags() {
++    let flags: u8 = kani::any();
++    let crc = crate::Crc {
++        flags,
++        instruction: kani::any(),
++        data: kani::any(),
++    };
++    assert_eq!(
++        crc.display_recovery(),
++        flags == 0xfe || (flags & 1 != 0 && flags & 4 != 0)
++    );
++}
+diff --git a/drivers/input/nt36672c/src/wire.rs b/drivers/input/nt36672c/src/wire.rs
+new file mode 100644
+index 00000000..b2d25cee
+--- /dev/null
++++ b/drivers/input/nt36672c/src/wire.rs
+@@ -0,0 +1,149 @@
++//! Paged XDATA addressing and point records.
++use crate::{Error, Fault, Result};
++use touch::{
++    Contact, Frame,
++    gesture::{Gesture, Kind},
++};
++
++/// Bytes after the command and dummy byte.
++pub const LENGTH: usize = 78;
++
++/// Select the 128-byte page containing the address.
++pub const fn page(a: u32) -> [u8; 3] {
++    [0xff, (a >> 15) as u8, (a >> 7) as u8]
++}
++
++/// The controller sends watchdog reports before it restarts.
++pub fn watchdog(b: &[u8; LENGTH]) -> bool {
++    b[..6].iter().all(|v| matches!(*v, 0xfd | 0xfe))
++}
++
++/// Interrupt payload.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum Report {
++    /// Full slot snapshot.
++    Touch(Frame),
++    /// Low-power gesture with intermediate coordinates.
++    Gesture(Gesture),
++    /// Firmware handshake. Arm the caller's inactivity timer.
++    Esd,
++    /// Pending watchdog sequence or a normal contact during gesture mode.
++    Retry,
++}
++
++fn xy(x: u8, y: u8, low: u8) -> (u16, u16) {
++    (
++        (u16::from(x) << 4) | u16::from(low >> 4),
++        (u16::from(y) << 4) | u16::from(low & 15),
++    )
++}
++
++pub(crate) fn point(rec: [u8; 6], high: u8) -> Option<(u8, Contact)> {
++    let id = rec[0] >> 3;
++    if !(1..=10).contains(&id) || !matches!(rec[0] & 7, 1 | 2) {
++        return None;
++    }
++    let (x, y) = xy(rec[1], rec[2], rec[3]);
++    let pressure = u16::from_le_bytes([rec[5], high]).clamp(1, 1000);
++    let major = u16::from(rec[4]).max(1);
++    Some((
++        id - 1,
++        Contact {
++            x,
++            y,
++            pressure,
++            major,
++            minor: major,
++            ..Contact::default()
++        },
++    ))
++}
++
++/// Validate checksum before decoding. The two high pressure bytes are
++/// ordered by record position, independent of the embedded finger ID.
++pub fn decode(b: &[u8; LENGTH], gesture: bool) -> Result<Report> {
++    if b[..6] == [0x77; 6] {
++        return Ok(Report::Esd);
++    }
++    if watchdog(b) {
++        return Ok(Report::Retry);
++    }
++    if b[..65].iter().copied().fold(0u8, u8::wrapping_add) != 0 {
++        return Err(Error::Device(Fault::Checksum));
++    }
++    if gesture {
++        return path(b);
++    }
++    let mut frame = Frame::default();
++    for (i, rec) in b[..60].as_chunks::<6>().0.iter().enumerate() {
++        let high = if i < 2 { b[62 + i] } else { 0 };
++        if let Some((slot, c)) = point(*rec, high)
++            && !frame.insert(slot, c)
++        {
++            return Err(Error::Device(Fault::Object));
++        }
++    }
++    Ok(Report::Touch(frame))
++}
++
++// linux: nvt_get_gesture_info. Report indices here exclude SPI's
++// address byte. Non-gesture touch contacts cannot authorize a wake.
++pub(crate) fn path(b: &[u8; LENGTH]) -> Result<Report> {
++    let raw = b[0] >> 3;
++    let code = match (raw, b[1]) {
++        (30, 1) => b[2],
++        (31, _) => return Err(Fault::Object.into()),
++        _ => raw,
++    };
++    if (1..=10).contains(&code) {
++        return Ok(Report::Retry);
++    }
++    let kind = match code {
++        13 => Kind::LetterW,
++        14 => Kind::VeeUp,
++        15 => Kind::DoubleTap,
++        17 => Kind::LetterM,
++        18 => Kind::Circle,
++        21 => Kind::SwipeUp,
++        22 => Kind::SwipeDown,
++        23 => Kind::SwipeLeft,
++        24 => Kind::SwipeRight,
++        31 => Kind::VeeLeft,
++        32 => Kind::VeeRight,
++        33 => Kind::VeeDown,
++        34 => Kind::DoubleSwipe,
++        _ => Kind::Unknown,
++    };
++    let axis = |i: usize| u16::from_le_bytes([b[i], b[i + 1] & 15]);
++    let point = |n: usize| (axis(3 + 4 * n), axis(5 + 4 * n));
++    let mut g = Gesture::new(code, kind, point(0), point(1));
++    let middle = match kind {
++        Kind::DoubleTap => {
++            g.end = g.start;
++            0
++        }
++        Kind::VeeLeft | Kind::VeeRight | Kind::VeeUp | Kind::VeeDown => {
++            g.end = point(2);
++            1
++        }
++        Kind::DoubleSwipe => {
++            g.end = point(2);
++            g.points[1] = Some(point(3));
++            1
++        }
++        Kind::LetterM | Kind::LetterW => {
++            g.end = point(4);
++            3
++        }
++        Kind::Circle => {
++            g.end = point(5);
++            g.clockwise = Some(b[42] == 0x20);
++            4
++        }
++        _ => 0,
++    };
++    for (i, d) in g.points.iter_mut().take(middle).enumerate() {
++        *d = Some(point(i + 1));
++    }
++    Ok(Report::Gesture(g))
++}
+diff --git a/drivers/input/nt36672c/tests/audit.rs b/drivers/input/nt36672c/tests/audit.rs
+new file mode 100644
+index 00000000..bf75f8db
+--- /dev/null
++++ b/drivers/input/nt36672c/tests/audit.rs
+@@ -0,0 +1,47 @@
++//! Trace the interrupt worker through the SPI controller and remove it at every access.
++use hw::{error::Kind, time::ms};
++use nt36672c::Controller;
++use nt36672c_model::{Panel, packet};
++use probe::{Faulty, Removal, audit};
++use qcom_geni::{Config, Controller as Adapter, Protocol, regs::GENI as MAP};
++use qcom_geni_model::{GeniModel as Model, ModelConfig};
++use sim::{DMA_BASE, Sim};
++
++fn run(plan: &Removal) -> (Sim<Model>, Result<(), Kind>) {
++    let cfg = Config::holi(Protocol::Spi, 24_000_000);
++    let mut chip = Model::new(ModelConfig::new(1));
++    let mut panel = Panel::new(9);
++    panel.queue(packet(&[9, 22, 12, 1]));
++    chip.spi = spi_model::TargetBus::default().with(0, panel);
++    let s = Sim::new(chip, DMA_BASE);
++    let result = s
++        .run_within(ms(400), async {
++            let mut bus = Adapter::new(Faulty::new(s.mmio(), plan), cfg).map_err(|e| e.kind())?;
++            bus.start(&s).await.map_err(|e| e.kind())?;
++            let mut ctl = Controller::new(nt36672c_model::CLIENT);
++            ctl.adopt(&mut bus, &s).await.map_err(|e| e.kind())?;
++            ctl.report(&mut bus, &s).await.map_err(|e| e.kind())?;
++            Ok(())
++        })
++        .expect("hung");
++    (s, result)
++}
++
++#[test]
++fn audit_and_removal() {
++    let plan = Removal::after(u64::MAX);
++    let (s, r) = run(&plan);
++    r.unwrap();
++    let records = s.records();
++    assert_eq!(audit::fences(&records, MAP).count(), 0);
++    assert_eq!(audit::sync(&records, MAP).count(), 0);
++    assert!(plan.accesses() > 30);
++    println!("{} accesses", plan.accesses());
++    for k in 0..=plan.accesses() {
++        let removal = Removal::after(k);
++        match run(&removal).1 {
++            Ok(()) => assert_eq!(removal.lost_reads(), 0, "k={k}"),
++            Err(e) => assert_eq!(e, Kind::Gone, "k={k}"),
++        }
++    }
++}
+diff --git a/drivers/input/nt36672c/tests/controller.rs b/drivers/input/nt36672c/tests/controller.rs
+new file mode 100644
+index 00000000..31530212
+--- /dev/null
++++ b/drivers/input/nt36672c/tests/controller.rs
+@@ -0,0 +1,459 @@
++//! Bootloader and point data.
++use hw::{NopHal, testing::assert_send, time::ms};
++use nt36672c::{
++    Command, Controller, Error, Fault, Firmware, Invalid, Report, State, Unsupported, Wait, wire,
++};
++use nt36672c_model::{Panel, footer, image, packet};
++use proptest::prelude::*;
++use sim::{DMA_BASE, FlatRegs, Sim};
++use spi_model::{SimSpi, TargetBus};
++
++fn setup(version: u8) -> (Sim<FlatRegs>, SimSpi, Controller) {
++    (
++        Sim::new(FlatRegs::new(0), DMA_BASE),
++        SimSpi::new(TargetBus::default().with(0, Panel::new(version))),
++        Controller::new(nt36672c_model::CLIENT),
++    )
++}
++fn panel(spi: &mut SimSpi) -> &mut Panel {
++    spi.bus.target(0).unwrap()
++}
++
++fn boot(data: &[u8]) {
++    let fw = Firmware::parse(data).unwrap();
++    let (s, mut spi, mut c) = setup(fw.version());
++    let id = s
++        .run_within(ms(200), c.start(&mut spi, &s, &fw))
++        .unwrap()
++        .unwrap();
++    assert_eq!(id.version, (fw.version(), 2));
++    assert_eq!(id.project, 0x1234);
++    assert_eq!(c.state(), State::Running);
++    assert!(spi.bus.messages.iter().all(|m| m.1.len() <= 513));
++    let mem = panel(&mut spi).data();
++    for p in fw.partitions() {
++        let start = p.address as usize;
++        assert_eq!(&mem[start..start + p.bytes.len()], p.bytes);
++    }
++    for (reg, p) in [[0x3f128, 0x3f118, 0x3f100], [0x3f12c, 0x3f130, 0x3f104]]
++        .into_iter()
++        .zip(fw.partitions())
++    {
++        assert_eq!(&mem[reg[0]..reg[0] + 3], &p.address.to_le_bytes()[..3]);
++        assert_eq!(
++            &mem[reg[1]..reg[1] + 3],
++            &(p.bytes.len() - 1).to_le_bytes()[..3]
++        );
++        assert_eq!(&mem[reg[2]..reg[2] + 4], &p.crc.to_le_bytes());
++    }
++    assert_eq!(mem[0x3f30e], 0x85);
++}
++
++#[test]
++fn partitions_and_crc() {
++    let data = image();
++    let fw = Firmware::parse(&data).unwrap();
++    assert_eq!(
++        fw.partitions().map(|p| p.bytes.len()).collect::<Vec<_>>(),
++        [517, 30, 64, 8]
++    );
++    boot(&data);
++}
++
++// Developer check using externally supplied panel images.
++#[test]
++fn panel_images() {
++    if let Some(paths) = std::env::var_os("NT36672C_IMAGES") {
++        for path in std::env::split_paths(&paths) {
++            let data = std::fs::read(&path).unwrap();
++            println!("{} {} bytes", path.display(), data.len());
++            boot(&data);
++        }
++    }
++}
++
++#[test]
++fn never_boot_a_partial_image() {
++    let original = image();
++    for offset in [
++        0, 4, 8, 12, 16, 20, 0x30, 0x34, 0x38, 0x400, 0x404, 0x408, 4096, 8188,
++    ] {
++        let mut bytes = original.clone();
++        bytes[offset..offset + 4].fill(255);
++        footer(&mut bytes);
++        assert_eq!(
++            Firmware::parse(&bytes).unwrap_err(),
++            Error::Invalid(Invalid::Image)
++        );
++    }
++    assert!(Firmware::parse(&original[..8195]).is_err());
++    assert!(Firmware::parse(&[]).is_err());
++}
++#[test]
++fn boot_failures_and_recovery() {
++    let data = image();
++    let fw = Firmware::parse(&data).unwrap();
++    let (s, mut spi, mut c) = setup(9);
++    assert_eq!(
++        s.run(c.report(&mut spi, &s)),
++        Err(Error::Invalid(Invalid::State))
++    );
++    panel(&mut spi).data()[0x1f64e] = 42;
++    assert_eq!(
++        s.run(c.start(&mut spi, &s, &fw)),
++        Err(Error::Unsupported(Unsupported::Trim))
++    );
++    panel(&mut spi).data()[0x1f64e] = 12;
++    panel(&mut spi).inject(nt36672c_model::Fault::BootStall(true));
++    assert!(matches!(
++        s.run_within(ms(500), c.start(&mut spi, &s, &fw)),
++        Some(Err(Error::Timeout {
++            waiting_for: Wait::Boot,
++            ..
++        }))
++    ));
++    assert_eq!(c.state(), State::Failed);
++    panel(&mut spi).inject(nt36672c_model::Fault::BootStall(false));
++    spi.inject(spi_model::Fault::FailAfter(75));
++    assert!(matches!(
++        s.run(c.start(&mut spi, &s, &fw)),
++        Err(Error::Device(Fault::Bus(_)))
++    ));
++    s.run(c.start(&mut spi, &s, &fw)).unwrap();
++    assert_eq!(c.state(), State::Running);
++}
++
++#[test]
++fn points_modes_and_gesture() {
++    let (s, mut spi, mut c) = setup(9);
++    s.run(c.adopt(&mut spi, &s)).unwrap();
++    s.run(c.command(&mut spi, &s, Command::Charging(true)))
++        .unwrap();
++    let mut b = [0; 64];
++    b[..12].copy_from_slice(&[81, 0x43, 0x95, 0x7f, 0, 56, 10, 0, 0, 0, 11, 0]);
++    b[62] = 2;
++    panel(&mut spi).queue(packet(&b));
++    assert!(spi.bus.irq_asserted(0));
++    let Report::Touch(f) = s.run(c.report(&mut spi, &s)).unwrap() else {
++        panic!()
++    };
++    assert!(!spi.bus.irq_asserted(0));
++    assert_eq!(f.active(), 513);
++    let contact = f.get(9).unwrap();
++    assert_eq!(
++        (contact.x, contact.y, contact.major, contact.pressure),
++        (1079, 2399, 1, 568)
++    );
++    assert_eq!(f.get(0).unwrap().pressure, 1);
++    s.run(c.command(&mut spi, &s, Command::Gesture)).unwrap();
++    assert_eq!(panel(&mut spi).commands, [0x53, 0x13]);
++    let mut circle = [0; 43];
++    circle[..11].copy_from_slice(&[240, 1, 18, 4, 1, 7, 0, 8, 0, 19, 0]);
++    circle[23..27].copy_from_slice(&[0x11, 3, 0x2f, 0]);
++    circle[42] = 0x20;
++    panel(&mut spi).queue(packet(&circle));
++    let report = s.run(c.report(&mut spi, &s)).unwrap();
++    let Report::Gesture(gesture) = report else {
++        panic!()
++    };
++    assert_eq!(gesture.code, 18);
++    assert_eq!(gesture.kind, touch::gesture::Kind::Circle);
++    assert_eq!(gesture.start, (260, 7));
++    assert_eq!(gesture.end, (0x311, 47));
++    assert_eq!(gesture.points[0], Some((8, 19)));
++    assert_eq!(gesture.clockwise, Some(true));
++}
++#[test]
++fn integrity_and_watchdog() {
++    let (s, mut spi, mut c) = setup(9);
++    s.run(c.adopt(&mut spi, &s)).unwrap();
++    panel(&mut spi).queue([0x77; 78]);
++    assert_eq!(s.run(c.report(&mut spi, &s)), Ok(Report::Esd));
++    panel(&mut spi).queue([1; 78]);
++    assert_eq!(
++        s.run(c.report(&mut spi, &s)),
++        Err(Error::Device(Fault::Checksum))
++    );
++    for _ in 0..3 {
++        panel(&mut spi).queue([0xfd; 78]);
++        assert_eq!(s.run(c.report(&mut spi, &s)), Ok(Report::Retry));
++    }
++    panel(&mut spi).queue([0xfe; 78]);
++    assert_eq!(
++        s.run(c.report(&mut spi, &s)),
++        Err(Error::Device(Fault::Watchdog))
++    );
++    assert_eq!(c.state(), State::Failed);
++}
++proptest! {
++    #[test]
++    fn object_roundtrip(slot in 0u8..10, x in 0u16..1080,y in 0u16..2400,p in 0u16..1024){
++        let mut b=[0;64];
++        b[..6].copy_from_slice(&[(slot+1)*8+2,(x>>4) as u8,(y>>4) as u8,(x as u8)<<4 | y as u8&15,3,p as u8]);
++        b[62]=(p>>8) as u8;
++        let Report::Touch(f)=wire::decode(&packet(&b),false).unwrap() else{panic!()};
++        let c=f.get(slot).unwrap();
++        prop_assert_eq!((c.x,c.y,c.pressure),(x,y,p.clamp(1,1000)));
++    }
++    #[test]
++    fn header_fuzz(i in 0usize..64,v in any::<u32>()){
++        let mut b=image();
++        b[i..i+4].copy_from_slice(&v.to_le_bytes());
++        footer(&mut b);
++        if let Ok(fw)=Firmware::parse(&b){
++            for p in fw.partitions(){
++                prop_assert!(!p.bytes.is_empty());
++                prop_assert!((p.address as usize)+p.bytes.len()<=0x3_0000);
++            }
++        }
++    }
++}
++#[test]
++fn send() {
++    let mut c = Controller::new(nt36672c_model::CLIENT);
++    let h = NopHal::new();
++    let mut spi = qcom_geni::Controller::new(
++        hw::testing::PresetMmio(&[
++            (qcom_geni::regs::GENI_FW_REVISION_RO.offset, 0x100),
++            (qcom_geni::regs::SE_HW_PARAM_0.offset, 0x2010_0000),
++            (qcom_geni::regs::SE_HW_PARAM_1.offset, 0x2010_0000),
++        ]),
++        qcom_geni::Config::holi(qcom_geni::Protocol::Spi, 24_000_000),
++    )
++    .unwrap();
++    let data = image();
++    let fw = Firmware::parse(&data).unwrap();
++    let f = c.start(&mut spi, &h, &fw);
++    assert_send(&f);
++    println!("start {}", size_of_val(&f));
++    drop(f);
++    let f = c.report(&mut spi, &h);
++    assert_send(&f);
++    println!("report {}", size_of_val(&f));
++}
++
++#[test]
++fn crc_checked_before_and_after_transfer() {
++    use nt36672c_model::Fault as Inject;
++    for i in [64, 0x411, 24, 28] {
++        let mut data = image();
++        data[i] ^= 1;
++        footer(&mut data);
++        assert_eq!(Firmware::parse(&data).unwrap_err(), Invalid::Image.into());
++    }
++    let data = image();
++    let fw = Firmware::parse(&data).unwrap();
++    for offset in [0, 0x27045] {
++        let (s, mut spi, mut c) = setup(9);
++        panel(&mut spi).inject(Inject::Corrupt(offset));
++        s.run(c.start(&mut spi, &s, &fw)).unwrap();
++        assert_eq!(panel(&mut spi).downloads(), 2);
++        let mem = panel(&mut spi).data();
++        assert_eq!(mem[0x3f133], 4);
++        assert_eq!(mem[0x3f120..0x3f128], data[24..32]);
++        assert!(c.boot_crc().is_none());
++    }
++}
++
++#[test]
++fn code_fault_requires_display_owner() {
++    use nt36672c_model::Fault as Inject;
++    let data = image();
++    let fw = Firmware::parse(&data).unwrap();
++    let (s, mut spi, mut c) = setup(9);
++    assert_eq!(
++        s.run(c.request_display_off(&mut spi, &s)),
++        Err(Invalid::State.into())
++    );
++    panel(&mut spi).inject(Inject::BadInstruction(true));
++    assert_eq!(s.run(c.start(&mut spi, &s, &fw)), Err(Fault::Crc(5).into()));
++    assert_eq!(panel(&mut spi).downloads(), 3);
++    let crc = c.boot_crc().unwrap();
++    assert!(crc.display_recovery());
++    assert_eq!(crc.instruction ^ 1, fw.partitions().next().unwrap().crc);
++    assert_eq!(crc.data, fw.partitions().nth(1).unwrap().crc);
++    assert!(!panel(&mut spi).display_off());
++    panel(&mut spi).inject(Inject::DisplayBusy(true));
++    assert!(matches!(
++        s.run(c.request_display_off(&mut spi, &s)),
++        Err(Error::Timeout {
++            waiting_for: Wait::Display,
++            ..
++        })
++    ));
++    assert!(!panel(&mut spi).display_off());
++    panel(&mut spi).inject(Inject::DisplayBusy(false));
++    panel(&mut spi).inject(Inject::DisplayRetry(2));
++    s.run(c.request_display_off(&mut spi, &s)).unwrap();
++    assert!(panel(&mut spi).display_off());
++    assert_eq!(
++        s.run(c.request_display_off(&mut spi, &s)),
++        Err(Invalid::State.into())
++    );
++    panel(&mut spi).inject(Inject::BadInstruction(false));
++    s.run(c.start(&mut spi, &s, &fw)).unwrap();
++    assert_eq!(c.state(), State::Running);
++}
++
++#[test]
++fn data_fault_never_requests_display_off() {
++    use nt36672c_model::Fault as Inject;
++    let (s, mut spi, _) = setup(9);
++    let mut config = nt36672c::Config::LINUX;
++    config.retries.download = 0;
++    let mut c = Controller::with_config(nt36672c_model::CLIENT, config);
++    let data = image();
++    panel(&mut spi).inject(Inject::Corrupt(0x27040));
++    assert_eq!(
++        s.run(c.start(&mut spi, &s, &Firmware::parse(&data).unwrap())),
++        Err(Fault::Crc(6).into())
++    );
++    assert_eq!(panel(&mut spi).downloads(), 1);
++    assert!(!c.boot_crc().unwrap().display_recovery());
++    assert_eq!(
++        s.run(c.request_display_off(&mut spi, &s)),
++        Err(Invalid::State.into())
++    );
++}
++
++#[test]
++fn esd_timer_refresh_and_sleep() {
++    let (s, mut spi, mut c) = setup(9);
++    s.run(c.adopt(&mut spi, &s)).unwrap();
++    s.advance(ms(4000));
++    assert!(!c.esd_expired(&s));
++    panel(&mut spi).queue([0x77; 78]);
++    assert_eq!(s.run(c.report(&mut spi, &s)), Ok(Report::Esd));
++    s.advance(ms(2000));
++    assert!(!c.esd_expired(&s));
++    panel(&mut spi).queue(packet(&[9, 2, 3]));
++    s.run(c.report(&mut spi, &s)).unwrap();
++    s.advance(ms(1900));
++    panel(&mut spi).queue(packet(&[]));
++    s.run(c.report(&mut spi, &s)).unwrap();
++    s.advance(ms(101));
++    assert!(c.esd_expired(&s));
++    s.run(c.command(&mut spi, &s, Command::Headset(true)))
++        .unwrap();
++    assert!(!c.esd_expired(&s));
++    s.run(c.command(&mut spi, &s, Command::Gesture)).unwrap();
++    s.advance(ms(4000));
++    assert!(!c.esd_expired(&s));
++}
++
++#[test]
++fn edge_commands_and_reissue() {
++    use touch::control::Edge;
++    let (s, mut spi, mut c) = setup(9);
++    s.run(c.adopt(&mut spi, &s)).unwrap();
++    panel(&mut spi).inject(nt36672c_model::Fault::Nack(2));
++    for edge in [Edge::Portrait, Edge::Landscape90, Edge::Landscape270] {
++        s.run(c.command(&mut spi, &s, Command::Edge(edge))).unwrap();
++    }
++    assert_eq!(
++        panel(&mut spi).packets(),
++        [[0x7a, 40], [0x7a, 40], [0x7a, 40], [0x7c, 40], [0x7b, 40]]
++    );
++    for cmd in [
++        Command::Charging(false),
++        Command::Headset(true),
++        Command::Headset(false),
++        Command::Game(true),
++        Command::Game(false),
++        Command::Hopping(true),
++        Command::FixedFrequency(false),
++    ] {
++        s.run(c.command(&mut spi, &s, cmd)).unwrap();
++    }
++    assert_eq!(
++        &panel(&mut spi).commands[5..],
++        &[0x51, 0x77, 0x78, 0x7d, 0x7e, 0x73, 0x76]
++    );
++    panel(&mut spi).inject(nt36672c_model::Fault::Stuck(true));
++    assert!(matches!(
++        s.run(c.command(&mut spi, &s, Command::Sleep)),
++        Err(Error::Timeout {
++            waiting_for: Wait::Command,
++            ..
++        })
++    ));
++    assert_eq!(&panel(&mut spi).commands[12..], &[0x11; 5]);
++    assert_eq!(c.state(), State::Failed);
++}
++
++#[test]
++fn gesture_geometry() {
++    use touch::gesture::Kind;
++    for (id, kind, last, n) in [
++        (13, Kind::LetterW, 4, 3),
++        (14, Kind::VeeUp, 2, 1),
++        (15, Kind::DoubleTap, 0, 0),
++        (17, Kind::LetterM, 4, 3),
++        (18, Kind::Circle, 5, 4),
++        (31, Kind::VeeLeft, 2, 1),
++        (32, Kind::VeeRight, 2, 1),
++        (33, Kind::VeeDown, 2, 1),
++        (34, Kind::DoubleSwipe, 2, 2),
++        (23, Kind::SwipeLeft, 1, 0),
++        (22, Kind::SwipeDown, 1, 0),
++    ] {
++        let mut b = [0; 43];
++        if id >= 30 {
++            b[..3].copy_from_slice(&[240, 1, id]);
++        } else {
++            b[0] = id << 3;
++        }
++        for i in 0..6 {
++            b[3 + 4 * i..7 + 4 * i].copy_from_slice(&[i as u8, 1, i as u8, 2]);
++        }
++        let Report::Gesture(g) = wire::decode(&packet(&b), true).unwrap() else {
++            panic!()
++        };
++        assert_eq!((g.kind, g.code), (kind, id));
++        assert_eq!(g.end, (256 + last, 512 + last));
++        assert_eq!(g.points.iter().flatten().count(), n);
++    }
++    assert_eq!(
++        wire::decode(&packet(&[248]), true),
++        Err(Fault::Object.into())
++    );
++}
++
++#[test]
++fn contacts_cannot_wake_and_spi_fault_stops_service() {
++    let (h, mut bus, mut ctl) = setup(1);
++    h.run(ctl.adopt(&mut bus, &h)).unwrap();
++    h.run(ctl.command(&mut bus, &h, Command::Gesture)).unwrap();
++    for id in 1..=10 {
++        panel(&mut bus).queue(packet(&[(id << 3) | 1]));
++        assert_eq!(h.run(ctl.report(&mut bus, &h)), Ok(Report::Retry));
++        panel(&mut bus).queue(packet(&[0xf0, 1, id]));
++        assert_eq!(h.run(ctl.report(&mut bus, &h)), Ok(Report::Retry));
++    }
++    bus.inject(spi_model::Fault::FailAfter(5));
++    assert!(matches!(
++        h.run(ctl.report(&mut bus, &h)),
++        Err(Error::Device(Fault::Bus(_)))
++    ));
++    assert_eq!(ctl.state(), State::Failed);
++    h.run(ctl.adopt(&mut bus, &h)).unwrap();
++    panel(&mut bus).vanish();
++    assert_eq!(h.run(ctl.report(&mut bus, &h)), Err(Error::Gone));
++    assert_eq!(ctl.state(), State::Failed);
++    assert_eq!(h.run(ctl.adopt(&mut bus, &h)), Err(Error::Gone));
++}
++
++#[test]
++fn watchdog_survives_tuning() {
++    let (h, mut bus, mut ctl) = setup(9);
++    h.run(ctl.adopt(&mut bus, &h)).unwrap();
++    for _ in 0..3 {
++        panel(&mut bus).queue([0xfd; 78]);
++        assert_eq!(h.run(ctl.report(&mut bus, &h)), Ok(Report::Retry));
++        h.run(ctl.command(&mut bus, &h, Command::Game(true)))
++            .unwrap();
++    }
++    panel(&mut bus).queue([0xfe; 78]);
++    assert_eq!(h.run(ctl.report(&mut bus, &h)), Err(Fault::Watchdog.into()));
++    assert_eq!(ctl.state(), State::Failed);
++}
