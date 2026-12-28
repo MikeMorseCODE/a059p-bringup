@@ -125,9 +125,9 @@ u64 shim_c(u8 *abl, u8 *ours, u8 *ksrc, u64 ksize, u64 rdsize, u64 rdmagic, u8 *
 	}
 copy:
 	/* Linux to 0x9_0020_0000 + text_offset (start of its main bank) */
-	u64 *dst = (u64 *)(0xA7000000UL + *(u64 *)(ksrc + 8));
+	u64 *dst = (u64 *)(0x900200000UL + *(u64 *)(ksrc + 8));
 	u64 *src = (u64 *)ksrc;
 	for (u64 i = 0; i < ksize / 8 + 1; i++)
 		dst[i] = src[i];
-	return (u64)(0xA7000000UL + *(u64 *)(ksrc + 8));
+	return (u64)(0x900200000UL + *(u64 *)(ksrc + 8));
 }
