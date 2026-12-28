@@ -8,8 +8,14 @@ Our base, ae506b2c9129, is the current tip of milos-7.2.y.
 - milos-nothing-asteroids: UFS a44dec637b, panel d72c2b5d2e, Wi-Fi f7ddb90396,
   Bluetooth 780a9233e7, IPA 234311ff4e. For the Phone (3a); nothing names the Pro.
 - milos: Adreno 810 nodes 3c8aaf4ec2, Iris video node 404c82d89e.
-- UFS power-down during system suspend: fb2a238f15.
 - lpass-va-macro SoundWire microphones: 7ae4e8bbf3.
+
+## Released, newer than our 7.2 base
+- v7.3: SoundWire SCP address paging for Qualcomm, 999f809047.
+- v7.4: SoundWire page-register caching eb9ea1a0fa, WCD9378 SDCA codec 0c30b8ca84ae,
+  UFS power-down during system suspend fb2a238f15.
+- The SoundWire controller is built into our kernel (SOUNDWIRE_QCOM=y), so taking
+  those two fixes means a rebuilt Image, not just modules.
 
 ## Pending
 - WCD9378 mobile (non-SDCA) mode, v3, 2026-11-27: the A059P's codec mode. Handset
