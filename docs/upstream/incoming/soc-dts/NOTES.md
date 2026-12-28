@@ -218,3 +218,14 @@ Format: file - mail date - submitter - source - verdict - note.
 
 - `p14154813-dt-bindings-thermal-qcom-tsens-document-the-milos-temperature-sensor.patch` - 2025-07-13 - Luca Weiss - https://patchwork.kernel.org/project/linux-arm-msm/patch/14154813/ - skip — present in base, handled elsewhere - [v2,08/15] dt-bindings: thermal: qcom-tsens: document the Milos Temperature Sensor
 - `p14499303-dt-bindings-thermal-qcom-tsens-add-eliza-soc-tsens.patch` - 2026-03-27 - Krzysztof Kozlowski - https://patchwork.kernel.org/project/linux-arm-msm/patch/14499303/ - skip — separate Eliza SoC, in base - [RESEND] dt-bindings: thermal: qcom-tsens: Add Eliza SoC TSENS
+
+## PM8550B typec/VBUS and ADC-TM (owned here, power points at these)
+
+Byte-identical copies existed in the power queue; power dropped its five and keeps its NOTES
+lines pointing here, so these are the only copies.
+
+- `xpower-01-pm8550b-typec-vbus-nodes.patch` - 2026-11-25 - https://patchwork.kernel.org/project/linux-arm-msm/patch/20261125-topic-sm8650-deckard-tcpm-v1-1-4af33e89ea9e@linaro.org/ - reference — state=mainlined, DTS template for the PM8550B typec + vbus nodes - [1/3] arm64: dts: qcom: pm8550b: add USB VBUS regulator and Type-C nodes
+- `xpower-02-usb-vbus-regulator-pm8550b.patch` - 2026-11-20 - https://patchwork.kernel.org/project/linux-arm-msm/patch/20261120-topic-sm8x50-pm8550b-usb-vbus-v1-2-bbda7b708359@linaro.org/ - apply — state=mainlined, PM8550B VBUS regulator needed for OTG and role swap - [2/2] regulator: qcom_usb_vbus: add PM8550B support
+- `xpower-03-typec-bindings-wakeup-source.patch` - 2026-12-28 - https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-add_wakeup_support_pmic_typec-v1-1-620b971aa401@oss.qualcomm.com/ - reference — state=new, competing series with 15129796, bindings text only - [1/3] dt-bindings: usb: qcom,pmic-typec: document wakeup-source property
+- `xpower-04-pm8550-bcl-sensor-node.patch` - 2026-11-23 - https://patchwork.kernel.org/project/linux-arm-msm/patch/20261124-qcom-bcl-hwmon-v5-8-747d5383d538@oss.qualcomm.com/ - reference — state=changes-requested, enables the PM8550 BCL current-limit sensor - [v5,08/12] arm64: dts: qcom: pm8550: Enable BCL sensor node
+- `xpower-05-adc-tm5-gen3-bindings.patch` - 2026-05-26 - https://patchwork.kernel.org/project/linux-pm/patch/20260526-gen3_adc_tm-v2-2-702fbac919ac@oss.qualcomm.com/ - reference — state=new, DTS peer needs the compatible - [v2,2/2] thermal: qcom: add support for PMIC5 Gen3 ADC thermal monitoring
