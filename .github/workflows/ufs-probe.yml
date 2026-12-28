@@ -53,8 +53,15 @@ jobs:
         run: |
           make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 fp6_defconfig
           make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 olddefconfig
+          kernel/scripts/config --file out/.config \
+            -e FB_SIMPLE -e DRM_SIMPLEDRM -e FRAMEBUFFER_CONSOLE -e VT -e VT_CONSOLE \
+            -e SYSFB_SIMPLEFB -e PSTORE -e PSTORE_RAM -e PSTORE_CONSOLE -e PSTORE_PMSG
+          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 olddefconfig
           for sym in CONFIG_ARCH_QCOM CONFIG_SCSI_UFS_QCOM \
                      CONFIG_PHY_QCOM_QMP_UFS CONFIG_QCOM_INLINE_CRYPTO_ENGINE; do
+            grep -q "^$sym=y" out/.config || { echo "missing $sym"; exit 1; }
+          done
+          for sym in CONFIG_FRAMEBUFFER_CONSOLE CONFIG_VT_CONSOLE CONFIG_PSTORE_RAM; do
             grep -q "^$sym=y" out/.config || { echo "missing $sym"; exit 1; }
           done
 
@@ -74,20 +81,41 @@ jobs:
           sudo tar -xzf alpine.tar.gz -C irfs
           sudo tee irfs/init >/dev/null <<'INIT'
           #!/bin/sh
+          /bin/busybox --install -s /bin
           mount -t proc proc /proc
           mount -t sysfs sysfs /sys
           mount -t devtmpfs dev /dev
-          exec >/dev/tty0 2>&1
-          echo "❬❬ PMOS STAGE 1 ❭❭ A059P UFS PROBE"
+          mount -t configfs configfs /sys/kernel/config
+          for i in $(seq 20); do [ -n "$(ls /sys/class/udc 2>/dev/null)" ] && break; sleep 1; done
+          G=/sys/kernel/config/usb_gadget/g1
+          mkdir -p $G/strings/0x409 $G/configs/c.1/strings/0x409 $G/functions/acm.GS0 $G/functions/acm.GS1
+          echo 0x18d1 > $G/idVendor
+          echo 0xd003 > $G/idProduct
+          echo 0xef > $G/bDeviceClass
+          echo 0x02 > $G/bDeviceSubClass
+          echo 0x01 > $G/bDeviceProtocol
+          echo "A059P UFS probe" > $G/strings/0x409/product
+          echo ACM > $G/configs/c.1/strings/0x409/configuration
+          ln -s $G/functions/acm.GS0 $G/configs/c.1/
+          ln -s $G/functions/acm.GS1 $G/configs/c.1/
+          UDC=$(ls /sys/class/udc 2>/dev/null | head -1)
+          [ -n "$UDC" ] && echo "$UDC" > $G/UDC
+          sleep 2
+          OUT=/dev/tty0
+          [ -e /dev/ttyGS1 ] && OUT="$OUT /dev/ttyGS1"
+          echo "❬❬ PMOS STAGE 1 ❭❭ A059P UFS PROBE" | tee -a $OUT
           sleep 8
-          echo "--- ufs/qmp/scsi ---"
-          dmesg | grep -iE 'ufs|qmp|scsi' || true
-          echo "--- partitions ---"
-          cat /proc/partitions
-          echo "--- blkid ---"
-          blkid || true
-          echo "--- done, poweroff in 60s ---"
-          sleep 60
+          {
+            echo "--- ufs/qmp/scsi ---"
+            dmesg | grep -iE 'ufs|qmp|scsi' || true
+            echo "--- partitions ---"
+            cat /proc/partitions
+            echo "--- blkid ---"
+            blkid || true
+          } | tee -a $OUT
+          [ -e /dev/pmsg0 ] && dmesg > /dev/pmsg0
+          echo "--- done, shell on GS0, poweroff in 300s ---" | tee -a $OUT
+          sleep 300
           poweroff -f
           INIT
           sudo chmod 0755 irfs/init

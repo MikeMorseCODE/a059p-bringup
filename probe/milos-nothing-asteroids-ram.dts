@@ -39,6 +39,17 @@
 	};
 };
 
+&{/reserved-memory} {
+	ramoops@81f20000 {
+		compatible = "ramoops";
+		reg = <0x0 0x81f20000 0x0 0x400000>;
+		console-size = <0x200000>;
+		pmsg-size = <0x200000>;
+		mem-type = <0x00>;
+		no-map;
+	};
+};
+
 &ufs_mem_hc {
 	reset-gpios = <&tlmm 167 GPIO_ACTIVE_LOW>;
 
