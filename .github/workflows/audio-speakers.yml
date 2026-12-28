@@ -93,11 +93,13 @@ jobs:
         run: |
           export KBUILD_MODPOST_WARN=1
           Q=sound/soc/qcom
-          $MK -j"$(nproc)" $Q/qdsp6/q6apm-dai.ko $Q/qdsp6/q6apm-lpass-dais.ko $Q/snd-soc-sc8280xp.ko \
-            2>&1 | tee build.log
-          $MK -j"$(nproc)" M="$PWD/toolkit/$S/kernel/modules" W=1 modules 2>&1 | tee -a build.log
+          # -k and both builds in any case: show every error at once
+          $MK -k -j"$(nproc)" $Q/qdsp6/q6apm-dai.ko $Q/qdsp6/q6apm-lpass-dais.ko $Q/snd-soc-sc8280xp.ko \
+            2>&1 | tee build.log || bad=1
+          $MK -j"$(nproc)" M="$PWD/toolkit/$S/kernel/modules" W=1 -k modules 2>&1 | tee -a build.log || bad=1
           # warnings in the files of this branch are errors
-          if grep -E '(q6apm-dai|q6apm-lpass-dais|sc8280xp|spkprot[a-z_]*|a059p[a-z0-9-]*)\.[ch]:[0-9]+:[0-9]+: (warning|error)' build.log; then exit 1; fi
+          if grep -E '(q6apm-dai|q6apm-lpass-dais|sc8280xp|spkprot[a-z_]*|a059p[a-z0-9-]*)\.[ch]:[0-9]+:[0-9]+: (warning|error)' build.log; then bad=1; fi
+          [ -z "${bad:-}" ]
           mkdir dist
           cp out/$Q/qdsp6/q6apm-dai.ko out/$Q/qdsp6/q6apm-lpass-dais.ko out/$Q/snd-soc-sc8280xp.ko \
             toolkit/$S/kernel/modules/*.ko dist/

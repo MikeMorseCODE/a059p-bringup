@@ -247,11 +247,11 @@ index bf1f872..271fb65 100644
 +	if (spk.owner != prtd || !spk.ready) {
 +		ret = -EPERM;
 +	} else if (prtd->bits_per_sample == 16) {
-+		spkprot_process_s16(&spk.dsp, pdata->shadow.area + offset,
++		spkprot_process_s16(&spk.dsp, (void *)(pdata->shadow.area + offset),
 +				    (const s16 *)(runtime->dma_area + offset),
 +				    runtime->period_size);
 +	} else {
-+		spkprot_process_s24(&spk.dsp, pdata->shadow.area + offset,
++		spkprot_process_s24(&spk.dsp, (void *)(pdata->shadow.area + offset),
 +				    (const s32 *)(runtime->dma_area + offset),
 +				    runtime->period_size);
 +	}

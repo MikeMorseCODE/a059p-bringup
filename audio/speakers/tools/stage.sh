@@ -189,6 +189,6 @@ b2) stage_b2; show;;
 c) stage_c "${2:-}" "${3:-}";;
 status) show; exit;;
 off) off;;
-*) sed -n '3,14p' "$0"; exit 1;;
+*) sed -n '3,/^set/s/^#//p' "${0##*/}"; exit 1;;
 esac
 say "stage $1 done, log in $LOG"
