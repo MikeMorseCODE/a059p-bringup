@@ -178,3 +178,13 @@ from RAM to the test shell: simpledrm console, both ACM ports, all six UFS disks
 The earlier source builds that hung used Clang ThinLTO without SYSFB; several
 things changed at once (compiler, LTO, config, load address), so the exact cause
 is not isolated. postmarketOS has not been booted on this kernel yet.
+
+## WCD9378 microphone codec detected; automatic data SIM (2026-12-28)
+
+Modules from branch audio/mic (CI run 52284290568), detect-only, released Image:
+both SoundWire devices attach, sdw:2:0:0217:0110:00:4 (RX) and
+sdw:3:0:0217:0110:00:3 (TX). The TX initialisation wait timed out after 2 s, so
+the register check did not run. No sound card and no recording yet.
+
+With the CI image pmos-boot.img from run 52281404150, the modem's data SIM was
+already PRIMARY when first read, and the modem reached state "connected" on 5G.
