@@ -1,0 +1,287 @@
+From mboxrd@z Thu Jan  1 00:00:00 1970
+From: Yong Zhang <zy349931@163.com>
+Date: Mon, 14 Dec 2026 08:20:02 +0800
+Subject: [PATCH v7 2/2] ASoC: qcom: q6apm: install the callback once the
+ driver data is ready
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+Message-Id: <20261214-apr-v6-v7-2-c107a68a654d@163.com>
+References: <20261214-apr-v6-v7-0-c107a68a654d@163.com>
+In-Reply-To: <20261214-apr-v6-v7-0-c107a68a654d@163.com>
+To: andersson@kernel.org, broonie@kernel.org, srini@kernel.org
+Cc: Yong Zhang <zy349931@163.com>, linux-kernel@vger.kernel.org
+X-Mailer: b4 0.14.3
+X-Developer-Signature: v=1; a=ed25519-sha256; t=1797207603; l=2512;
+ i=zy349931@163.com; s=20261214; h=from:subject:message-id;
+ bh=xYWXVzzF8xJ5JEt++Us8FWo9WiB8KzSnr/TQJvM7s68=;
+ b=+/UMWCz2F2IZlux9vFaEgoPPZAMI3YZZ06xLY1xc45LSKfeYjbFfsLG8VP2/xyoD/RVnp6asy
+ 2aSh01dAeLmCUsvs1qGhECY1oZ83gY87n3aLXXiB+Gcq0q1nHNkfy5w
+X-Developer-Key: i=zy349931@163.com; a=ed25519;
+ pk=hK76ZUNMQCDoS1asHLzFDYD4z4nK3TOXKcb30dSPTVI=
+X-Endpoint-Received: by B4 Relay for zy349931@163.com/20261214 with auth_id=1867
+List-Id: B4 Relay Submissions <b4-sent.feeds.kernel.org>
+
+q6apm sends APM_CMD_GET_SPF_STATE from its probe and waits for the reply.
+Install the service callback once the driver data is in place, so that
+the reply is handled instead of being dropped.
+
+The callback is published with release semantics through
+gpr_set_callback(), which pairs with the acquire load in the GPR receive
+path.  Publish the q6apm pointer only after that, also with release
+semantics, so a concurrent q6apm_is_adsp_ready() cannot observe the
+driver before its callback is installed.
+
+Fixes: 5477518b8a0e ("ASoC: qdsp6: audioreach: add q6apm support")
+Signed-off-by: Yong Zhang <zy349931@163.com>
+---
+ sound/soc/qcom/qdsp6/q6apm.c | 24 ++++++++++++++++++++----
+ 1 file changed, 20 insertions(+), 4 deletions(-)
+
+diff --git a/sound/soc/qcom/qdsp6/q6apm.c b/sound/soc/qcom/qdsp6/q6apm.c
+index 4cb597d73..64b03f595 100644
+--- a/sound/soc/qcom/qdsp6/q6apm.c
++++ b/sound/soc/qcom/qdsp6/q6apm.c
+@@ -29,6 +29,8 @@ struct apm_graph_mgmt_cmd {
+ 
+ static struct q6apm *g_apm;
+ 
++static int apm_callback(const struct gpr_resp_pkt *data, void *priv, int op);
++
+ int q6apm_send_cmd_sync(struct q6apm *apm, struct gpr_pkt *pkt,
+ 			uint32_t rsp_opcode)
+ {
+@@ -156,8 +158,11 @@ static int q6apm_get_apm_state(struct q6apm *apm)
+ 
+ bool q6apm_is_adsp_ready(void)
+ {
+-	if (g_apm)
+-		return q6apm_get_apm_state(g_apm);
++	/* Pairs with the release store in apm_probe(). */
++	struct q6apm *apm = smp_load_acquire(&g_apm);
++
++	if (apm)
++		return q6apm_get_apm_state(apm);
+ 
+ 	return false;
+ }
+@@ -904,7 +909,17 @@ static int apm_probe(gpr_device_t *gdev)
+ 	idr_init(&apm->modules_idr);
+ 
+ 	dev_set_drvdata(dev, apm);
+-	g_apm = apm;
++
++	/*
++	 * Install the callback once the driver data is in place: the state
++	 * query below is answered asynchronously and the reply is handled by
++	 * apm_callback().  Publish the driver with release semantics, so a
++	 * concurrent q6apm_is_adsp_ready() cannot observe it before the
++	 * callback is installed.
++	 */
++	gpr_set_callback(gdev, apm_callback);
++	/* Publish the driver only once its callback is installed. */
++	smp_store_release(&g_apm, apm);
+ 
+ 	q6apm_get_apm_state(apm);
+ 
+@@ -923,7 +938,8 @@ static int apm_probe(gpr_device_t *gdev)
+ 
+ static void apm_remove(gpr_device_t *gdev)
+ {
+-	g_apm = NULL;
++	/* Pairs with the acquire load in q6apm_is_adsp_ready(). */
++	smp_store_release(&g_apm, NULL);
+ 	of_platform_depopulate(&gdev->dev);
+ 	snd_soc_unregister_component(&gdev->dev);
+ }
+
+-- 
+2.56.1
+
+
+From mboxrd@z Thu Jan  1 00:00:00 1970
+Authentication-Results: smtp.subspace.kernel.org; arc=pass header.oldest-pass=0 smtp.remote-ip=100.103.45.18
+ARC-Seal: i=2; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=pass;
+	t=1797207607;
+	b=ZcD1ZJza8J+7wDqEzEBppESu1WFkUbXVdoqM+SocYw0uMoNhgn8U7B47T23Ufa1hQPDS
+	 7XAbnLB/GRTK3PEWI4KDA4vCWJ9sqdOFxydxQ9i0w/PGVlY5H/xfvC96PxaHFXuVNe5mJ
+	 lik5kwFaYUPjMBDkaAwcQ46JKIqey6UFycJKVNOy8ofQdx3ECknVCpn6GelmnUSxwlB9j
+	 FzRMAxmismNGNun7M8T1IyTIEV7QS7Ypuuu636BNwxWcK5SymWce65QaJSzO+hQSeEFoc
+	 uRvOd+8WZ9WtMlvad/wII+RHJrIvI/aX2+3HHELmO4xlOO3+W8bwXbLUxZEvI1LYGgw==
+ARC-Message-Signature: i=2; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1797207607;
+	h=Received:DKIM-Signature:Received:From:Date:Subject:MIME-Version:
+	 Content-Type:Message-Id:References:In-Reply-To:To:Cc:X-Mailer:
+	 X-Developer-Signature:X-Developer-Key:X-Endpoint-Received:
+	 X-Original-From:Reply-To:Content-Transfer-Encoding;
+	bh=uXaPcZa7sblcseMg8vIIU2JVTKTfF4queserK56MiJ8=;
+	b=kRGKlzZeawMyWWzP4/D8GFaAgr4C7L0xiWpe6pia1XwONsvhbCK2exGs5aoVDGCkZnZA
+	 eMIYPEj6mEusm8U6YjTgc1MTPOyaU2ga3Qe+VsHzPHJWRy5WZSjMlZnlzIRD3NI0e4qqi
+	 /lMu6em9VU7gPnRYX3STYz09PrszCdKFNmZxfHMrJ0MD9MrJ978FHVc7zFORb4T7ua4u8
+	 LVBJv37MmIAVkz27veuZzQdvsqzltW++SZ7G6QSZrFxYzZiC333Z673MZT8WbFFQSveP1
+	 OR3n1+gN0zPTEX69N8iwi0ftcLcugsiDu+nnJTAGnZv+vwYtxkDKGjk1EzevbxJrX+w==
+ARC-Authentication-Results: i=2; smtp.subspace.kernel.org; 
+	dkim=pass header.d=kernel.org header.i=@kernel.org header.a=rsa-sha256 header.s=k20260515 header.b=k1S3QfN6;
+	arc=pass header.oldest-pass=0 smtp.remote-ip=100.103.45.18
+Received: from smtp.kernel.org (quasi.space.kernel.org [100.103.45.18])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id AFB24606A681
+	for <linux-kernel@vger.kernel.org>; Mon, 14 Dec 2026 00:20:07 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=kernel.org header.i=@kernel.org header.a=rsa-sha256 header.s=k20260515 header.b=k1S3QfN6
+Authentication-Results: smtp.kernel.org; arc=none smtp.remote-ip=100.80.115.77
+ARC-Seal: i=1; d=kernel.org; s=arc20260519; a=rsa-sha256; cv=none;
+	t=1797207607;
+	b=KYBXJVODGu+t+CI3MBVsHEzcHZt3OW/qcgK4DVdh3c9TbGvNLcbIXGvL9zTdW+vz1M7Q
+	 LuGwaavcOtWQJJO+qLX0SVMXA0pw9m8cGXoEmU6ryi2TyqJCnpr4qGMtW8CRdNZX3nylz
+	 +W4Pm4etcKNd8dlywec9FtzQzvRVTHgLRPYvs8P0SwXY6urgMW3lbEqEkZbJWDTii/Adl
+	 2X6LakQBU2df8ggS1Hlvc5//4w87AvyXOlMEfC5s2bVulh141uKXHu7peVyWFtHxtcdOb
+	 9jqAT6orEqVifgn2ev9w/qQ+WLfmZd3TU8MuMGcScx9d7B9PT4GbY7qtmK5GGg/2KDA==
+ARC-Message-Signature: i=1; d=kernel.org; s=arc20260519; a=rsa-sha256;
+	c=relaxed/relaxed; t=1797207607;
+	h=DKIM-Signature:Received:From:Date:Subject:MIME-Version:Content-Type:
+	 Message-Id:References:In-Reply-To:To:Cc:X-Mailer:
+	 X-Developer-Signature:X-Developer-Key:X-Endpoint-Received:
+	 X-Original-From:Reply-To:Content-Transfer-Encoding;
+	bh=uXaPcZa7sblcseMg8vIIU2JVTKTfF4queserK56MiJ8=;
+	b=GoyQ+WUrNiAz+7S4ve/77T2GNj1W/MB4+8ippmmXK/iX6fqIb1agKglJ5xwMZ6k7j+yu
+	 iT7MWUgamdH3W3VxLGiYKIBB+RdRC4CTcUFlX49SGudNq0M9Ize+Vmx99yxYTunb0FaGa
+	 +AUiJgM6PTHdjAxSh2e+CMHumfGWE/NFfkmjShw3QS4FaXRYZCIp/UQCl2agytGofix8l
+	 sFGGBBA2yjd2fKD+yLRYMJZTwDZr9U205hM+p7EkADIJF7xi23kbHyYFDle0gE1HUKRcc
+	 gwhIEwyzPVLG+hehjaZEM8NvdX0/6jhyy6nD+pI6xsaM6/JqyiOYalp3IQfMxQwdQ3A==
+ARC-Authentication-Results: i=1; smtp.kernel.org; 
+	arc=none smtp.remote-ip=100.80.115.77
+Received: from lkml.kernel.org (nexus.subspace.kernel.org [100.80.115.77])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest SHA256)
+	(No client certificate requested)
+	by smtp.kernel.org (Postfix) with ESMTPS id 311D21F01569;
+	Mon, 14 Dec 2026 00:20:06 +0000 (UTC)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=kernel.org;
+	s=k20260515; t=1797207607;
+	bh=uXaPcZa7sblcseMg8vIIU2JVTKTfF4queserK56MiJ8=;
+	h=From:Date:Subject:References:In-Reply-To:To:Cc:Reply-To;
+	b=k1S3QfN6VciVfyv3G4Qe/MhA4FdeaGBi0pGMF3E5c0lo4n3PBqqNy9CBtXvd3lwnH
+	 rJYuUTHq2E95iasywYALGC+FWwTsnqo6+1eFOyGr1CBEO8P1RW6xeWyxQkN9vVGCEJ
+	 Dx0FdoTMCt0ZclCtsd2X0LyOMYF2WOhasQFPh5j3dDUQIsjahcbtHAIZQYQO2h4ruN
+	 Fg1AdCN7scQe4LgIJhlD7ZriKBAmIjCivBByPsS2iHH45O5gwOXIrhK4NJ3WKXS0v5
+	 r73uJ3Tp9cpAa/6uZTuPWMuCMzF7qNOzed6mZjVaB3/Q25DymXJjPEH8aeTUnpcojZ
+	 pSCn078BMZqgg==
+Received: from nexus.subspace.kernel.org (localhost [IPv6:::1])
+	by lkml.kernel.org (Postfix) with ESMTP id B09C9537DF;
+	Mon, 14 Dec 2026 00:20:05 +0000 (UTC)
+From: Yong Zhang via B4 Relay <devnull+zy349931.163.com@kernel.org>
+Date: Mon, 14 Dec 2026 08:20:02 +0800
+Subject: [PATCH v7 2/2] ASoC: qcom: q6apm: install the callback once the
+ driver data is ready
+X-Mailing-List: linux-kernel@vger.kernel.org
+List-Id: <linux-kernel.vger.kernel.org>
+List-Post: <mailto:linux-kernel@vger.kernel.org>
+List-Help: <mailto:linux-kernel+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-kernel+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-kernel+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-kernel+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+Message-Id: <20261214-apr-v6-v7-2-c107a68a654d@163.com>
+References: <20261214-apr-v6-v7-0-c107a68a654d@163.com>
+In-Reply-To: <20261214-apr-v6-v7-0-c107a68a654d@163.com>
+To: andersson@kernel.org, broonie@kernel.org, srini@kernel.org
+Cc: Yong Zhang <zy349931@163.com>, linux-kernel@vger.kernel.org
+X-Mailer: b4 0.14.3
+X-Developer-Signature: v=1; a=ed25519-sha256; t=1797207603; l=2512;
+ i=zy349931@163.com; s=20261214; h=from:subject:message-id;
+ bh=xYWXVzzF8xJ5JEt++Us8FWo9WiB8KzSnr/TQJvM7s68=;
+ b=+/UMWCz2F2IZlux9vFaEgoPPZAMI3YZZ06xLY1xc45LSKfeYjbFfsLG8VP2/xyoD/RVnp6asy
+ 2aSh01dAeLmCUsvs1qGhECY1oZ83gY87n3aLXXiB+Gcq0q1nHNkfy5w
+X-Developer-Key: i=zy349931@163.com; a=ed25519;
+ pk=hK76ZUNMQCDoS1asHLzFDYD4z4nK3TOXKcb30dSPTVI=
+X-Endpoint-Received: by B4 Relay for zy349931@163.com/20261214 with
+ auth_id=1867
+X-Original-From: Yong Zhang <zy349931@163.com>
+Reply-To: zy349931@163.com
+Content-Transfer-Encoding: 7bit
+
+From: Yong Zhang <zy349931@163.com>
+
+q6apm sends APM_CMD_GET_SPF_STATE from its probe and waits for the reply.
+Install the service callback once the driver data is in place, so that
+the reply is handled instead of being dropped.
+
+The callback is published with release semantics through
+gpr_set_callback(), which pairs with the acquire load in the GPR receive
+path.  Publish the q6apm pointer only after that, also with release
+semantics, so a concurrent q6apm_is_adsp_ready() cannot observe the
+driver before its callback is installed.
+
+Fixes: 5477518b8a0e ("ASoC: qdsp6: audioreach: add q6apm support")
+Signed-off-by: Yong Zhang <zy349931@163.com>
+---
+ sound/soc/qcom/qdsp6/q6apm.c | 24 ++++++++++++++++++++----
+ 1 file changed, 20 insertions(+), 4 deletions(-)
+
+diff --git a/sound/soc/qcom/qdsp6/q6apm.c b/sound/soc/qcom/qdsp6/q6apm.c
+index 4cb597d73..64b03f595 100644
+--- a/sound/soc/qcom/qdsp6/q6apm.c
++++ b/sound/soc/qcom/qdsp6/q6apm.c
+@@ -29,6 +29,8 @@ struct apm_graph_mgmt_cmd {
+ 
+ static struct q6apm *g_apm;
+ 
++static int apm_callback(const struct gpr_resp_pkt *data, void *priv, int op);
++
+ int q6apm_send_cmd_sync(struct q6apm *apm, struct gpr_pkt *pkt,
+ 			uint32_t rsp_opcode)
+ {
+@@ -156,8 +158,11 @@ static int q6apm_get_apm_state(struct q6apm *apm)
+ 
+ bool q6apm_is_adsp_ready(void)
+ {
+-	if (g_apm)
+-		return q6apm_get_apm_state(g_apm);
++	/* Pairs with the release store in apm_probe(). */
++	struct q6apm *apm = smp_load_acquire(&g_apm);
++
++	if (apm)
++		return q6apm_get_apm_state(apm);
+ 
+ 	return false;
+ }
+@@ -904,7 +909,17 @@ static int apm_probe(gpr_device_t *gdev)
+ 	idr_init(&apm->modules_idr);
+ 
+ 	dev_set_drvdata(dev, apm);
+-	g_apm = apm;
++
++	/*
++	 * Install the callback once the driver data is in place: the state
++	 * query below is answered asynchronously and the reply is handled by
++	 * apm_callback().  Publish the driver with release semantics, so a
++	 * concurrent q6apm_is_adsp_ready() cannot observe it before the
++	 * callback is installed.
++	 */
++	gpr_set_callback(gdev, apm_callback);
++	/* Publish the driver only once its callback is installed. */
++	smp_store_release(&g_apm, apm);
+ 
+ 	q6apm_get_apm_state(apm);
+ 
+@@ -923,7 +938,8 @@ static int apm_probe(gpr_device_t *gdev)
+ 
+ static void apm_remove(gpr_device_t *gdev)
+ {
+-	g_apm = NULL;
++	/* Pairs with the acquire load in q6apm_is_adsp_ready(). */
++	smp_store_release(&g_apm, NULL);
+ 	of_platform_depopulate(&gdev->dev);
+ 	snd_soc_unregister_component(&gdev->dev);
+ }
+
+-- 
+2.56.1
+
+
+

@@ -1,0 +1,25 @@
+From cfe45577200e22fd826b8e1ed6c4d0243a463a71 Mon Sep 17 00:00:00 2001
+From: Luca Weiss <luca.weiss@fairphone.com>
+Date: Tue, 24 Feb 2026 11:57:04 +0100
+Subject: [PATCH] ASoC: dt-bindings: qcom,sm8250: Add Milos sound card
+
+Add bindings for Milos sound card, which looks fully compatible with
+existing SM8450.
+
+Signed-off-by: Luca Weiss <luca.weiss@fairphone.com>
+---
+ Documentation/devicetree/bindings/sound/qcom,sm8250.yaml | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/sound/qcom,sm8250.yaml b/Documentation/devicetree/bindings/sound/qcom,sm8250.yaml
+index dae440ecab5903..b0717238c6f25c 100644
+--- a/Documentation/devicetree/bindings/sound/qcom,sm8250.yaml
++++ b/Documentation/devicetree/bindings/sound/qcom,sm8250.yaml
+@@ -25,6 +25,7 @@ properties:
+           - enum:
+               - qcom,eliza-sndcard
+               - qcom,kaanapali-sndcard
++              - qcom,milos-sndcard
+               - qcom,sm8550-sndcard
+               - qcom,sm8650-sndcard
+               - qcom,sm8750-sndcard
