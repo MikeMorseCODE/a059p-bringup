@@ -1,0 +1,367 @@
+From mboxrd@z Thu Jan  1 00:00:00 1970
+Authentication-Results: smtp.subspace.kernel.org; arc=none smtp.remote-ip=205.220.180.131
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1796307976;
+	b=JUJZwzwUwyGpEeZaemTC55I1MU05ICiyIoWnOErS05c+fpvr53m8EVB7Ion71xX63mn2
+	 GyYVpEhhoCRjzILAYnHMH9m73Rs7h35Y5vFGX30/UM3Hn93liMvLLFakMyYE+vYmR6v1h
+	 3KYsB48Xt4SZfkEhAXCBSe95b0ynj7QmPpzmPgtQmEzhS7ULIZAK5h4P7Cb2il8r+jnvE
+	 PAnIKCUOhAxxYwzI0obgCcSSibKqaCIbBmbFOPMaWzUkIXmuoMd3gN2GmuO1YSco/62yU
+	 Wj9ocVSLFIP9FgcBbwjK8CwN+sP4NHdYti+HHzdd53KE8lA2mBs5rs6JIxtIdWsEctg==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1796307976;
+	h=DMARC-Filter:Received:DKIM-Signature:Received:Received:
+	 DKIM-Signature:X-Google-DKIM-Signature:X-Gm-Message-State:X-Gm-Gg:
+	 X-Received:X-Received:Received:From:Date:Subject:MIME-Version:
+	 Content-Type:Content-Transfer-Encoding:Message-Id:X-B4-Tracking:
+	 X-Change-ID:To:Cc:X-Mailer:X-Proofpoint-GUID:
+	 X-Proofpoint-Spam-Details-Enc:X-Proofpoint-Spam-Info:
+	 X-Proofpoint-ORIG-GUID:X-Authority-Analysis:
+	 X-Proofpoint-Virus-Version:X-Proofpoint-Spam-Details;
+	bh=N+hyZR8wChJGPfzegyJN/htex9vAhWOBx2//pt68KGs=;
+	b=XpMyfVvYvagShwCAxgLiYe8L5j/UZOMBYqR6E9+374uf64XmANIxpDnErRMTmuaHHx3m
+	 2peZaQbNciQkIXmRWHgjECX80Otps7SiPJvOGTBbHQokeV2Qt4Cnlq1S1VsbMowMtZnNG
+	 3dA9wRHuRkHkBbMMiQVFxylRlNIEKXKGHIn4JWUA+WP6lUAJbjr1r0IlaTeyTsDk0xNUB
+	 Zj6LzaJNIT9OVpelKKW00fmyv6OsahX2IglHquHeb2XdyAyyYo4ybFt5RO+Cqd1VmGwjl
+	 VH52kpxfVjiabkAQCV9PxWWhZnk7I6HulQEpbjkYFd7bOnb6QK+irSwkYhRmYpgT4hg==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org; 
+	dmarc=pass header.from=oss.qualcomm.com;
+	spf=pass smtp.mailfrom=oss.qualcomm.com;
+	dkim=pass header.d=qualcomm.com header.i=@qualcomm.com header.a=rsa-sha256 header.s=qcppdkim1 header.b=LXUdzDxS;
+	dkim=pass header.d=oss.qualcomm.com header.i=@oss.qualcomm.com header.a=rsa-sha256 header.s=google header.b=jVvsdnY7;
+	arc=none smtp.remote-ip=205.220.180.131
+Received: from mx0b-0031df01.pphosted.com (mx0b-0031df01.pphosted.com [205.220.180.131])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest SHA256)
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 529D1606A32C
+	for <linux-sound@vger.kernel.org>; Thu,  3 Dec 2026 14:26:16 +0000 (UTC)
+DMARC-Filter: OpenDMARC Filter v1.4.2 smtp.subspace.kernel.org 529D1606A32C
+Authentication-Results: smtp.subspace.kernel.org; dmarc=pass (p=none dis=none) header.from=oss.qualcomm.com
+Authentication-Results: smtp.subspace.kernel.org; spf=pass smtp.mailfrom=oss.qualcomm.com
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=qualcomm.com header.i=@qualcomm.com header.a=rsa-sha256 header.s=qcppdkim1 header.b=LXUdzDxS;
+	dkim=pass (2048-bit key) header.d=oss.qualcomm.com header.i=@oss.qualcomm.com header.a=rsa-sha256 header.s=google header.b=jVvsdnY7
+Received: from pps.filterd (m0279870.ppops.net [127.0.0.1])
+	by mx0a-0031df01.pphosted.com (8.18.1.11/8.18.1.11) with ESMTP id 6B3EBEnE046306
+	for <linux-sound@vger.kernel.org>; Thu, 3 Dec 2026 14:26:15 GMT
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=qualcomm.com; h=
+	cc:content-transfer-encoding:content-type:date:from:message-id
+	:mime-version:subject:to; s=qcppdkim1; bh=N+hyZR8wChJGPfzegyJN/h
+	tex9vAhWOBx2//pt68KGs=; b=LXUdzDxSlvm1299Pje6zv4VaBTtn7bRkAcHqIS
+	8C6YOvC787SCdbFMY09A2hQEKaioSsw5tZb0iJNt4bP/mjjvX+cZLtXJYCfueo7e
+	4imurqRvrUyIrpdFtjbeB4oND8uF75aUFGQdXSSxriLFr3oMwWNJ3zl57rdq5s34
+	2e8hunBObykCH0m9SVty5cNPq2l0cpAI7ZSFqr6jeA1PkBFi24rLmMOTCagMxcoy
+	B+2e3WdoX3EMxGUv5SHGY7rCK3sUXfSaYQLtrQa6oa6ZSVbxRBqZMUItYrIh7ESd
+	oETAG+7G9PrNsaNR85bdRSm1VXNQhDq3qAcpK2P+rCLFqDOg==
+Received: from mail-pj1-f71.google.com (mail-pj1-f71.google.com [209.85.216.71])
+	by mx0a-0031df01.pphosted.com (PPS) with ESMTPS id 4jb5q5s8k4-1
+	(version=TLSv1.3 cipher=TLS_AES_128_GCM_SHA256 bits=128 verify=NOT)
+	for <linux-sound@vger.kernel.org>; Thu, 03 Dec 2026 14:26:14 +0000 (GMT)
+Received: by mail-pj1-f71.google.com with SMTP id 98e67ed59e1d1-3b49dd1e77cso10214090a91.0
+        for <linux-sound@vger.kernel.org>; Thu, 03 Dec 2026 06:26:14 -0800 (PST)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=oss.qualcomm.com; s=google; t=1796307974; x=1796912774; darn=vger.kernel.org;
+        h=cc:to:message-id:content-transfer-encoding:content-type
+         :mime-version:subject:date:from:from:to:cc:subject:date:message-id
+         :reply-to:content-type;
+        bh=N+hyZR8wChJGPfzegyJN/htex9vAhWOBx2//pt68KGs=;
+        b=jVvsdnY7Be51wix6QsQSpwY6LiotAG2atcdM1HpAFNqNuSUdsgjEBq/WjmXDScqXT2
+         bgKrWfi3ot5/COMoYTJjiQ3At+voJBJuwLuzajtrYxKq1CQXT9+5+jVIQEwmzN0sNz5v
+         oLhMGUR7QDUE94z2LZosnt+qBIRgeXQVEWLm7GnJrqmX5RIe111HRrJkmUe3C2AqmIo9
+         MXKw0kO9UplwKzyQdgLBnuDBlbt2WVz1ZQhrgkEAHI0F7YLGvS2vXz5uk+LYIIyZtPgu
+         5uINpYk1EzxyHgU8RFULZ08BFfcdYX5nI9fSOeXYPAss5vYVl/9GJcRElSia1hRBzKew
+         TsNg==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20260707; t=1796307974; x=1796912774;
+        h=cc:to:message-id:content-transfer-encoding:content-type
+         :mime-version:subject:date:from:x-gm-gg:x-gm-message-state:from:to
+         :cc:subject:date:message-id:reply-to:content-type;
+        bh=N+hyZR8wChJGPfzegyJN/htex9vAhWOBx2//pt68KGs=;
+        b=g9lPNy+F6OKVL07eampK2fpuoUdAFS3+te/txPuROu24uq9Xob8nGdI9jvQtlsM1+s
+         ZZB0LmuPkBsXRacDlKMLiNu5WHGUlcXKB14onwifY11qNlnvnicBObDBtOLFvp975bXt
+         04oVozuIkQfm+nnclP8Tx00Km6uixD5/II8JpVe8+7spEjRnu72y/zVzWNn7XRhrlK00
+         2fV7PcTqTR+MKqMNjsjFfwgp1Psi/ExL/gnFICCE99x0oE8J/m38NErhmay1kBYQtUEQ
+         ks9yTKsx0+eK8u5LGBUgCL/GjwRWJkvYlO2bvzVXSA/xojwfQeLzyh0jROs1zJrRCFQs
+         UWjA==
+X-Gm-Message-State: APuU4Z/jLWgH2y5HwLNni0aAq+0P4o1+P+D5mVwmO9Aw2rkc/Z7dxJQp
+	qN0PPnm/5lHBHGClKr29IRpGuxQeUPEOE/FSyULPyyuHI7yRflGju2KPK3mvbv1sa3gXEGM7MF0
+	ruNW426vz9YSZ5J53l1eznECxq2OAkDVFenBhE+Y8QOiBIhCf3p1JV4ZsfDJ8M37gbg==
+X-Gm-Gg: AZFdTZfrQUo9UBAPDdFFmSSfgYJhr8Ow/4xcHzSv7CjP0AwaVy3dfN5T49s6ujdS71N
+	i5ryDvg7tkrncWhMPMYGkJNYsF9Xa5JO1n0YUflYCTNwVBiNkWFVSLFcCU4DVuXrapdHav+CBJp
+	f602jobHSronTRxtU/rj7insMbamM/4Dt7XmiMMtXoxACGh+AabkXnHckH4h+gBZvSa+NUeQWcl
+	cHMty/8DTzQIhctBGZ0DDg//PkKirKLmsNd/HyY+Vw2C/K6zIeJTCMSIlIIMsHv6fcmhprz2RqY
+	YgWpGwSq7JZWPb9JfTlO9J4UvABwZty7vB+0H+OvDKYlDgaqBYIHB61m9YZRbQKnWt92KJ3olMn
+	WsqBb7tUDPvHfKcjWu2FJbSdGltJE5JZcPjos4n2W8Af99z0qvEPpVQ+0OMMSsMUPP+Q8blvc27
+	i+
+X-Received: by 2002:a17:90b:3f0f:b0:3b0:934c:5e41 with SMTP id 98e67ed59e1d1-3b41c9080e7mr53324602a91.29.1796307973883;
+        Thu, 03 Dec 2026 06:26:13 -0800 (PST)
+X-Received: by 2002:a17:90b:3f0f:b0:3b0:934c:5e41 with SMTP id 98e67ed59e1d1-3b41c9080e7mr53324570a91.29.1796307973279;
+        Thu, 03 Dec 2026 06:26:13 -0800 (PST)
+Received: from hu-nandam-hyd.qualcomm.com ([202.46.22.19])
+        by smtp.gmail.com with ESMTPSA id 98e67ed59e1d1-3b44b776a14sm31911443a91.2.2026.12.03.06.26.10
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Thu, 03 Dec 2026 06:26:12 -0800 (PST)
+From: Ajay Kumar Nandam <ajay.nandam@oss.qualcomm.com>
+Date: Thu, 03 Dec 2026 19:55:39 +0530
+Subject: [PATCH] ASoC: codecs: wcd9378: defer SoundWire SCP init until
+ attachment
+X-Mailing-List: linux-sound@vger.kernel.org
+List-Id: <linux-sound.vger.kernel.org>
+List-Post: <mailto:linux-sound@vger.kernel.org>
+List-Help: <mailto:linux-sound+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-sound+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-sound+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-sound+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+Message-Id: <20261203-ak-gt-wcd9378-defer-scp-init-v1-1-33d834e8d307@oss.qualcomm.com>
+X-B4-Tracking: v=1; b=H4sIAOJ7EWsC/yXMSwrCMBAA0KuUWTvQJBCtVxEX6WRSRyGWTPxA6
+ d2b6vJt3gLKRVjh3C1Q+C0qz9xgDh3QLeSJUWIz2N56Y3uH4YFTxQ/FwR1PGDlxQaUZJUvFFAY
+ affDOsIdWzIWTfH/95fq3vsY7U91PWNcNaIQ3kIAAAAA=
+X-Change-ID: 20261203-ak-gt-wcd9378-defer-scp-init-fa9cb6a631e6
+To: Srinivas Kandagatla <srini@kernel.org>,
+        Liam Girdwood <lgirdwood@gmail.com>, Mark Brown <broonie@kernel.org>,
+        Jaroslav Kysela <perex@perex.cz>, Takashi Iwai <tiwai@suse.com>
+Cc: linux-sound@vger.kernel.org, linux-arm-msm@vger.kernel.org,
+        Ajay Kumar Nandam <ajay.nandam@oss.qualcomm.com>
+X-Mailer: b4 0.15.0
+X-Proofpoint-GUID: JCCogqLb7lxtseYUtXCbJIxRRim2W-xj
+X-Proofpoint-Spam-Details-Enc: AW1haW4tMjYxMjAzMDA1NyBTYWx0ZWRfX7TLxHb/cHk+8
+ rY9XZj5VYVOHYOcuUObWBsf0g2T5GCf47kf6z2IxxB0N/awXyjCJImprs/DvCDTzVVFooQfdmIT
+ 8nowYEqC0FV8HGl3+TvFh+KSE13TgJd67iTqH0V4KrJBpKG9VjWC9inJOM6DpUBsBPiBXSSRFrG
+ bKVLzJlR8FkZHHldvUeqgLBKlyG4Zu3tF7YrK9KpAaLzU4cU3USg/RKGvpBxcacC6dpYRERTnX8
+ n3M9JpBAMu7TJ08yjEOSclP/HCXjxg9Y9gGvRcvfEMWdWTzJt+8gryKKwZ+g8zvsopMB8Eh/G/j
+ bQJxxM6gFfD3rGx/jLkYP5OijnSk4o49/9TyqiFAqH9ovszA12NQFupT87Xui7sfTV3IajlnN+a
+ QyOD0KxGrXd0emWNOZKgsSvqCUsEa2TbXhRCioL8bIMsAmqcQzA3XojHPZcmEFzn3EPxugJ5vwc
+ Lwp0Xe6HzpGob7oqLDw==
+X-Proofpoint-Spam-Info: AW1haW4tMjYxMjAzMDA1NyBTYWx0ZWRfX6R2k2Yq08ITi
+ cgzKQ+4611go3Tw64Ao9VOWlJU7cX9aLau2eegk62ahSpHFHtbnu1qEDXxy8Hn6IEj3m/gK1VV4
+ aNlhxw6AllVkpYWrQoO0yYukqhLqtKY=
+X-Proofpoint-ORIG-GUID: JCCogqLb7lxtseYUtXCbJIxRRim2W-xj
+X-Authority-Analysis: v=2.4 cv=Sa5i5fRu c=1 sm=1 tr=0 ts=6b117c07 cx=c_pps
+ a=UNFcQwm+pnOIJct1K4W+Mw==:117 a=fChuTYTh2wq5r3m49p7fHw==:17
+ a=IkcTkHD0fZMA:10 a=pUM-KoujPXoA:10 a=s4-Qcg_JpJYA:10
+ a=VkNPw1HP01LnGYTKEx00:22 a=u7WPNUs3qKkmUXheDGA7:22 a=gowsoOTTUOVcmtlkKump:22
+ a=EUspDBNiAAAA:8 a=as1zGdbUlp4f2pkOWIQA:9 a=QEXdDO2ut3YA:10
+ a=uKXjsCUrEbL0IQVhDsJ9:22
+X-Proofpoint-Virus-Version: vendor=baseguard
+ engine=ICAP:2.0.293,Aquarius:18.0.1176,Hydra:6.1.138,FMLib:17.12.100.49
+ definitions=2026-12-03_03,2026-12-03_03,2025-10-01_01
+X-Proofpoint-Spam-Details: rule=outbound_notspam policy=outbound score=0
+ clxscore=1015 bulkscore=0 adultscore=0 spamscore=0 priorityscore=1501
+ impostorscore=0 lowpriorityscore=0 phishscore=0 suspectscore=0 malwarescore=0
+ classifier=typeunknown authscore=0 authtc= authcc= route=outbound adjust=0
+ reason=mlx scancount=1 engine=8.22.0-2611040001 definitions=main-2612030057
+
+wcd9378_sdca_probe() called sdw_slave_wait_for_init(slave, 5000) to
+gate two SCP register writes (TX PDM clock-div bank-1 shadow and
+SDW_SCP_COMMIT), waiting for the SoundWire core to signal that the
+peripheral has completed initial attachment and enumeration.
+
+This wait can only be satisfied once the SoundWire controller's own
+probe has progressed through bus enumeration and slave status
+handling. When the peripheral device is recreated and reprobed while
+the controller is still inside its own probe call (e.g. after the
+controller unbinds and rebinds its SoundWire master), the controller
+thread is blocked inside this codec's probe function, so it can never
+reach the status handling required to satisfy the wait. The probe
+then fails after the 5 second timeout.
+
+Move the SCP initialization out of .probe() and into a new
+update_status() callback, performing it only once the core reports
+SDW_SLAVE_ATTACHED, mirroring the pattern used by other SoundWire
+peripheral drivers (e.g. rt711-sdw.c). Initialization state is tracked
+explicitly so repeated ATTACHED notifications are idempotent, a
+transient failure remains retryable on a later ATTACHED event, and an
+UNATTACHED notification resets the state so a subsequent attach
+reinitializes correctly. A mutex guards the state against concurrent
+update_status invocations.
+
+Signed-off-by: Ajay Kumar Nandam <ajay.nandam@oss.qualcomm.com>
+---
+This is a single, standalone fix in the wcd9378 codec driver; it does
+not depend on anything else and has no series relationship to other
+work I have sent.
+
+I ran into this while testing SoundWire controller/peripheral restart
+on a QCM6490-based board: wcd9378_sdca_probe() called
+sdw_slave_wait_for_init() unconditionally, which deadlocks when the
+device is reprobed while its SoundWire controller is itself still in
+the middle of probing.
+---
+ sound/soc/codecs/wcd9378-sdca.c | 98 ++++++++++++++++++++++++++++++++++-------
+ sound/soc/codecs/wcd9378-sdca.h |  2 +
+ sound/soc/codecs/wcd9378-sdw.c  |  1 +
+ 3 files changed, 85 insertions(+), 16 deletions(-)
+
+diff --git a/sound/soc/codecs/wcd9378-sdca.c b/sound/soc/codecs/wcd9378-sdca.c
+index efbbeb3dc721..b00acae86654 100644
+--- a/sound/soc/codecs/wcd9378-sdca.c
++++ b/sound/soc/codecs/wcd9378-sdca.c
+@@ -27,8 +27,24 @@
+ #include <sound/soc-dai.h>
+ #include "wcd9378-sdca.h"
+ 
++/*
++ * SCP one-shot init state.  WCD9378_SCP_INIT_* tracks the TX PDM
++ * clock-div + SCP_COMMIT pair below, which must run exactly once per
++ * attach session, after the slave reaches SDW_SLAVE_ATTACHED and
++ * before any port is enabled.
++ */
++enum wcd9378_scp_init_state {
++	WCD9378_SCP_NOT_INITIALIZED = 0,
++	WCD9378_SCP_INITIALIZING,
++	WCD9378_SCP_INITIALIZED,
++	WCD9378_SCP_FAILED_RETRYABLE,
++};
++
+ struct wcd9378_priv {
+ 	struct sdca_class_drv class;
++	/* guards scp_init_state against concurrent update_status calls */
++	struct mutex scp_init_lock;
++	enum wcd9378_scp_init_state scp_init_state;
+ };
+ 
+ static struct sdca_entity wcd9378_sdca_entities[];
+@@ -991,6 +1007,12 @@ int wcd9378_sdca_probe(struct sdw_slave *slave,
+ 	if (!priv)
+ 		return -ENOMEM;
+ 
++	ret = devm_mutex_init(dev, &priv->scp_init_lock);
++	if (ret)
++		return ret;
++
++	priv->scp_init_state = WCD9378_SCP_NOT_INITIALIZED;
++
+ 	dev_set_drvdata(dev, priv);
+ 
+ 	/* No SPMI parent: supplies and reset live on the SoundWire DT node. */
+@@ -1012,24 +1034,12 @@ int wcd9378_sdca_probe(struct sdw_slave *slave,
+ 		usleep_range(20, 30);
+ 	}
+ 
+-	/* SCP writes below need the slave attached. */
+-	ret = sdw_slave_wait_for_init(slave, 5000);
+-	if (ret)
+-		return dev_err_probe(dev, ret,
+-				     "slave attach timeout: %d\n", ret);
+-
+ 	/*
+-	 * TX PDM clock: bank-1 shadow + SCP_COMMIT.  SCP survives PDE
+-	 * cycles; one-shot before any port is enabled.
++	 * The SCP init below moved to wcd9378_sdca_update_status() on first
++	 * ATTACHED: waiting here synchronously deadlocks a warm re-probe, since
++	 * the controller thread that would satisfy the wait is blocked in this
++	 * very probe call.
+ 	 */
+-	ret = sdw_write_no_pm(slave, WCD9378_SCP_HOST_CLK_DIV2_CTL_B1, 0x01);
+-	if (ret)
+-		return dev_err_probe(dev, ret,
+-				     "HOST_CLK_DIV2_CTL_B1: %d\n", ret);
+-
+-	ret = sdw_write_no_pm(slave, SDW_SCP_COMMIT, 0x02);
+-	if (ret)
+-		return dev_err_probe(dev, ret, "SCP_COMMIT: %d\n", ret);
+ 
+ 	/* DT has no DisCo enumeration; seed the descriptor here. */
+ 	if (!data->num_functions) {
+@@ -1049,6 +1059,62 @@ void wcd9378_sdca_remove(struct sdw_slave *slave)
+ 	sdca_class_remove(&priv->class);
+ }
+ 
++/*
++ * TX PDM clock: bank-1 shadow + SCP_COMMIT.  SCP survives PDE cycles;
++ * one-shot per attach session, before any port is enabled.
++ */
++static int wcd9378_sdca_scp_init(struct sdw_slave *slave)
++{
++	int ret;
++
++	ret = sdw_write_no_pm(slave, WCD9378_SCP_HOST_CLK_DIV2_CTL_B1, 0x01);
++	if (ret) {
++		dev_err(&slave->dev, "HOST_CLK_DIV2_CTL_B1: %d\n", ret);
++		return ret;
++	}
++
++	ret = sdw_write_no_pm(slave, SDW_SCP_COMMIT, 0x02);
++	if (ret) {
++		dev_err(&slave->dev, "SCP_COMMIT: %d\n", ret);
++		return ret;
++	}
++
++	return 0;
++}
++
++int wcd9378_sdca_update_status(struct sdw_slave *slave,
++			       enum sdw_slave_status status)
++{
++	struct wcd9378_priv *priv = dev_get_drvdata(&slave->dev);
++	int ret;
++
++	if (status == SDW_SLAVE_UNATTACHED) {
++		guard(mutex)(&priv->scp_init_lock);
++		priv->scp_init_state = WCD9378_SCP_NOT_INITIALIZED;
++		return 0;
++	}
++
++	if (status != SDW_SLAVE_ATTACHED)
++		return 0;
++
++	guard(mutex)(&priv->scp_init_lock);
++
++	if (priv->scp_init_state == WCD9378_SCP_INITIALIZED)
++		return 0;
++
++	priv->scp_init_state = WCD9378_SCP_INITIALIZING;
++
++	ret = wcd9378_sdca_scp_init(slave);
++	if (ret) {
++		priv->scp_init_state = WCD9378_SCP_FAILED_RETRYABLE;
++		return ret;
++	}
++
++	priv->scp_init_state = WCD9378_SCP_INITIALIZED;
++
++	return 0;
++}
++
+ int wcd9378_sdca_runtime_suspend(struct device *dev)
+ {
+ 	struct wcd9378_priv *priv = dev_get_drvdata(dev);
+diff --git a/sound/soc/codecs/wcd9378-sdca.h b/sound/soc/codecs/wcd9378-sdca.h
+index 6ddae9da395b..da7c70c923bd 100644
+--- a/sound/soc/codecs/wcd9378-sdca.h
++++ b/sound/soc/codecs/wcd9378-sdca.h
+@@ -11,6 +11,8 @@ int  wcd9378_sdca_probe(struct sdw_slave *slave,
+ 			const struct sdw_device_id *id);
+ void wcd9378_sdca_remove(struct sdw_slave *slave);
+ int  wcd9378_sdca_read_prop(struct sdw_slave *slave);
++int  wcd9378_sdca_update_status(struct sdw_slave *slave,
++				enum sdw_slave_status status);
+ 
+ int wcd9378_sdca_runtime_suspend(struct device *dev);
+ int wcd9378_sdca_runtime_resume(struct device *dev);
+diff --git a/sound/soc/codecs/wcd9378-sdw.c b/sound/soc/codecs/wcd9378-sdw.c
+index 52295e7646cf..1ca0990d520d 100644
+--- a/sound/soc/codecs/wcd9378-sdw.c
++++ b/sound/soc/codecs/wcd9378-sdw.c
+@@ -24,6 +24,7 @@ static const struct dev_pm_ops wcd9378_sdw_pm_ops = {
+ 
+ static const struct sdw_slave_ops wcd9378_sdw_ops = {
+ 	.read_prop = wcd9378_sdca_read_prop,
++	.update_status = wcd9378_sdca_update_status,
+ };
+ 
+ static const struct sdw_device_id wcd9378_sdw_id[] = {
+
+---
+base-commit: d138596e9f822033490b2e577ec2ea64f2aa246c
+change-id: 20261203-ak-gt-wcd9378-defer-scp-init-fa9cb6a631e6
+
+Best regards,
+--  
+Ajay Kumar Nandam <ajay.nandam@oss.qualcomm.com>
+
+
