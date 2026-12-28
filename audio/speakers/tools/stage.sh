@@ -3,11 +3,15 @@
 # Stages of TEST-PLAN.md, on the phone, as root, from the directory of the CI artifact:
 #
 #   ./stage.sh a        bus only, reads two registers of each amplifier, writes none
-#   ./stage.sh b        amplifiers probed and held in reset, sound card registered
+#   ./stage.sh b        amplifiers probed and held in reset, the sound card with both halves registered
 #   ./stage.sh b2       silence through protection and ADSP, amplifiers still in reset
+#   ./mic-rec.sh 1 1    stage b3, microphones, amplifiers still in reset
 #   ./stage.sh c left|right --user-approved-this-tone
 #   ./stage.sh status   protection and amplifier status
-#   ./stage.sh off      card and drivers removed
+#   ./stage.sh off      card and drivers removed; the next stage b needs a reboot
+#
+# The card is loaded once per boot. The ADSP keeps the shared memory of the first one and refuses the
+# next (0x0100100d times out, then 0x0100100c fails), so stage c works on the card of stage b.
 #
 # Nothing here is installed permanently, except files with our own names in /lib/firmware.
 set -u
@@ -15,6 +19,9 @@ cd "$(dirname "$0")" || exit 1
 LOG=/tmp/a059p-speakers.log
 OKB=/run/a059p-speakers.b2-ok
 FROZEN=/run/a059p-speakers.frozen
+UNLOADED=/run/a059p-speakers.unloaded
+LOCK=/run/a059p-audio.lock		# shared with mic-rec.sh
+GATE=/sys/module/snd_soc_a059p_tfa9873/parameters/allow_start
 SWITCH='PRIMARY_MI2S_RX Audio Mixer MultiMedia1'
 
 say() { echo "$*" | tee -a "$LOG"; }
@@ -59,6 +66,7 @@ freeze() {
 
 off() {
 	n=$(card) && amixer -q -c "$n" cset name="$SWITCH" 0
+	! loaded snd_soc_sc8280xp || touch "$UNLOADED"
 	for m in snd_soc_sc8280xp snd_soc_a059p_tfa9873; do
 		! loaded $m || rmmod $m || die "$m is in use: close the application"
 	done
@@ -67,16 +75,29 @@ off() {
 	return 0
 }
 
-load() { # allow_start
-	loaded snd_soc_a059p_tfa9873 || insmod ./snd-soc-a059p-tfa9873.ko allow_start="$1" max_on_ms=1500 ||
+load() {
+	loaded snd_soc_a059p_tfa9873 || insmod ./snd-soc-a059p-tfa9873.ko allow_start=0 max_on_ms=1500 ||
 		die "amplifier driver not loaded"
 	loaded snd_soc_sc8280xp || insmod ./snd-soc-sc8280xp.ko || die "card driver not loaded"
 	i=0
 	until card >/dev/null; do
-		i=$((i + 1)); [ $i -lt 20 ] || { kernel_log; die "no sound card, see $LOG"; }
+		i=$((i + 1)); [ $i -lt 40 ] || { kernel_log; die "no sound card, see $LOG"; }
 		sleep 0.5
 	done
 	[ "$(amps | wc -l)" = 2 ] || { kernel_log; off; die "not both amplifiers answered, see $LOG"; }
+}
+
+codec() { # WCD9378; its two halves are devices of their own
+	for d in 4 3; do
+		grep -qx Attached /sys/bus/soundwire/devices/sdw:*:0217:0110:00:$d/status 2>/dev/null || return 1
+	done
+}
+
+macros() { # the bus clocks of the codec come from these
+	for d in tx_macro rx_macro; do
+		set -- /sys/bus/platform/drivers/$d/*.codec
+		[ -e "$1" ] || return 1
+	done
 }
 
 show() {
@@ -87,7 +108,7 @@ show() {
 play() { # file; watches the status meanwhile
 	n=$(card) || die "no card"
 	amixer -q -c "$n" cset name="$SWITCH" 1 || die "no '$SWITCH' control"
-	timeout 5 aplay -q -D "hw:$n,0" --period-size=960 --buffer-size=3840 "$1" 2>> "$LOG" &
+	timeout 5 aplay -q -D "hw:$n,0" --period-size=960 --buffer-size=3840 "$1" 2>> "$LOG" 9>&- &
 	pid=$!
 	for i in 1 2 3 4 5 6; do
 		sleep 0.2
@@ -117,13 +138,23 @@ stage_b() {
 	check_files
 	bus >/dev/null || die "stage A first"
 	grep -qx running /sys/class/remoteproc/remoteproc*/state 2>/dev/null || die "ADSP not running"
+	[ ! -e "$UNLOADED" ] || die "the card was removed since the last boot, the ADSP will not take it again: reboot"
+	[ ! -e /proc/device-tree/sound ] || [ -e /proc/device-tree/sound/wcd-capture-dai-link ] ||
+		die "another sound card overlay is applied: reboot"
 	freeze
 	if ! loaded snd_soc_a059p_tfa9873; then
 		card >/dev/null && die "a sound card exists already"
-		ls -d /proc/device-tree/sound >/dev/null 2>&1 || overlay 1
+		modprobe pinctrl-milos-lpass-lpi 2>/dev/null
 		for m in snd_q6apm q6prm q6prm_clocks snd_soc_qcom_common snd_soc_qcom_sdw; do
 			modprobe $m || die "no $m"
 		done
+		macros || die "no TX or RX macro: the codec would have no bus clock"
+		# before the overlay, the order in which the codec has been seen to attach
+		loaded snd_soc_wcd_common || insmod ./snd-soc-wcd-common.ko || die "snd-soc-wcd-common"
+		loaded snd_soc_wcd9378 || insmod ./snd-soc-wcd9378.ko || die "snd-soc-wcd9378"
+		[ "$(cat /sys/module/snd_soc_wcd9378/parameters/detect_only)" = N ] ||
+			die "snd-soc-wcd9378 is loaded with detect_only: reboot"
+		[ -e /proc/device-tree/sound ] || overlay 1
 		# the stock ones have no protection, and they have not seen the bit clock of the overlay
 		if [ -z "$(prot)" ]; then
 			! loaded q6apm_dai || rmmod q6apm_dai || die "stock q6apm-dai is in use"
@@ -134,12 +165,19 @@ stage_b() {
 		mkdir -p /lib/firmware/qcom/milos
 		cp Nothing-Phone-3a-Pro-tplg.bin /lib/firmware/qcom/milos/ || die "cannot write /lib/firmware"
 	fi
-	load 0
+	load
+	# a bool parameter reads as Y or N
+	[ "$(cat "$GATE")" = N ] || die "allow_start is not N: something else opened it"
 	for a in $(amps); do
-		[ "$(field allow_start < "$a/status")" = 0 ] || die "amplifier driver loaded with allow_start=1: ./stage.sh off"
+		[ "$(field allow_start < "$a/status")" = 0 ] || die "${a##*/} says allow_start=1"
 		[ "$(field state < "$a/status")" = reset ] || die "${a##*/} is not in reset"
+		[ "$(field fault < "$a/status")" = 0 ] || die "${a##*/} has a fault: send $LOG, reboot before anything else"
 	done
 	[ "$(prot | field adsp_gain_q13)" = 2057 ] || die "protection missing"
+	codec || { kernel_log; die "WCD9378 not attached on both buses, see $LOG"; }
+	n=$(card)
+	[ "$(ls -d /proc/asound/card"$n"/pcm*p | wc -l)" = 1 ] && [ "$(ls -d /proc/asound/card"$n"/pcm*c | wc -l)" = 1 ] ||
+		die "expected one playback and one capture device"
 }
 
 stage_b2() {
@@ -163,9 +201,15 @@ stage_c() {
 		die "the owner of the phone has to approve this tone first, then add --user-approved-this-tone"
 	[ -e "$OKB" ] || die "stage b2 has not passed since the last boot"
 	stage_b
-	off; freeze
-	load 1
+	[ -w "$GATE" ] || die "allow_start cannot be changed: these modules are too old"
+	# The amplifiers may start only while this one tone plays. If the script dies the gate closes, and the
+	# driver switches off within 50 ms. A trap on EXIT alone does not run on a signal in every sh.
+	trap 'echo N > "$GATE"' EXIT
+	trap 'exit 1' HUP INT TERM
+	echo Y > "$GATE" || die "allow_start"
 	play "tone-$1.wav"; ret=$?
+	echo N > "$GATE"
+	[ "$(cat "$GATE")" = N ] || die "allow_start stays open: reboot now"
 	kernel_log; show
 	bad=
 	[ $ret = 0 ] || bad="aplay returned $ret"
@@ -177,10 +221,11 @@ stage_c() {
 		[ "$(f state)" = reset ] || bad="$bad; ${a##*/} is not back in reset"
 	done
 	[ "$(prot | field max_out_ppm_fs)" -le 3300 ] || bad="$bad; level above the plan"
-	off		# removes allow_start=1 as well
 	[ -z "$bad" ] || die "$bad. Do not repeat; send $LOG"
 }
 
+# one test at a time; "status" only reads
+[ "${1:-}" = status ] || { exec 9> "$LOCK" && flock -n 9; } || die "stage.sh or mic-rec.sh is running already, or not root"
 echo "=== $(date) $*" >> "$LOG"
 case "${1:-}" in
 a) stage_a;;

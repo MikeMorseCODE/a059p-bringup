@@ -9,13 +9,13 @@
 #include <linux/of.h>
 #include <linux/platform_device.h>
 
-/* 0: a059p-amp-bus.dtbo, the I2C bus alone (stage A). 1: a059p-speakers.dtbo on top, amps and card. */
+/* 0: a059p-amp-bus.dtbo, the I2C bus alone (stage A). 1: a059p-card.dtbo on top, amps, codec and card. */
 static bool speakers;
 module_param(speakers, bool, 0444);
 
 static int __init a059p_ovl_init(void)
 {
-	const char *name = speakers ? "a059p-speakers.dtbo" : "a059p-amp-bus.dtbo";
+	const char *name = speakers ? "a059p-card.dtbo" : "a059p-amp-bus.dtbo";
 	const struct firmware *fw;
 	int ret, id = 0;
 

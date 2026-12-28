@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * Nothing Phone (3a) Pro (A059P): WCD9378 codec on its two SoundWire buses.
- * No sound card here. NOT verified on hardware.
+ * No sound card here: audio/speakers/dts/a059p-card.dtso includes this file and has the card.
+ * On the phone both devices attach and register access works; capture has not run.
  *
  * Node layout from the binding in "ASoC: codecs: wcd9378: add non-SDCA (mobile)
  * mode support" v3 (J. van der Graaf, R. Hothi). Values from the phone's own

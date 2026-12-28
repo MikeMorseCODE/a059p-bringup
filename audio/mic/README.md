@@ -1,20 +1,19 @@
 # Built-in microphones (WCD9378) on the A059P
 
-**Detection has run on a phone once: the codec answers on both buses ([log](evidence/detect-1.txt)). Register access and capture are not proven.** Steps for the phone: [TEST-PLAN.md](TEST-PLAN.md).
+**On the phone the codec attaches on both buses and 4 of 4 register defaults match (CI run 52285904473), so register access works on the released Image. Nothing has been recorded.** The first run is in [evidence/detect-1.txt](evidence/detect-1.txt). Overview: [../README.md](../README.md), steps: [../TEST-PLAN.md](../TEST-PLAN.md) stage B3.
 
 ## What is here
 
 - `patches/codec/`: applied to the 7.2 base to build `snd-soc-wcd-common.ko` and `snd-soc-wcd9378.ko`.
   - `0001`: upstream `eedf01508d86`. Bounds the interrupt loop.
-  - `0002`: backport of "ASoC: codecs: wcd9378: add non-SDCA (mobile) mode support" v3 by Jorijn van der Graaf and Ravi Hothi. Pending upstream, not merged. Mobile path only, because 7.2's SDCA class driver cannot carry the merged `wcd9378-sdca.c`.
+  - `0002`: backport of "ASoC: codecs: wcd9378: add non-SDCA (mobile) mode support" v3 by Jorijn van der Graaf and Ravi Hothi. Pending upstream, not merged. `wcd9378.c` and `wcd9378.h` are identical to v3. Mobile path only, because 7.2's SDCA class driver cannot carry the merged `wcd9378-sdca.c`.
   - `0003`: ours. Lets the driver run on the released Image, and adds `detect_only`.
-- `patches/kernel/`: SoundWire controller fixes for a source-built Image. That driver is built in, so they cannot ship as modules. CI compiles `drivers/soundwire/` with them, not a full Image.
-- `dts/`: `a059p-mic-codec.dtso` (codec, no card), `a059p-mic.dtso` (codec plus capture-only card).
-- `topology/`: capture-only AudioReach topology.
-- `ovl/`: modules that apply the overlays.
-- `tools/mic-rec.sh`: sets one microphone path and records 5 s.
+- `patches/soundwire/`: SoundWire controller fixes for a source-built Image. That driver is built in, so they cannot ship as modules. CI compiles `drivers/soundwire/` with them, not a full Image.
+- `dts/a059p-mic-codec.dtsi`: the codec. The card is in `../speakers/dts/a059p-card.dtso`, which includes it.
+- `topology/a059p-capture.m4`: the capture half of the card's topology.
+- `tools/mic-rec.sh`: records 5 s from one microphone path, only while the amplifiers are held in reset.
 
-The driver keeps the series' headphone code. The card has no playback link, so nothing can start it.
+The driver keeps the series' headphone code. The card has no link to it, so nothing can start it.
 
 ## SoundWire fixes missing from 7.2
 
@@ -23,9 +22,9 @@ The driver keeps the series' headphone code. The card has no playback link, so n
 - `eb9ea1a0fa28` (v7.4): caches the page registers. Only multi-byte writes need it, that is the headphone volume. Capture does not.
 - `6c067677192f` (v7.4): interrupt race on bus suspend. Not required by the series; included because it can break re-enumeration.
 
-The series as posted therefore does not work on the released Image. Patch `0003` does the first two from the module instead: it writes the page registers itself and fills in `mclk_freq`. From reading the source this is enough for capture. It is untested.
+The series as posted therefore does not work on the released Image. Patch `0003` does the first two from the module instead: it writes the page registers itself and fills in `mclk_freq`. Paging works on the phone. That it is enough for capture comes from the source and is untested.
 
-On a kernel with `patches/kernel`, the same driver works unchanged. `core_paging=1` hands paging to the core. **Never set it on the released Image**: writes would go to the wrong registers.
+On a kernel with `patches/soundwire`, the same driver works unchanged. `core_paging=1` hands paging to the core. **Never set it on the released Image**: writes would go to the wrong registers.
 
 ## Checked against the phone's own device tree
 
@@ -48,9 +47,7 @@ What port 4 is wired to is unknown. Only a recording proves the map.
 
 ## Why the first detection timed out
 
-A bug in `detect_only`, not in the codec. It waited for the TX device inside the driver's probe. `qcom_swrm_probe()` adds the devices, which runs that probe, and only then calls `qcom_swrm_init()`, which starts the bus. The device could not attach until the wait gave up. RX passed because its bus was already running.
-
-Normal mode does not wait there. The codec waits when the card binds, and the card needs the DAI of `swr2`, which is registered after that bus has started. Keep `<&swr2 0>` in the capture link for this reason.
+A bug in `detect_only`, fixed since. It waited for the TX device inside the driver's probe, which runs before `qcom_swrm_probe()` starts the bus. Normal mode waits when the card binds, and the card needs the DAI of `swr2`, which is registered after that bus has started. Keep `<&swr2 0>` in the capture link for this reason.
 
 ## Guesses
 
@@ -60,9 +57,5 @@ Normal mode does not wait there. The codec waits when the card binds, and the ca
 
 ## Not done
 
-- **No UCM profile.** It needs the result of step 4 of the test plan.
+- **No UCM profile.** It needs to know which AMIC is which microphone (stage B3).
 - No Fairphone 6 microphone files were adapted. The milos-mainline kernel and UCM branches checked have speakers only.
-
-## Merging with the speaker card
-
-Include `a059p-mic-codec.dtsi` and `a059p-mic-capture-link.dtsi` in the speaker overlay. The card then uses its own model name and topology. Nura's topology already has `MultiMedia3` and `TX_CODEC_DMA_TX_3` with the same IDs. Only one card can use the DSP, so do not load both overlays.

@@ -1,6 +1,0 @@
-// SPDX-License-Identifier: BSD-3-Clause
-/* Codec only, no sound card: for chip detection. See TEST-PLAN.md step 1. */
-/dts-v1/;
-/plugin/;
-
-#include "a059p-mic-codec.dtsi"

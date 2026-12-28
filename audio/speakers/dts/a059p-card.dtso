@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: BSD-3-Clause
 /*
- * Nothing Phone (3a) Pro, speaker stages B and C: amplifiers and sound card. Goes on top of
- * a059p-amp-bus.dtbo. Based on 3a-audio-i2c.dts of qu33rl1nk/pmos-nothing-phone-3a, with the clock
+ * Nothing Phone (3a) Pro: amplifiers, microphone codec and the one sound card for both. The ADSP
+ * takes one card, so there is no second overlay to combine with this one. Goes on top of
+ * a059p-amp-bus.dtbo.
+ *
+ * Everything under /sound has to stay in one block: two blocks become two overlay fragments that both
+ * add /sound, and the kernel refuses that ("multiple fragments add and/or delete node"). fdtoverlay
+ * does not; ci/check_overlay.sh does.
+ *
+ * Based on 3a-audio-i2c.dts of qu33rl1nk/pmos-nothing-phone-3a, with the clock
  * moved from the card to the DAI (upstream "ASoC: qcom: q6apm-lpass-dais: Add MI2S clock control").
  */
 /dts-v1/;
@@ -10,6 +17,7 @@
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/sound/qcom,q6afe.h>
 #include <dt-bindings/sound/qcom,q6dsp-lpass-ports.h>
+#include "a059p-mic-codec.dtsi"
 
 &{/soc@0/geniqup@8c0000/i2c@898000} {
 	#address-cells = <1>;
@@ -86,6 +94,18 @@
 		pinctrl-0 = <&spk_i2s0_active>;
 		pinctrl-names = "default";
 
+		/*
+		 * Microphone routing from the stock qcom,audio-routing table. That table is Qualcomm's
+		 * reference one: it does not prove which AMICs are fitted.
+		 */
+		audio-routing = "AMIC1", "MIC BIAS1",
+				"AMIC2", "MIC BIAS2",
+				"AMIC3", "MIC BIAS3",
+				"AMIC4", "MIC BIAS1",
+				"TX SWR_INPUT0", "ADC1_OUTPUT",
+				"TX SWR_INPUT4", "ADC2_OUTPUT",
+				"TX SWR_INPUT8", "ADC3_OUTPUT";
+
 		primary-mi2s-playback-dai-link {
 			link-name = "Primary MI2S Playback";
 
@@ -102,13 +122,21 @@
 			};
 		};
 
-		/*
-		 * Room for the microphones (branch audio/mic): build with
-		 * -DA059P_CAPTURE_LINKS='"file.dtsi"' to put the capture dai-link(s) here. A sound
-		 * card has one node, so both parts have to be in the same overlay.
-		 */
-#ifdef A059P_CAPTURE_LINKS
-#include A059P_CAPTURE_LINKS
-#endif
+		wcd-capture-dai-link {
+			link-name = "WCD Capture";
+
+			codec {
+				/* <&swr2 0> also delays the card until that bus has started */
+				sound-dai = <&wcd9378_tx 1>, <&swr2 0>, <&lpass_txmacro 0>;
+			};
+
+			cpu {
+				sound-dai = <&q6apmbedai TX_CODEC_DMA_TX_3>;
+			};
+
+			platform {
+				sound-dai = <&q6apm>;
+			};
+		};
 	};
 };

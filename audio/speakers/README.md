@@ -1,8 +1,10 @@
 # Speakers of the Nothing Phone (3a) Pro, with protection in the kernel
 
-**State: not verified on hardware.** Modules, overlays and topology are compiled and checked in CI
-(`.github/workflows/audio-speakers.yml`); the DSP maths is tested on the host. No part of this has run
-on a phone. What to do first: [TEST-PLAN.md](TEST-PLAN.md).
+**State: stages A, B and B2 passed on a Pro** with the speaker-only card (CI run 52286075011): both
+amplifiers identified, card registered, 48,000 frames of silence through protection and ADSP with the
+amplifiers in reset. **No sound has been played.** The card that also has the microphones, and the
+runtime gate of stage C, are built and checked in CI but have not run on a phone. Overview:
+[../README.md](../README.md), stages: [../TEST-PLAN.md](../TEST-PLAN.md).
 
 ## Why
 
@@ -40,14 +42,14 @@ Phone (1). The estimate behind them assumes the worst case of 15 V at full scale
 - Playback is one stream, 48 kHz, stereo. Compressed offload, push/pull and pause are removed.
 - The topology has no volume control. The driver refuses one that has: the stock topology offers up to +18 dB.
 - The amplifier driver needs a symbol that only this `q6apm-dai` exports, so it does not load next to the stock
-  one. It powers up only for a stream that runs through the protection, and stays off unless loaded with
-  `allow_start=1`.
+  one. It powers up only for a stream that runs through the protection, and stays off unless root sets its
+  `allow_start` parameter. Setting it back ends the output within 50 ms.
 - If the player crashes, ALSA stops the stream and the amplifier goes into reset.
 - A volume slider changes samples before the protection. It can only make them quieter than the ceiling.
 
 ## What can still get around it
 
-1. **Root.** It can load the stock `q6apm-dai` with the vendor amplifier driver. Both ship in the release
+1. **Root.** It can open `allow_start`; the protection still applies then. It can also load the stock `q6apm-dai` with the vendor amplifier driver. Both ship in the release
    (`3a-ovl-audio-i2c.ko`, `snd-soc-tfa98xx.ko`). It can also write to the amplifiers through `/dev/i2c-*` or
    replace modules and topology. To close this: remove those files, turn off `CONFIG_I2C_CHARDEV`, enforce
    module signatures. That is a decision about the whole image and is not done here.
@@ -64,7 +66,7 @@ Phone (1). The estimate behind them assumes the worst case of 15 V at full scale
 | `kernel/patches/0001`–`0007` | upstream commits (`milos-7.2.y-wip-audio-speaker-only`) and the reverts they need |
 | `kernel/patches/0008`, `0009` | card entry for the Pro; protection in `q6apm-dai` |
 | `kernel/modules/` | amplifier driver, overlay loader |
-| `dts/`, `topology/` | two overlays (bus only; amplifiers and card), one-stream topology |
+| `dts/`, `topology/` | two overlays (bus only; the card with amplifiers and microphones) and the topology of the card |
 | `tools/`, `ci/` | test stages, test signals, module checks |
 
 The release's `snd-q6apm.ko` is not the plain build: the reference port added vendor module loading to it
@@ -85,19 +87,15 @@ Not taken, with reasons:
 - `394e1d6c5e`, `f278b3c5c6` (payload sizes): they are in `snd-q6apm.ko`, which stays stock here. Replacing it
   means unloading the clock provider too. Take them if stage B2 shows that the ADSP rejects the media format.
 - AW88261 and Fairphone 6 device tree: other amplifiers.
-- No TFA9873 driver was found upstream. The vendor driver has a profile and register interface for user space.
+- The upstream TFA9873 driver (pending, v3) and the vendor driver: see [../README.md](../README.md).
 
-## For the microphone branch
+## Shared with the microphones
 
-- One sound card has one device tree node, so both have to share it. Build `a059p-speakers.dtso` with
-  `-DA059P_CAPTURE_LINKS='"file.dtsi"'` to add dai-links.
-- Topology: put `a059p-capture.m4` on the m4 path. Free numbers are in `Nothing-Phone-3a-Pro.m4`.
-- `q6apm-dai`, `q6apm-lpass-dais` and `snd-soc-sc8280xp` are shared: use the ones built here. Capture in
-  `q6apm-dai` keeps its own path; patch 0007 changes when capture graphs start as well.
+`q6apm-dai`, `q6apm-lpass-dais` and `snd-soc-sc8280xp` serve both halves of the card. Capture in
+`q6apm-dai` keeps its own path, without the limiter. Patch 0007 changes when capture graphs start as well.
 
 ## Guesses, to be confirmed on the phone
 
-- chip revision 0b73 on the Pro (it was read on a Phone (3a))
 - reset lines active high (vendor default; GPIO numbers are from the Pro's own stock tree)
 - register settings: revision settings of the vendor driver plus the "receiver" profile of the Phone (1)
 - that the amplifier locks to the bit clock without the clock table that the vendor driver writes

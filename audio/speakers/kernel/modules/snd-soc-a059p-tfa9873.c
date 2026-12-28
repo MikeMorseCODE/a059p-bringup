@@ -10,7 +10,11 @@
  *   idle            reset line asserted: the chip cannot do anything, whatever is on I2C
  *   stream prepared reset released, configured with the output stage off, settings read back
  *   stream running  only with allow_start=1 and a059p_spkprot_ready() == 0; status is polled, any
- *                   fault, or max_on_ms, ends it; a fault is remembered until the module is reloaded
+ *                   fault, max_on_ms, or allow_start=0 ends it; a fault is remembered until the
+ *                   module is reloaded
+ *
+ * allow_start can be changed at runtime because the card cannot be reloaded: the ADSP keeps the
+ * shared memory of the first one and refuses the next.
  *
  * Register sequence and field meanings:
  *   - tfa9873_specific() of the NXP/Goodix tfa98xx driver, GPL-2.0, Copyright 2014-2020 NXP
@@ -31,8 +35,9 @@
 #include "spkprot_kapi.h"
 
 static bool allow_start;
-module_param(allow_start, bool, 0444);
-MODULE_PARM_DESC(allow_start, "Allow the amplifiers to be powered up (default: N)");
+module_param(allow_start, bool, 0644);
+MODULE_PARM_DESC(allow_start,
+		 "Allow the amplifiers to be powered up (default: N). Root can change it while the card is loaded; N also ends a running stream's output");
 
 static unsigned int max_on_ms = 1500;
 module_param(max_on_ms, uint, 0444);
@@ -220,7 +225,11 @@ static int tfa_configure(struct tfa *tfa)
 	}
 
 	ret = tfa_write(tfa, TFA_SYS_CTRL0, TFA_I2CR | TFA_PWDN);
-	usleep_range(1000, 1500);
+	/*
+	 * The chip drops I2C writes for a while after this. 5 ms as in "ASoC: codecs: tfa9865: Add
+	 * TFA9873 and TFA9874" v3; only tfa_config[] is read back, tfa_silicon[] would be lost silently.
+	 */
+	usleep_range(5000, 6000);
 	/* off while the settings are incomplete */
 	ret = ret ?: tfa_update(tfa, TFA_SYS_CTRL0, TFA_PWDN | TFA_AMPE | TFA_DCA, TFA_PWDN);
 
@@ -379,6 +388,8 @@ static void tfa_poll(struct work_struct *work)
 			tfa_fault(tfa, why);
 		else if (a059p_spkprot_ready())
 			tfa_off(tfa, "protected stream gone");
+		else if (!allow_start)
+			tfa_off(tfa, "allow_start=0");
 		else if (tfa->max_ms && time_after(jiffies, tfa->started +
 						   msecs_to_jiffies(tfa->max_ms)))
 			tfa_off(tfa, "max_on_ms");

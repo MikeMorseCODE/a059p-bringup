@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Copyright, Linaro Ltd, 2023
-# AudioReach topology of the Nothing Phone (3a) Pro, reduced to what can be protected: one playback
-# front end, no volume control, no compressed offload, no other playback device.
+# AudioReach topology of the Nothing Phone (3a) Pro's one sound card. Playback is reduced to what can
+# be protected: one front end, no volume control, no compressed offload, no other playback device.
+# Capture is one front end for the microphones.
 # From Nothing-Phone-4a.m4 (Nura) / Nothing-Phone-3a.m4 (qu33rl1nk/pmos-nothing-phone-3a).
 include(`audioreach/audioreach.m4')
 include(`audioreach/stream-subgraph.m4')
@@ -27,6 +28,5 @@ dnl
 STREAM_DEVICE_PLAYBACK_MIXER(PRIMARY_MI2S_RX, ``PRIMARY_MI2S_RX'', ``MultiMedia1'')
 STREAM_DEVICE_PLAYBACK_ROUTE(PRIMARY_MI2S_RX, ``PRIMARY_MI2S_RX Audio Mixer'', ``MultiMedia1, stream0.logger1'')
 dnl
-dnl Room for the microphones (branch audio/mic). The numbers 0x4003, 0x4004, 0x4008, 0x4009 and modules
-dnl 0x6020-0x603f, 0x6080-0x609f are free for them, as in the reference topology.
-sinclude(`a059p-capture.m4') dnl
+dnl Microphones, from audio/mic/topology. They use 0x4003, 0x4009 and modules from 0x6020 and 0x6090.
+include(`a059p-capture.m4') dnl
