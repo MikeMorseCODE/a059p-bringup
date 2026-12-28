@@ -20,7 +20,11 @@ Rules that are easy to break:
   the kernel refuses them. The capture-only overlay of the former `audio/mic` branch had this fault.
   `speakers/ci/check_overlay.sh` checks for it.
 - **Do not reload the card.** Unloading leaves its shared memory mapped in the ADSP and the next card fails.
-  This is why `allow_start` can be changed at runtime.
+  This is why `allow_start` can be changed at runtime. The upstream fix is `speakers/kernel/patches/0010` to
+  `0012`, in `snd-q6apm.ko`. That module has to come with the boot image: on a running phone the bound audio
+  macros hold clocks of `q6prm_clocks`, which holds `snd-q6apm`, so `rmmod` is refused. CI builds it as
+  `a059p-boot-image-module`. It does not have the reference port's vendor module loading, which this card
+  does not use. Not tested on a phone.
 - **`allow_start` reads as `Y` or `N`** in `/sys/module`, and as 1 or 0 in the driver's `status` file.
 
 ## Collected upstream patches

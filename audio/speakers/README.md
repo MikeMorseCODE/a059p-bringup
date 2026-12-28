@@ -65,6 +65,7 @@ Phone (1). The estimate behind them assumes the worst case of 15 V at full scale
 | `dsp/`, `tests/` | protection maths in integers, one header for kernel and tests |
 | `kernel/patches/0001`–`0007` | upstream commits (`milos-7.2.y-wip-audio-speaker-only`) and the reverts they need |
 | `kernel/patches/0008`, `0009` | card entry for the Pro; protection in `q6apm-dai` |
+| `kernel/patches/0010`–`0012` | upstream: release the ADSP's memory with the card; for the boot image's `snd-q6apm.ko` |
 | `kernel/modules/` | amplifier driver, overlay loader |
 | `dts/`, `topology/` | two overlays (bus only; the card with amplifiers and microphones) and the topology of the card |
 | `tools/`, `ci/` | test stages, test signals, module checks |

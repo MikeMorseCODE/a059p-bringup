@@ -103,7 +103,7 @@ jobs:
           cp toolkit/probe/config-release.aarch64 out/.config
           kernel/scripts/config --file out/.config -m SND_SOC_WCD9378
           $MK olddefconfig
-          for s in SND_SOC_QDSP6_APM_DAI SND_SOC_QDSP6_APM_LPASS_DAI SND_SOC_SC8280XP SND_SOC_WCD9378 SND_SOC_WCD_COMMON; do
+          for s in SND_SOC_QDSP6_APM SND_SOC_QDSP6_APM_DAI SND_SOC_QDSP6_APM_LPASS_DAI SND_SOC_SC8280XP SND_SOC_WCD9378 SND_SOC_WCD_COMMON; do
             grep -x "CONFIG_$s=m" out/.config
           done
 
@@ -113,16 +113,19 @@ jobs:
           mods="sound/soc/qcom/qdsp6/q6apm-dai.ko sound/soc/qcom/qdsp6/q6apm-lpass-dais.ko
             sound/soc/qcom/snd-soc-sc8280xp.ko
             sound/soc/codecs/snd-soc-wcd9378.ko sound/soc/codecs/snd-soc-wcd-common.ko"
+          # for the boot image, not for the phone bundle: see audio/README.md
+          apm=sound/soc/qcom/qdsp6/snd-q6apm.ko
           # -k and both builds in any case: show every error at once
-          $MK -k -j"$(nproc)" $mods 2>&1 | tee build.log || bad=1
+          $MK -k -j"$(nproc)" $mods $apm 2>&1 | tee build.log || bad=1
           $MK -j"$(nproc)" M="$PWD/$S/kernel/modules" W=1 -k modules 2>&1 | tee -a build.log || bad=1
           # warnings in the files changed here are errors
-          if grep -E '(q6apm-dai|q6apm-lpass-dais|sc8280xp|wcd9378[a-z-]*|wcd-common|spkprot[a-z_]*|a059p[a-z0-9-]*)\.[ch]:[0-9]+:[0-9]+: (warning|error)' build.log; then bad=1; fi
+          if grep -E '(q6apm[a-z-]*|sc8280xp|wcd9378[a-z-]*|wcd-common|spkprot[a-z_]*|a059p[a-z0-9-]*)\.[ch]:[0-9]+:[0-9]+: (warning|error)' build.log; then bad=1; fi
           [ -z "${bad:-}" ]
-          mkdir dist
+          mkdir dist boot
           for m in $mods; do cp "out/$m" dist/; done
+          cp out/$apm boot/
           cp $S/kernel/modules/*.ko dist/
-          aarch64-linux-gnu-strip --strip-debug dist/*.ko
+          aarch64-linux-gnu-strip --strip-debug dist/*.ko boot/*.ko
 
       - name: Fetch the released system the modules are for
         run: |
@@ -132,19 +135,24 @@ jobs:
 
       - name: Check the modules
         run: |
-          for m in dist/*.ko; do
+          for m in dist/*.ko boot/*.ko; do
             v=$(modinfo -F vermagic "$m" | sed 's/ *$//')
             echo "$m: $v"
             [ "$v" = "$VERMAGIC" ]
           done
           # stage.sh changes this parameter while the card is loaded
           modinfo -F parm dist/snd-soc-a059p-tfa9873.ko | grep '^allow_start:'
-          python3 $S/ci/check_symbols.py Image kernel dist/*.ko
+          python3 $S/ci/check_symbols.py Image kernel dist/*.ko boot/*.ko
 
       - uses: actions/upload-artifact@v4
         with:
           name: part-modules
           path: dist
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a059p-boot-image-module
+          path: boot
           if-no-files-found: error
 
       # For a source-built Image only: that driver is built in, so no module of ours can carry these.
