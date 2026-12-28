@@ -81,8 +81,9 @@ milos-7.2.y ae506b2c9129; anything marked mainlined is not in that base.
   Merged 2026-12-03. enable_work races the status path without the lock.
 - `fuel-gauge/20261220-21-battmgr-charge-capacity-sm8350-sm8550.patch` — 2026-12-20 — https://patchwork.kernel.org/project/linux-pm/patch/20261220-fix-battmgr-units-v1-1-91214a32205f@gmail.com/ — apply — state=new — power: supply: qcom_battmgr: Report charge capacity on SM8350 and SM8550
   SM7635-class firmware (SM8350/SM8550 protocol) already reports CHARGE_NOW; our variant masks it out.
-- `fuel-gauge/20261222-22-battmgr-oplus-otg-vbus-quirk.patch` — 2026-12-22 — https://patchwork.kernel.org/project/linux-pm/patch/CAKtGcbnTWgRnbR_mudb=MHxaNDn3BcWsvxLiaJGQX8xLqMDW4w@mail.gmail.com/ — hold — state=new — [2/2] power: supply: qcom_battmgr: add OPLUS OTG VBUS quirk
-  v5. OPLUS/Nothing-family firmware keeps VBUS on OTG; matches a Nothing phone quirk shape. Verify on A059P first.
+- `fuel-gauge/20261222-22-battmgr-oplus-otg-vbus-quirk.patch` — 2026-12-23 — https://patchwork.kernel.org/project/linux-pm/patch/179801817593.382350.12904699340527986988@gmail.com/ — hold — state=new — [v5,2/2] power: supply: qcom_battmgr: add OPLUS OTG VBUS quirk
+  v5 body; the v2 mail was line-wrapped and truncated mid-hunk, so the file carries v5.
+  OPLUS/Nothing-family firmware keeps VBUS on OTG; matches a Nothing phone quirk shape. Verify on A059P first.
 - `fuel-gauge/20261224-23-battmgr-reject-overflowing-capacity.patch` — 2026-12-24 — https://patchwork.kernel.org/project/linux-pm/patch/20261224234543.2358139-1-shawnq1@163.com/ — apply — state=new — power: supply: qcom_battmgr: reject overflowing capacity
   Firmware can report capacity that overflows after *1000; battery percentage wraps to nonsense.
 - `fuel-gauge/20261225-24-smbx-dcin-input-config.patch` — 2026-12-25 — https://patchwork.kernel.org/project/linux-pm/patch/20261225-smbx-dcin-v2-3-fc07f2c9d1ab@ixit.cz/ — skip — state=new — [v2,3/4] power: supply: qcom_smbx: Configure the DCIN input
