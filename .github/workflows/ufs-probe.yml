@@ -131,6 +131,10 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" irfs
           (cd irfs && find . -print0 | cpio --null -o -H newc --owner root:root | gzip -9) > initramfs.gz
           test -s initramfs.gz
+          # same ramdisk, but it starts the full postmarketOS rootfs instead of a shell
+          cp toolkit/probe/initramfs-pmos irfs/init && chmod 0755 irfs/init
+          (cd irfs && find . -print0 | cpio --null -o -H newc --owner root:root | gzip -9) > initramfs-pmos.gz
+          test -s initramfs-pmos.gz
 
       - name: Build probe DTB and shim
         run: |
@@ -162,24 +166,28 @@ jobs:
           shim = bytearray(pad(Path("shim.bin").read_bytes()))
           dtb = pad(Path("probe.dtb").read_bytes())
           k = Path("out/arch/arm64/boot/Image").read_bytes()
-          rd = Path("initramfs.gz").read_bytes()
           if k[:2] != b"MZ" or k[56:60] != b"ARMd":
               raise SystemExit("out/arch/arm64/boot/Image is not a bare arm64 EFI Image")
           kp = pad(k)
-          struct.pack_into("<Q", shim, 64, len(shim))
-          struct.pack_into("<Q", shim, 72, len(shim) + len(dtb))
-          struct.pack_into("<Q", shim, 80, len(k))
-          struct.pack_into("<Q", shim, 88, len(rd))
-          shim[96:104] = rd[:8]
-          struct.pack_into("<Q", shim, 104, len(shim) + len(dtb) + len(kp))
-          Path("kernel-shim").write_bytes(shim + dtb + kp + rd)
+          for rdf, out in (("initramfs.gz", "kernel-shim"), ("initramfs-pmos.gz", "kernel-shim-pmos")):
+              rd = Path(rdf).read_bytes()
+              struct.pack_into("<Q", shim, 64, len(shim))
+              struct.pack_into("<Q", shim, 72, len(shim) + len(dtb))
+              struct.pack_into("<Q", shim, 80, len(k))
+              struct.pack_into("<Q", shim, 88, len(rd))
+              shim[96:104] = rd[:8]
+              struct.pack_into("<Q", shim, 104, len(shim) + len(dtb) + len(kp))
+              Path(out).write_bytes(shim + dtb + kp + rd)
           PY
           python3 toolkit/scripts/mkbootimg/mkbootimg.py --header_version 4 \
             --kernel kernel-shim --os_version 16.0.0 --os_patch_level 2025-09 \
             --cmdline 'console=tty0' -o ufs-probe-boot.img
+          python3 toolkit/scripts/mkbootimg/mkbootimg.py --header_version 4 \
+            --kernel kernel-shim-pmos --os_version 16.0.0 --os_patch_level 2025-09 \
+            --cmdline 'console=tty0' -o pmos-boot.img
           test -s ufs-probe-boot.img
           sha256sum ufs-probe-boot.img ufs-probe-payload.img 2>/dev/null || true
-          sha256sum ufs-probe-boot.img out/.config > SHA256SUMS
+          sha256sum ufs-probe-boot.img pmos-boot.img out/.config > SHA256SUMS
 
       - name: Upload
         uses: actions/upload-artifact@v4
@@ -187,6 +195,7 @@ jobs:
           name: a059p-ufs-probe
           path: |
             ufs-probe-boot.img
+            pmos-boot.img
             SHA256SUMS
             initramfs.gz
             probe.dtb

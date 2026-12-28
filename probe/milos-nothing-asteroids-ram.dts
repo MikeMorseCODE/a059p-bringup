@@ -7,7 +7,7 @@
  *   - 12 GB A059P runtime memory map, captured from the device;
  *   - stock UFS rails, including vccq on L5F and the GPIO167 reset, both of
  *     which the 8 GB port omitted;
- *   - probe bootargs and no touchscreen so the initramfs owns the console.
+ *   - probe bootargs.
  */
 
 #include "milos-nothing-asteroids.dts"
@@ -72,6 +72,42 @@
 	vdda-pll-max-microamp = <18340>;
 
 	status = "okay";
+};
+
+/* Touch: same pins and rails as the stock A059P tree; SE0 is GSI-only, so it needs gpi_dma0. */
+&gpi_dma0 {
+	status = "okay";
+};
+
+&qupv3_id_0 {
+	status = "okay";
+};
+
+&tlmm {
+	ts_active_state: ts-active-state {
+		pins = "gpio19", "gpio20";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-up;
+	};
+};
+
+&spi0 {
+	status = "okay";
+
+	touchscreen@0 {
+		compatible = "focaltech,ft3683g-spi";
+		reg = <0>;
+		spi-max-frequency = <12000000>;
+		interrupts-extended = <&tlmm 19 IRQ_TYPE_EDGE_FALLING>;
+		reset-gpios = <&tlmm 20 GPIO_ACTIVE_LOW>;
+		vci-supply = <&vreg_l22b>;
+		vddio-supply = <&vreg_l11b>;
+		pinctrl-0 = <&ts_active_state>;
+		pinctrl-names = "default";
+		touchscreen-size-x = <1080>;
+		touchscreen-size-y = <2392>;
+	};
 };
 
 &usb_1 {
