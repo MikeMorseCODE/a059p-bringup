@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// Apply to the RAM DTB before boot only. Do not rebind a live CDC transport.
+/dts-v1/;
+/plugin/;
+
+&usb_1 {
+	dr_mode = "otg";
+	usb-role-switch;
+	/* DWC3 must expose the UDC before PMIC GLINK starts in the real rootfs. */
+	role-switch-default-mode = "peripheral";
+};

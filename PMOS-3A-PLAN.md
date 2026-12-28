@@ -130,3 +130,18 @@ Reference sources: `ref-linux/` (milos.dtsi, gcc, pinctrl, geni, rpmh).
 
 ## Related
 - `../springboard/` — own Rust OS attempt (paused). `ios-topaz/` — iOS port (XNU reaches launchd).
+
+## Optional USB 2 host experiment
+
+`DTS_TREE=/path/to/milos-7.2.y sh pmos3a/tests/usb-otg.sh` produces
+`pmos3a/out/check/3a-usb-otg.dtb` for a separate RAM image. Use a dual-role
+DWC3 kernel with USB role switch, xHCI, PMIC GLINK and Type-C support.
+The regular RAM tree stays peripheral-only. The experiment defaults to
+peripheral until the connector reports a role, preserving the initramfs
+design. Confirm CDC upload first, then check the role in /sys/class/usb_role
+and enumeration of a keyboard on a powered hub after ADSP startup. Log from
+the phone or over Wi-Fi because host mode disconnects USB serial. VBUS
+sourcing and returning to gadget mode still need hardware verification.
+
+The 7.2 board describes only a USB2 PHY and a connector SBU mux. There is
+no DP data path in that graph. The overlay makes no video-out claim.
