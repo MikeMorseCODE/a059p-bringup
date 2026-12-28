@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Nothing Phone (3a) Pro, speaker stage A: only the I2C bus of the amplifiers (QUP1 SE6,
+ * i2c@898000). No amplifier node, so no driver binds and nothing touches the reset lines.
+ *
+ * From 3a-audio-i2c.dts of qu33rl1nk/pmos-nothing-phone-3a. Checked against the A059P's own stock
+ * tree: address, interrupt (SPI 461), clock, GPI channel 6 and pins (59 SDA, 60 SCL) are the same.
+ */
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/clock/qcom,milos-gcc.h>
+#include <dt-bindings/dma/qcom-gpi.h>
+#include <dt-bindings/interconnect/qcom,icc.h>
+#include <dt-bindings/interconnect/qcom,milos-rpmh.h>
+#include <dt-bindings/interrupt-controller/arm-gic.h>
+
+&tlmm {
+	amp_i2c_data_clk: amp-i2c-data-clk-state {
+		/* SDA, SCL */
+		pins = "gpio59", "gpio60";
+		function = "qup1_se6";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+};
+
+&gpi_dma1 {
+	status = "okay";
+};
+
+&qupv3_id_1 {
+	#address-cells = <2>;
+	#size-cells = <2>;
+	status = "okay";
+
+	i2c@898000 {
+		compatible = "qcom,geni-i2c";
+		reg = <0x0 0x00898000 0x0 0x4000>;
+		interrupts = <GIC_SPI 461 IRQ_TYPE_LEVEL_HIGH 0>;
+		clocks = <&gcc GCC_QUPV3_WRAP1_S6_CLK>;
+		clock-names = "se";
+		interconnects = <&clk_virt MASTER_QUP_CORE_1 QCOM_ICC_TAG_ALWAYS
+				 &clk_virt SLAVE_QUP_CORE_1 QCOM_ICC_TAG_ALWAYS>,
+				<&gem_noc MASTER_APPSS_PROC QCOM_ICC_TAG_ACTIVE_ONLY
+				 &cnoc_cfg SLAVE_QUP_1 QCOM_ICC_TAG_ACTIVE_ONLY>,
+				<&aggre1_noc MASTER_QUP_1 QCOM_ICC_TAG_ALWAYS
+				 &mc_virt SLAVE_EBI1 QCOM_ICC_TAG_ALWAYS>;
+		interconnect-names = "qup-core", "qup-config", "qup-memory";
+		dmas = <&gpi_dma1 0 6 QCOM_GPI_I2C>,
+		       <&gpi_dma1 1 6 QCOM_GPI_I2C>;
+		dma-names = "tx", "rx";
+		pinctrl-0 = <&amp_i2c_data_clk>;
+		pinctrl-names = "default";
+		clock-frequency = <400000>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		status = "okay";
+	};
+};
