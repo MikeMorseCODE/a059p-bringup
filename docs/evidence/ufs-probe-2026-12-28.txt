@@ -136,3 +136,22 @@ Also measured in the RAM system: filling 5 GiB of tmpfs does not crash the
 phone, so the memory map holds up that far. ACM at 16 KiB per write with a 2 ms
 pause runs at about 4.8 MiB/s; the longest run reached 671 of 888 MiB before the
 Power key reset. ramoops console logs survive a Power key reset, with bit errors.
+
+## postmarketOS with Plasma Mobile (2026-12-28)
+
+RAM boot, released 7.2 kernel, A059P DTB, 888 MiB reference rootfs over ACM
+(16 KiB writes, 2 ms pause, 181 s; two complete transfers). switch_root works
+and USB stays up, so the earlier switch_root conclusion was wrong. All UFS disks
+are set read-only before switch_root.
+
+Seen on the device: msm DSI-1 at 1080x2392 with the RM69220 panel driver; Adreno
+bound with GMU firmware loaded; "FocalTech FTS chip id 0x56, firmware 0x41";
+ath11k scan returns networks; modem and ADSP firmware boot; battery reported.
+Fixes needed for the A059P: the touchscreen node, and mounting vendor_a as ext4
+(the 3a scripts expect erofs). Without the vendor files the GPU firmware was
+missing and the ADSP crashed in a loop in sns_registry; with them it did not.
+
+Not verified yet: touch input by hand, sound, calls, mobile data, sensors,
+cameras, suspend. OpenRC lists 3a-hw as "crashed" although its steps ran.
+The image tested was assembled locally from the CI kernel, shim and DTB plus a
+touch overlay; the equivalent CI image (pmos-boot.img) has not been booted.

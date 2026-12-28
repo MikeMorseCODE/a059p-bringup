@@ -76,7 +76,7 @@ This is a build-host result only. It does not establish that the probe payload b
 
 ## Important limitations
 
-Mainline Linux 7.2 boots on the A059P from RAM only (`fastboot boot`) to a root shell in a small Alpine rootfs. There is no installed system, and postmarketOS itself has not been booted.
+postmarketOS v26.06 (the Phone (3a) port's rootfs, mainline Linux 7.2) boots on the A059P from RAM only (`fastboot boot`) to Plasma Mobile. There is no installed system: everything is lost on reboot. The rootfs and kernel come from qu33rl1nk/pmos-nothing-phone-3a.
 
 No stock boot images or partitions have been modified as part of the current firstboot investigation. Android remote processors have not been stopped or modified. Nothing has been flashed; every device boot was a temporary RAM boot.
 
