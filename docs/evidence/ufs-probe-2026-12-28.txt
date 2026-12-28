@@ -59,3 +59,16 @@ COM21 during the send.
 So the transfer size is not the only problem: switching root also tears down
 the only console. The next step is to keep the gadget alive across switch_root
 (or avoid switch_root and keep the shell in the initramfs).
+
+## Chroot userspace
+
+Keeping PID1 in the initramfs and `chroot`ing into the rootfs keeps the ACM
+gadget alive. Reproduced: 3 MiB Alpine rootfs sent over COM, chrooted to a root
+shell, UFS devices still present as `/dev/sda..sdf`, no reboot.
+
+The earlier `switch_root` variant dropped USB and rebooted. Do not use it for
+this device until the gadget survives switch.
+
+`f2fs` is not in the initramfs, so `sda11`/`sda13` need a module before they
+can be mounted. `sda6` is a raw dynamic `super`, not a filesystem, so it needs
+`make-dynpart-mappings` plus device-mapper.
