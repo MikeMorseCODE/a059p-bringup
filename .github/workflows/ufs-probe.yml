@@ -51,6 +51,7 @@ jobs:
 
       - name: Configure
         run: |
+          mkdir -p out
           cp toolkit/probe/config-milos.aarch64 out/.config
           make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 olddefconfig
           kernel/scripts/config --file out/.config \
