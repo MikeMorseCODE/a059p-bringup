@@ -112,3 +112,27 @@ All have the ext4 magic. vendor, system, odm and vendor_dlkm were mounted with
 
 Run `blockdev --setro` on the disks and partitions first: f2fs may write during
 recovery even when mounted `ro`. The earlier metadata mount did not do this.
+
+## Resets during tests were the Power key (2026-12-28)
+
+The PMIC power-on log (pmk8550 SDAM 0x7400-0x75ff, format from the vendor
+driver pmic-pon-log.c) survives resets. Read it from the running system:
+
+    mount -t debugfs d /sys/kernel/debug
+    dd if=/sys/kernel/debug/regmap/0-00/registers bs=9 skip=$((0x7400)) \
+       count=512 2>/dev/null | cut -d" " -f2 | tr "\n" " " | fold -w 96
+
+and decode the saved output with scripts/decode-pon-log.py. A software reboot
+is logged as PS_HOLD. Every other reset still in the log was 0x0080
+(KPDPWR_N_S2, Power key held). No watchdog, software or PMIC fault reset is
+logged. The log only holds about the last four resets.
+
+Because of this, treat these earlier conclusions as unverified and retest them:
+large ACM transfers "resetting the link", switch_root killing USB, initramfs
+size above 4 MiB rebooting the phone, NCM/RNDIS not enumerating, and the
+userdata mount dropping USB.
+
+Also measured in the RAM system: filling 5 GiB of tmpfs does not crash the
+phone, so the memory map holds up that far. ACM at 16 KiB per write with a 2 ms
+pause runs at about 4.8 MiB/s; the longest run reached 671 of 888 MiB before the
+Power key reset. ramoops console logs survive a Power key reset, with bit errors.
