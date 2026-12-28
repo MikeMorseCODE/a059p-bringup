@@ -1,0 +1,123 @@
+name: A059P UFS probe payload
+
+# Manual only. Builds a milos-7.3.y Image + DTB with the UFS board override,
+# packs them with a throwaway Alpine initramfs whose only job is to print the
+# UFS probe result, and uploads a UniXNU FAT payload.
+#
+# This does NOT produce an Android boot image. Wrap the payload with
+#   unixnu bootimg --uefi <Mu-Silicium FD> --dtb firmware ...
+# or the Silicium build you already have.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a059p-ufs-probe
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out toolkit
+        uses: actions/checkout@v4
+        with:
+          path: toolkit
+
+      - name: Check out Milos kernel
+        uses: actions/checkout@v4
+        with:
+          repository: milos-mainline/linux
+          ref: milos-7.3.y
+          path: kernel
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential cpio device-tree-compiler flex \
+            libelf-dev libssl-dev clang lld llvm python3 rsync \
+            dosfstools mtools gzip
+
+      - name: Apply UFS board override
+        run: |
+          git -C kernel apply --check toolkit/0001-arm64-dts-qcom-milos-enable-ufs.patch
+          git -C kernel apply toolkit/0001-arm64-dts-qcom-milos-enable-ufs.patch
+
+      - name: Configure
+        run: |
+          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 fp6_defconfig
+          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 olddefconfig
+          for sym in CONFIG_ARCH_QCOM CONFIG_SCSI_UFS_QCOM \
+                     CONFIG_PHY_QCOM_QMP_UFS CONFIG_QCOM_INLINE_CRYPTO_ENGINE; do
+            grep -q "^$sym=y" out/.config || { echo "missing $sym"; exit 1; }
+          done
+
+      - name: Build Image and DTB
+        run: |
+          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 -j"$(nproc)" \
+            Image qcom/milos-nothing-asteroids.dtb
+          test -s out/arch/arm64/boot/Image
+          test -s out/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dtb
+
+      - name: Build probe initramfs
+        run: |
+          set -euo pipefail
+          curl -fsSL -o alpine.tar.gz \
+            https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/aarch64/alpine-minirootfs-3.21.3-aarch64.tar.gz
+          mkdir -p irfs
+          sudo tar -xzf alpine.tar.gz -C irfs
+          sudo tee irfs/init >/dev/null <<'INIT'
+          #!/bin/sh
+          mount -t proc proc /proc
+          mount -t sysfs sysfs /sys
+          mount -t devtmpfs dev /dev
+          exec >/dev/tty0 2>&1
+          echo "❬❬ PMOS STAGE 1 ❭❭ A059P UFS PROBE"
+          sleep 8
+          echo "--- ufs/qmp/scsi ---"
+          dmesg | grep -iE 'ufs|qmp|scsi' || true
+          echo "--- partitions ---"
+          cat /proc/partitions
+          echo "--- blkid ---"
+          blkid || true
+          echo "--- done, poweroff in 60s ---"
+          sleep 60
+          poweroff -f
+          INIT
+          sudo chmod 0755 irfs/init
+          printf '%s\n' '# pmos_asteroids_boot_dump (probe initramfs)' > irfs/init_functions.sh
+          (cd irfs && find . -print0 | cpio --null -o -H newc | gzip -9) > initramfs.gz
+          test -s initramfs.gz
+
+      - name: Assemble UniXNU payload
+        run: |
+          set -euo pipefail
+          printf '%s\n' 'console=tty0 console=ttyMSM0,115200n8 loglevel=8 ignore_loglevel' > cmdline.txt
+          mkdir -p payload
+          cp out/arch/arm64/boot/Image payload/Image
+          cp out/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dtb payload/board.dtb
+          sh toolkit/scripts/assemble-unixnu-payload.sh \
+            --kernel payload/Image \
+            --dtb payload/board.dtb \
+            --initramfs initramfs.gz \
+            --cmdline cmdline.txt \
+            --out ufs-probe-payload.img
+          sh toolkit/scripts/check-payload.sh ufs-probe-payload.img
+          sha256sum ufs-probe-payload.img out/.config > SHA256SUMS
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: a059p-ufs-probe
+          path: |
+            ufs-probe-payload.img
+            SHA256SUMS
+            initramfs.gz
+          if-no-files-found: error
+          retention-days: 14
