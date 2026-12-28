@@ -1,0 +1,39 @@
+# UFS probe result — 2026-12-28
+
+Booted `fastboot boot`, RAM only, nothing flashed. Kernel: the released
+`pmos-3a-boot.img` from qu33rl1nk/pmos-nothing-phone-3a v0.1 (its own kernel),
+with the A059P 12 GB probe DTB and probe initramfs. The same image built from
+source in CI still hangs before init; the release kernel does not.
+
+## Result: UFS works
+
+```
+scsi host0: ufshcd
+scsi 0:0:0:49488: Well-known LUN    SKhynix  H9QT1GGCN6X147   A003
+scsi 0:0:0:0: Direct-Access     SKhynix  H9QT1GGCN6X147   A003
+sd 0:0:0:0: [sda] 61390848 4096-byte logical blocks: (251 GB/234 GiB)
+ sda: sda1 sda2 sda3 sda4 sda5 sda6 sda7 sda8 sda9 sda10 sda11 sda12 sda13
+sd 0:0:0:1: [sdb] Attached SCSI disk
+sd 0:0:0:2: [sdc] Attached SCSI disk
+sd 0:0:0:3: [sdd] Attached SCSI disk
+sd 0:0:0:4: [sde] Attached SCSI disk
+sd 0:0:0:5: [sdf] Attached SCSI disk
+```
+
+- Controller, PHY, link, six LUNs and the GPT are all live.
+- `freq-table-hz property not specified` is informational.
+- `vdd-hba-supply` is absent and the driver assumes it enabled; the GDSC
+  power domain handles it.
+- No probe defer or UFS regulator error.
+- `blkid` reads partitions; `sda6` is `super`, `sda13` is `userdata`.
+- `MemTotal: 11444936 kB` (10.9 GiB) with 14 `System RAM` ranges, so the
+  12 GB map and the two reserved carve-outs reconcile.
+- Logical block size is 4096.
+
+## Kernel note
+
+The probe DTB also booted under the released kernel, so the map, supplies,
+reset GPIO and carve-outs are correct. The kernel built in our CI from the
+same base commit, Nura patch and config hangs before console, while the
+release kernel boots. Compiler/toolchain difference is the current suspect;
+until that is fixed the probe should use the released kernel.

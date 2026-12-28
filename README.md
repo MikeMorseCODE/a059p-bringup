@@ -17,9 +17,9 @@ Tooling and development work for mainline Linux / postmarketOS on the **Nothing 
 | Firstboot DTB | Host build completed |
 | Minimal initramfs | Built and inspected on host; not booted |
 | Milestone 7 reproducibility | Final clean-checkout rebuild and matching hash record pending |
-| Milestone 8 UFS dependency audit | Controller/PHY nodes exist in `milos-7.3.y`; board override rewritten with the stock rails. Not probed on hardware |
+| Milestone 8 UFS dependency audit | **Probed on hardware: UFS binds, six LUNs and GPT enumerate, no probe defer.** See `docs/evidence/ufs-probe-2026-12-28.txt` |
 | Bootloader handoff / recovery | Not yet verified on this device |
-| Mainline Linux boot on A059P | Not demonstrated |
+| Mainline Linux boot on A059P | Kernel boots to initramfs on hardware via the released reference kernel; CI-built kernel still hangs before console |
 
 See [the development status report](DEVELOPMENT-STATUS.md) for completed work, active milestones, and limitations.
 

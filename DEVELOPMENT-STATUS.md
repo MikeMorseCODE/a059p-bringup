@@ -53,7 +53,7 @@ Kernel compilation has completed. A reproducible firstboot DTB build and matchin
 
 Investigating controller and PHY dependencies, including clocks, resets, regulators, power domains, interconnects, IOMMU, and pinctrl. The initramfs-only configuration remains separate from any subsequent UFS-enabled configuration.
 
-The stock DT, supplies, current limits and partition table have been captured from the device. `milos-7.3.y` already has the host and PHY nodes; the board override now enables them with the stock rails. Remaining work is the ICE/key-manager path and hardware probing.
+**UFS now probes on hardware.** The stock DT, supplies, current limits, reset GPIO and GPT are captured, and a RAM-only probe boot enumerated the controller, PHY and all six LUNs with no defer. The board override is correct. The CI-built kernel still hangs before console while the reference release kernel boots; that toolchain difference is the current blocker. Remaining work is the ICE/key-manager path and a working CI build.
 
 **Milestone 8B — UFS probe payload (CI)**
 
