@@ -68,7 +68,8 @@ jobs:
           kernel/scripts/config --file out/.config \
             -e FB_SIMPLE -e DRM_SIMPLEDRM -e FRAMEBUFFER_CONSOLE -e VT -e VT_CONSOLE \
             -e SYSFB_SIMPLEFB -e PSTORE -e PSTORE_RAM -e PSTORE_CONSOLE -e PSTORE_PMSG \
-            -e F2FS_FS_COMPRESSION -e F2FS_FS_LZ4 -e F2FS_FS_LZ4HC -e F2FS_FS_LZORLE -e F2FS_FS_UNICODE
+            -e F2FS_FS_COMPRESSION -e F2FS_FS_LZ4 -e F2FS_FS_LZ4HC -e F2FS_FS_LZORLE -e F2FS_FS_UNICODE \
+            -m GUNYAH_WATCHDOG
           make -C kernel O="$PWD/out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
           for sym in CONFIG_ARCH_QCOM CONFIG_SCSI_UFS_QCOM \
                      CONFIG_PHY_QCOM_QMP_UFS CONFIG_QCOM_INLINE_CRYPTO_ENGINE; do
@@ -86,10 +87,11 @@ jobs:
           test -s out/arch/arm64/boot/Image
           test -s out/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dtb
 
-      - name: Build f2fs module
+      - name: Build f2fs and hypervisor watchdog modules
         run: |
-          KBUILD_MODPOST_WARN=1 make -C kernel O="$PWD/out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" fs/f2fs/f2fs.ko
+          KBUILD_MODPOST_WARN=1 make -C kernel O="$PWD/out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" fs/f2fs/f2fs.ko drivers/watchdog/gunyah_wdt.ko
           test -s out/fs/f2fs/f2fs.ko
+          test -s out/drivers/watchdog/gunyah_wdt.ko
 
       - name: Fetch reference kernel
         if: inputs.build == 'release'
@@ -189,5 +191,6 @@ jobs:
             initramfs.gz
             probe.dtb
             out/fs/f2fs/f2fs.ko
+            out/drivers/watchdog/gunyah_wdt.ko
           if-no-files-found: error
           retention-days: 14
