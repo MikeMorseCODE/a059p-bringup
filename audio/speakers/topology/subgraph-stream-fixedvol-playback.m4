@@ -14,7 +14,7 @@ include(`util/mixer.m4') dnl
 dnl
 # SubGraph for PCM playback with a fixed attenuation: audioreach-topology's
 # subgraph-stream-vol-playback.m4 with module_vol_fixed.m4 instead of the volume control.
-# 
+#
 #  ______________________________________________________
 # |               Sub Graph 1                            |
 # | [WR_SH] -> [PCM DEC] -> [PCM CONV] -> [VOL]-> [LOG]  |---Mixer--
@@ -75,4 +75,4 @@ AR_MODULE_VOL_FIXED(PCM_DAI_ID, SG_INDEX, CONTAINER_INDEX, VOLCTRL_MODULE_IID,1,
 AR_MODULE_MFC(MOD_INDEX, SG_INDEX, CONTAINER_INDEX,	MFC_MODULE_IID, 1, 1, 1, 2, LOG_MODULE_IID)
 AR_MODULE_LOG(MOD_INDEX,    SG_INDEX, CONTAINER_INDEX, 	LOG_MODULE_IID,    1, 1, 1, 2, 0x000019af, 1, 0, NONE_IID)
 STREAM_PLAYBACK_MIXER(PCM_DAI_ID, SG_INDEX)
-STREAM_PLAYBACK_ROUTE(PCM_DAI_ID, MOD_INDEX) 
+STREAM_PLAYBACK_ROUTE(PCM_DAI_ID, MOD_INDEX)
