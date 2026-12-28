@@ -155,3 +155,18 @@ Not verified yet: touch input by hand, sound, calls, mobile data, sensors,
 cameras, suspend. OpenRC lists 3a-hw as "crashed" although its steps ran.
 The image tested was assembled locally from the CI kernel, shim and DTB plus a
 touch overlay; the equivalent CI image (pmos-boot.img) has not been booted.
+
+## Mobile data with two SIMs (2026-12-28)
+
+Data calls failed with "cm error: no-service" while registered on LTE/5G. The
+modem's default data subscription (QMI DSD 0x4F) was SECONDARY, but the 3a
+scripts make the working SIM the primary session. Switching it to PRIMARY
+(DSD 0x4E) fixed it: 5G bearer up, IPv4 and IPv6 ping over qmapmux0.0 with 0%
+loss. probe/initramfs-pmos now does this at boot; that automatic path has not
+been booted yet. The second SIM did not register when tried as primary.
+
+Touch input confirmed in use. No ALSA card registers: the rootfs leaves the
+speaker amplifiers (2x TFA98xx, also listed in the A059P stock tree) disabled
+because speaker protection is not working in mainline. Do not enable them
+without it. The Bluetooth controller is powered and advertises audio profiles;
+playback has not been tested.

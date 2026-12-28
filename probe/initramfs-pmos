@@ -63,6 +63,39 @@ fi
 	# the 3a scripts expect vendor_a to be erofs; on the A059P it is ext4
 	sed -i 's#mount -t erofs -o ro \(/dev/mapper/[a-z_]*\) \(/mnt/[a-z_]*\)#{ mount -t ext4 -o ro,noload \1 \2 2>/dev/null || mount -t erofs -o ro \1 \2; }#' \
 		/newroot/etc/init.d/3a-hw /newroot/usr/local/bin/3a-sensors
+	# dual SIM: make the SIM ModemManager uses the modem's data SIM too
+	cat > /newroot/usr/local/bin/3a-data-sim.py <<'PYEOF'
+"""Point the modem's default data subscription (QMI DSD) at the primary SIM session.
+Android leaves it on whichever slot it used last; data calls then fail with "cm error: no-service"."""
+import socket, struct, time
+SWITCH_DDS, GET_DDS, DSD = 0x4E, 0x4F, 42
+s = socket.socket(socket.AF_QIPCRTR, socket.SOCK_DGRAM)
+s.settimeout(5)
+s.sendto(struct.pack('<IIIII', 10, DSD, 0, 0, 0), (s.getsockname()[0], 0xfffffffe))
+_, svc, _, node, port = struct.unpack('<IIIII', s.recvfrom(64)[0][:20])
+if svc != DSD:
+    raise SystemExit('modem has no DSD service')
+
+
+def req(mid, tlv=b''):
+    s.sendto(struct.pack('<BHHH', 0, 7, mid, len(tlv)) + tlv, (node, port))
+    while True:
+        d = s.recvfrom(4096)[0]
+        if len(d) >= 7 and d[0] == 2 and struct.unpack_from('<H', d, 3)[0] == mid:
+            i, out = 7, {}
+            while i + 3 <= len(d):
+                t, n = struct.unpack_from('<BH', d, i)
+                out[t] = d[i + 3:i + 3 + n]
+                i += 3 + n
+            return out
+
+
+print('data SIM before:', req(GET_DDS).get(0x10, b'').hex())
+req(SWITCH_DDS, struct.pack('<BHI', 1, 4, 1))  # 1 = primary, 2 = secondary
+time.sleep(4)
+print('data SIM after:', req(GET_DDS).get(0x10, b'').hex())
+PYEOF
+	sed -i 's|^# ModemManager started before the modem existed.*|python3 /usr/local/bin/3a-data-sim.py\n&|' /newroot/usr/local/bin/3a-modem
 	umount /sys/kernel/config 2>/dev/null
 	mount --move /dev /newroot/dev; mount --move /proc /newroot/proc; mount --move /sys /newroot/sys
 	exec switch_root /newroot /sbin/init
