@@ -1,0 +1,345 @@
+From patchwork Fri Oct 30 22:41:38 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Alexander Koskovich <AKoskovich@pm.me>
+X-Patchwork-Id: 14928691
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.remote-ip=79.135.106.121
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1793400105;
+	b=io8QwLMbz581TZXiJ2R37kdNxjGPRJY9rufLhqOosCSDiqIPwS2Xsg5+QITqCxYkuPf/
+	 dNuuX7d6mq8cJXiVneAEDhJFM+f1i82Fut35R9iDX+xT1E6wtb5595SfCpK2UE3fae510
+	 VyQhrgApc7Z3vwQvu82nuT4Yi7FcREPjyixTN7QAEnSvRwbnZE1SenzSVGWTQBLqC3M+m
+	 /CpTLUvGg76FVaE/hi2DdD6HIAWPZ7Hq9mzJcfUSWQI1dZ/naZZsezzSuGWdxqeG3Pdtx
+	 VD9YRuUghkcXG0o1Pw2EGL2Cnk0K7iutaUFyhgs29ImE0o7sc3gLyuBZOai4uVrchSg==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1793400105;
+	h=DMARC-Filter:DKIM-Signature:Date:To:From:Cc:Subject:Message-ID:
+	 In-Reply-To:References:Feedback-ID:X-Pm-Message-ID:MIME-Version:
+	 Content-Type:Content-Transfer-Encoding;
+	bh=dA48SvowQtWAS9/G1L0zPJ1R+h+/c3AQD2SE7epq9qI=;
+	b=w3PHzt+HY7gtayNht+nHX9GSVQ9VLrTz+R4gphCD6eunMTysc2zP50e8+jzaYvsJSFRO
+	 Le1v78kyBXCH0K99qmMZ/MGOb89+DLYU+oTfYrrGcYSfczDOEVGtiyBWSUnupc9HcVKA1
+	 7mNPCGxFz2iAMgwzKzNxjpN2digWaosMxGe4d3JN4r+KvOHqR0U7wfgURvX3d1IlUQWdx
+	 MewZ/UttaGParS29udPYKs2HePcuKi+4yTuTLcqvj3fb9nxAeA2oE3r055SPgaYYSHWQo
+	 stZTQt+wReNjj+XzqKgzpaWRDFp134az7RLq3uUjMK2iBNAxIxBqc9difp9S+5Q3siA==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+	dmarc=pass header.from=pm.me;
+	spf=pass smtp.mailfrom=pm.me;
+	dkim=pass header.d=pm.me header.i=@pm.me header.a=rsa-sha256
+ header.s=protonmail3 header.b=mfjVExl+;
+	arc=none smtp.remote-ip=79.135.106.121
+Received: from mail-106121.protonmail.ch (mail-106121.protonmail.ch
+ [79.135.106.121])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 716F8606A326;
+	Fri, 30 Oct 2026 22:41:44 +0000 (UTC)
+DMARC-Filter: OpenDMARC Filter v1.4.2 smtp.subspace.kernel.org 716F8606A326
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=quarantine dis=none) header.from=pm.me
+Authentication-Results: smtp.subspace.kernel.org; spf=pass smtp.mailfrom=pm.me
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key,
+ unprotected) header.d=pm.me header.i=@pm.me header.a=rsa-sha256
+ header.s=protonmail3 header.b=mfjVExl+
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=pm.me;
+	s=protonmail3; t=1793400102; x=1793659302;
+	bh=dA48SvowQtWAS9/G1L0zPJ1R+h+/c3AQD2SE7epq9qI=;
+	h=Date:To:From:Cc:Subject:Message-ID:In-Reply-To:References:
+	 Feedback-ID:From:To:Cc:Date:Subject:Reply-To:Feedback-ID:
+	 Message-ID:BIMI-Selector;
+	b=mfjVExl+TME/X6J2u33DBsNNj02vdZOfXyqNuEFFAJ6yDfHOTrVryJI4sCPdMEKR4
+	 pLtPfbtiRuL584qpePLNj+OV5fkopH4SOJi7nFJpTLRiVOAzWyqZtgBEVV2rlGIhGu
+	 luThrkAuHiF0yaruI23iVYZhQ0ebvU6iV/DQyN0Jh6UBiDloG7nsbhUPTs0LduTNrt
+	 pD1x7xKOxuM1xejSYG5OTCxsXHDE2jd/DoPC7b1r+CLQM8tZDvH1gI+QUuiXj7Ymie
+	 C99xydP384QM5lrP57BIaQD99NFRrhXUqAMOTYz9hbf5YF+JNSdN6qXWBUbXZdoJfp
+	 WL/2zfOd2OGbA==
+Date: Fri, 30 Oct 2026 22:41:38 +0000
+To: Bjorn Andersson <andersson@kernel.org>,
+ Konrad Dybcio <konradybcio@kernel.org>, Abel Vesa <abelvesa@kernel.org>,
+ Rob Herring <robh@kernel.org>, Krzysztof Kozlowski <krzk+dt@kernel.org>,
+ Conor Dooley <conor+dt@kernel.org>
+From: Alexander Koskovich <akoskovich@pm.me>
+Cc: Luca Weiss <luca.weiss@fairphone.com>, linux-arm-msm@vger.kernel.org,
+ devicetree@vger.kernel.org, linux-kernel@vger.kernel.org,
+ Alexander Koskovich <akoskovich@pm.me>
+Subject: [PATCH v2 3/6] arm64: dts: qcom: milos-nothing-asteroids: Enable
+ Bluetooth
+Message-ID: <20261030-asteroids-dts-updates-v2-3-66a56c537749@pm.me>
+In-Reply-To: <20261030-asteroids-dts-updates-v2-0-66a56c537749@pm.me>
+References: <20261030-asteroids-dts-updates-v2-0-66a56c537749@pm.me>
+Feedback-ID: 37836894:user:proton
+X-Pm-Message-ID: aab6e102c59806265a4df648a97f60279e51851e
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Post: <mailto:linux-arm-msm@vger.kernel.org>
+List-Help: <mailto:linux-arm-msm+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-arm-msm+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+
+Add the nodes to describe the WCN6755 chip with its PMU and Bluetooth
+parts.
+
+Signed-off-by: Alexander Koskovich <akoskovich@pm.me>
+---
+ .../boot/dts/qcom/milos-nothing-asteroids.dts      | 198 +++++++++++++++++++++
+ 1 file changed, 198 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dts b/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dts
+index fa0cbf78b69a..b2838d2d3d98 100644
+--- a/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dts
++++ b/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dts
+@@ -22,6 +22,7 @@ / {
+ 
+ 	aliases {
+ 		serial0 = &uart5;
++		serial1 = &uart11;
+ 	};
+ 
+ 	chosen {
+@@ -85,6 +86,22 @@ pmic_glink_sbu: endpoint {
+ 		};
+ 	};
+ 
++	vreg_s1j: regulator-pm3001a-s1j {
++		compatible = "regulator-fixed";
++		regulator-name = "pm3001a_s1j";
++		regulator-min-microvolt = <2200000>;
++		regulator-max-microvolt = <2200000>;
++		startup-delay-us = <1000>;
++
++		gpio = <&pmr735b_gpios 1 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++
++		vin-supply = <&vph_pwr>;
++
++		pinctrl-0 = <&s1j_enable_default>;
++		pinctrl-names = "default";
++	};
++
+ 	vph_pwr: regulator-vph-pwr {
+ 		compatible = "regulator-fixed";
+ 		regulator-name = "vph_pwr";
+@@ -108,6 +125,67 @@ ramoops@81f20000 {
+ 			pmsg-size = <0x200000>;
+ 		};
+ 	};
++
++	wcn6750-pmu {
++		compatible = "qcom,wcn6755-pmu", "qcom,wcn6750-pmu";
++
++		vddaon-supply = <&vreg_s3b>;
++		vddasd-supply = <&vreg_l7b>;
++		vddpmu-supply = <&vreg_s3b>;
++		vddrfa0p8-supply = <&vreg_s3b>;
++		vddrfa1p2-supply = <&vreg_s2b>;
++		vddrfa1p7-supply = <&vreg_s1b>;
++		vddrfa2p2-supply = <&vreg_s1j>;
++
++		bt-enable-gpios = <&tlmm 53 GPIO_ACTIVE_HIGH>;
++
++		clocks = <&rpmhcc RPMH_RF_CLK1>;
++
++		pinctrl-0 = <&bluetooth_enable_default>;
++		pinctrl-names = "default";
++
++		regulators {
++			vreg_pmu_rfa_cmn: ldo0 {
++				regulator-name = "vreg_pmu_rfa_cmn";
++			};
++
++			vreg_pmu_aon_0p59: ldo1 {
++				regulator-name = "vreg_pmu_aon_0p59";
++			};
++
++			vreg_pmu_wlcx_0p8: ldo2 {
++				regulator-name = "vreg_pmu_wlcx_0p8";
++			};
++
++			vreg_pmu_wlmx_0p85: ldo3 {
++				regulator-name = "vreg_pmu_wlmx_0p85";
++			};
++
++			vreg_pmu_btcmx_0p85: ldo4 {
++				regulator-name = "vreg_pmu_btcmx_0p85";
++			};
++
++			vreg_pmu_rfa_0p8: ldo5 {
++				regulator-name = "vreg_pmu_rfa_0p8";
++			};
++
++			vreg_pmu_rfa_1p2: ldo6 {
++				regulator-name = "vreg_pmu_rfa_1p2";
++			};
++
++			vreg_pmu_rfa_1p7: ldo7 {
++				regulator-name = "vreg_pmu_rfa_1p7";
++			};
++
++			vreg_pmu_pcie_0p9: ldo8 {
++				regulator-name = "vreg_pmu_pcie_0p9";
++			};
++
++			vreg_pmu_pcie_1p8: ldo9 {
++				regulator-name = "vreg_pmu_pcie_1p8";
++			};
++		};
++	};
+ };
+ 
+ &apps_rsc {
+@@ -838,6 +916,15 @@ &pmiv0104_eusb2_repeater {
+ 	qcom,tune-usb2-preem = /bits/ 8 <0x6>;
+ };
+ 
++&pmr735b_gpios {
++	s1j_enable_default: s1j-enable-default-state {
++		pins = "gpio1";
++		function = PMIC_GPIO_FUNC_NORMAL;
++		power-source = <0>;
++		bias-disable;
++	};
++};
++
+ &pon_pwrkey {
+ 	status = "okay";
+ };
+@@ -848,6 +935,39 @@ &pon_resin {
+ 	status = "okay";
+ };
+ 
++&qup_uart11_cts {
++	/*
++	 * Configure a bias-bus-hold on CTS to lower power
++	 * usage when Bluetooth is turned off. Bus hold will
++	 * maintain a low power state regardless of whether
++	 * the Bluetooth module drives the pin in either
++	 * direction or leaves the pin fully unpowered.
++	 */
++	bias-bus-hold;
++};
++
++&qup_uart11_rts {
++	/* We'll drive RTS, so no pull */
++	drive-strength = <2>;
++	bias-disable;
++};
++
++&qup_uart11_rx {
++	/*
++	 * Configure a pull-up on RX. This is needed to avoid
++	 * garbage data when the TX pin of the Bluetooth module is
++	 * in tri-state (module powered off or not driving the
++	 * signal yet).
++	 */
++	bias-pull-up;
++};
++
++&qup_uart11_tx {
++	/* We'll drive TX, so no pull */
++	drive-strength = <2>;
++	bias-disable;
++};
++
+ &qupv3_id_0 {
+ 	status = "okay";
+ };
+@@ -886,6 +1006,58 @@ &tlmm {
+ 	gpio-reserved-ranges = <13 1>, /* Display */
+ 			       <63 2>; /* WLAN UART */
+ 
++	qup_uart11_sleep_cts: qup-uart11-sleep-cts-state {
++		pins = "gpio48";
++		function = "gpio";
++		/*
++		 * Configure a bias-bus-hold on CTS to lower power
++		 * usage when Bluetooth is turned off. Bus hold will
++		 * maintain a low power state regardless of whether
++		 * the Bluetooth module drives the pin in either
++		 * direction or leaves the pin fully unpowered.
++		 */
++		bias-bus-hold;
++	};
++
++	qup_uart11_sleep_rts: qup-uart11-sleep-rts-state {
++		pins = "gpio49";
++		function = "gpio";
++		/*
++		 * Configure pull-down on RTS. As RTS is active low
++		 * signal, pull it low to indicate the BT SoC that it
++		 * can wakeup the system anytime from suspend state by
++		 * pulling RX low (by sending wakeup bytes).
++		 */
++		bias-pull-down;
++	};
++
++	qup_uart11_sleep_tx: qup-uart11-sleep-tx-state {
++		pins = "gpio50";
++		function = "gpio";
++		/*
++		 * Configure pull-up on TX when it isn't actively driven
++		 * to prevent BT SoC from receiving garbage during sleep.
++		 */
++		bias-pull-up;
++	};
++
++	qup_uart11_sleep_rx: qup-uart11-sleep-rx-state {
++		pins = "gpio51";
++		function = "gpio";
++		/*
++		 * Configure a pull-up on RX. This is needed to avoid
++		 * garbage data when the TX pin of the Bluetooth module
++		 * is floating which may cause spurious wakeups.
++		 */
++		bias-pull-up;
++	};
++
++	bluetooth_enable_default: bluetooth-enable-default-state {
++		pins = "gpio53";
++		function = "gpio";
++		bias-disable;
++	};
++
+ 	assist_default: assist-default-state {
+ 		pins = "gpio71";
+ 		function = "gpio";
+@@ -905,6 +1077,32 @@ &uart5 {
+ 	status = "okay";
+ };
+ 
++&uart11 {
++	/delete-property/ interrupts;
++	interrupts-extended = <&intc GIC_SPI 586 IRQ_TYPE_LEVEL_HIGH 0>,
++			      <&tlmm 51 IRQ_TYPE_EDGE_FALLING>;
++
++	pinctrl-1 = <&qup_uart11_sleep_cts>,
++		    <&qup_uart11_sleep_rts>,
++		    <&qup_uart11_sleep_tx>,
++		    <&qup_uart11_sleep_rx>;
++	pinctrl-names = "default",
++			"sleep";
++
++	status = "okay";
++
++	bluetooth {
++		compatible = "qcom,wcn6755-bt", "qcom,wcn6750-bt";
++
++		vddaon-supply = <&vreg_pmu_aon_0p59>;
++		vddbtcmx-supply = <&vreg_pmu_btcmx_0p85>;
++		vddrfa0p8-supply = <&vreg_pmu_rfa_0p8>;
++		vddrfa1p2-supply = <&vreg_pmu_rfa_1p2>;
++		vddrfa1p7-supply = <&vreg_pmu_rfa_1p7>;
++		vddrfacmn-supply = <&vreg_pmu_rfa_cmn>;
++	};
++};
++
+ &ufs_mem_hc {
+ 	reset-gpios = <&tlmm 167 GPIO_ACTIVE_LOW>;
+ 
