@@ -1,0 +1,206 @@
+From: patchwork.kernel.org
+X-Patch-Web-URL: https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-2-6892b3a73c69@linaro.org/
+X-Patch-State: new
+X-Patch-Date: 2026-12-28
+X-Patch-Title: [2/9] pinctrl: qcom: spmi-mpp: Make direction changes exclusive
+X-Patch-Verdict: apply
+
+From patchwork Mon Dec 28 10:19:39 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Stephan Gerhold <stephan.gerhold@linaro.org>
+X-Patchwork-Id: 15129912
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.remote-ip=209.85.221.50
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1798453230;
+	b=nKcJP4PD8j4SY4Bz1Tfyfv4Ngoc6gNgoYwp6XwtEt6Z2hB5m2cAspYef56onq9IMVOMU
+	 nwka2H+tV6NuH5Mi0C2fVRyZDSlOx7FkSHk0QeA0+ungfUjwAr/pw3A5QNK1+sARiBTIE
+	 eBKhvFyORxz6itWX4Zxf8QNyJA74Gg9QmEAXt5Pf8F9MYdQ3tNN0KB6XwL3MdHFPNZ6LI
+	 MFGBAd2knRQHGyFTVpeMBFqfSwXZip9MIVxRj785mU/JoOtuiHjpqs52QG3mkbrIYwsj1
+	 9Dg9GRip8FFutWVfLLRB/vJeAzdDmCbTLEXsCn1USLNyg8In22/FRE62PBfvfdMeldQ==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1798453230;
+	h=DMARC-Filter:Received:DKIM-Signature:X-Google-DKIM-Signature:
+	 X-Forwarded-Encrypted:X-Gm-Message-State:X-Gm-Gg:X-Received:Received:
+	 From:Date:Subject:MIME-Version:Content-Type:Content-Transfer-Encoding:
+	 Message-Id:References:In-Reply-To:To:Cc:X-Mailer;
+	bh=Hcsk43+d+5rMdYBgXD2neSrNzkUIbO8qD0HgaxmTCfc=;
+	b=DRqRfyzsPlgqA6hunxyjcd7xhE8ocVIU73+vchT1SVDH9lWN3roHil3Eo49h+4xnVldi
+	 LtB0tRTW6shJHDXF07yJBZe56G5qkymZ6idLSXhAPz+VPtSMNf2gTeGjSlezi7dt5KFu7
+	 ptUTeEA4UQqQKhyNhJHUeNr5o8ed5pmcgy0mfNCcDmypgeIOTT0BcV9bCb++1KMYLryct
+	 kVEZruEP/Ux5674sFG24dPfFCqDnfs3jdtHqQPddWMVVX3WglWiUtOdccHu8v4iaoMoUL
+	 tvsXVYSAhfV+VElnT40BxF1XonBtQpnn1rIW67iLbIX50Y6qixJRbCEsi5HRwfEdU8w==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+	dmarc=pass header.from=linaro.org;
+	spf=pass smtp.mailfrom=linaro.org;
+	dkim=pass header.d=linaro.org header.i=@linaro.org header.a=rsa-sha256
+ header.s=google header.b=sIdFgZ43;
+	arc=none smtp.remote-ip=209.85.221.50
+Received: from mail-wr1-f50.google.com (mail-wr1-f50.google.com
+ [209.85.221.50])
+	(using TLSv1.3 with cipher TLS_AES_128_GCM_SHA256 (128/128 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id E22B8606A68B
+	for <linux-arm-msm@vger.kernel.org>; Mon, 28 Dec 2026 10:20:29 +0000 (UTC)
+DMARC-Filter: OpenDMARC Filter v1.4.2 smtp.subspace.kernel.org E22B8606A68B
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.a=rsa-sha256 header.s=google header.b=sIdFgZ43
+Received: by mail-wr1-f50.google.com with SMTP id
+ ffacd0b85a97d-4ef5f92842eso3738537f8f.3
+        for <linux-arm-msm@vger.kernel.org>;
+ Mon, 28 Dec 2026 02:20:29 -0800 (PST)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=linaro.org; s=google; t=1798453228; x=1799058028;
+ darn=vger.kernel.org;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :content-type:mime-version:subject:date:from:from:to:cc:subject:date
+         :message-id:reply-to:content-type;
+        bh=Hcsk43+d+5rMdYBgXD2neSrNzkUIbO8qD0HgaxmTCfc=;
+        b=sIdFgZ43j/IXoyOD9czL45Dg2H2+X1HzfbsMQ+6O9RywFJE/eWEvuDv1OMwfoGFCmI
+         zjkCulXaPera4hz9f6Zpy/geKYgPOd/9TYE7iM3/0o1ULWDkKip6x987s1UYFZwvOE1i
+         3wkVeSj4E4XSD3JYJ9p4qIkgdBjFNF/TJeDaw/C5q+spTPyN0OQpq6OugJUKJKL1k+FT
+         ME2HYEexMWLlexxjiMI86fMEVadlVbVWASVQckELKW1Id70re7OPkBsbLy7mXUbHsfad
+         mPWPna6QHEFZBfeACpfM/h+pllcCJQcrk47ybTaN7LzKbdANoesNkdVVOqYDgigPpwE+
+         4oJQ==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20260707; t=1798453228; x=1799058028;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :content-type:mime-version:subject:date:from:x-gm-gg
+         :x-gm-message-state:from:to:cc:subject:date:message-id:reply-to
+         :content-type;
+        bh=Hcsk43+d+5rMdYBgXD2neSrNzkUIbO8qD0HgaxmTCfc=;
+        b=iWTpR4DD0w6H5yOkM0H77Nnh/+35lDpxYz+5uClRso9k19VfEHVOmN+FfiAlRGq48S
+         oL1o15PqK2EwcYSCq8SIEg4EYE2PKamjjsneTEvdW+zi+3KEQOkWE6LbBxwFkg9ZeSSD
+         4RnGiIGahHP718M/lfcvb7CFqU8S6FE0j5nO4qTaDbrS0PLrwHA68WnZA2C6RkPVGVAz
+         3TjrAOTMCxKFVGZ1aaiB636gL/Ep8IlbNEcdHhvos99d8R+BbiTaxapyszqK47OiVKE+
+         o/+PEiXpnHh3CFttpLHtWgF426bDKKhqGLvtm5zroXyq3yj/2dy4/UUF1jRf59YECAeA
+         B2eg==
+X-Forwarded-Encrypted: i=1;
+ AL+hErE5mRtmUzlPJgyDKBqHlXGYdZwlOnSNPlymHAvDYaW/YTM6D/Yl/vGQ/8amF9qMDRNTp/nZ7H0OlhkY3lN2@vger.kernel.org
+X-Gm-Message-State: AB4q+uGhYBzTJ0Eoo3n7MUHg3sAypGM+6o9Yx2c6vbonwaStg+1HHH//
+	z9UbBKo3LY61mI0//4GEZn8UuYcdNWGH5C3zM83z2YLK1h5osVhjhv8OogKshiUNimo=
+X-Gm-Gg: AZFdTZdxZeopgsOVs38v5PW8pVEQOratYaV9hRs6bm7e12f23BCMfoj1sVR0aINrtC2
+	XFC+Zv4jgcj6A05l+8WzKNx9EEUckA+K6pWqcXtTbDHTn6KBwWp9aVFKKfB82NQXNN/7Wzxpw0w
+	d2fpCGCCwQdH5qIB/O+s4FwundohkhT11j/OLgYVNlA0oWcr0O5jK+BF619voKjIEhp6H8hJ7H/
+	9FbkpZz5VdlWmfjsKAjZ+n6FbbQfp+y3kZzMqsMkLtyZ8AInPjghs2B+EquF355IaEguc2XCKjk
+	1lkzvYXK7GCTx7tlXb4ZjBVgh+pEPYUddH98M+EIrqfaNmtGLyHcmBGQkRm/QP2dOYnYyszQsmF
+	8LwEGjbaNAvuVeHbLVEScPBQ8rKc60EDqhNJqrtSyigRhPICn/NQ4EEe6yGrnyyu6ptGWmAcvWS
+	rWqWVpptMAmWZKij3NPDPj1WeaQUHAsXb2QvjqluSkYXVM00Bs/vNkx3M6LfgDKJ8PIzDXuTFPq
+	jDFN0Qcrg4O7Ez6h4p6WP6n3u5WMfZTzbdWCUyqJgMY+g12PRQZVpzv2RY5evL1fVZEgflpKvFm
+	+ww+KqbKDdRVWoC+SYoLxI+8DetTL4WGLgzOW6YS3wB8pbNjhqXmjAZQaFTk
+X-Received: by 2002:a05:6000:4a12:b0:4f1:3640:a85b with SMTP id
+ ffacd0b85a97d-4f13640a991mr30126468f8f.39.1798453228343;
+        Mon, 28 Dec 2026 02:20:28 -0800 (PST)
+Received: from [127.0.0.2] ([2a02:2454:ff25:4f10:b72d:660:bf6:9ca6])
+        by smtp.gmail.com with ESMTPSA id
+ ffacd0b85a97d-4ef1efc1999sm62533836f8f.53.2026.12.28.02.20.27
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Mon, 28 Dec 2026 02:20:27 -0800 (PST)
+From: Stephan Gerhold <stephan.gerhold@linaro.org>
+Date: Mon, 28 Dec 2026 11:19:39 +0100
+Subject: [PATCH 2/9] pinctrl: qcom: spmi-mpp: Make direction changes
+ exclusive
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Post: <mailto:linux-arm-msm@vger.kernel.org>
+List-Help: <mailto:linux-arm-msm+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-arm-msm+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+Message-Id: <20261228-spmi-mpp-fixes-v1-2-6892b3a73c69@linaro.org>
+References: <20261228-spmi-mpp-fixes-v1-0-6892b3a73c69@linaro.org>
+In-Reply-To: <20261228-spmi-mpp-fixes-v1-0-6892b3a73c69@linaro.org>
+To: Bjorn Andersson <andersson@kernel.org>,
+ Bartosz Golaszewski <brgl@kernel.org>, Linus Walleij <linusw@kernel.org>
+Cc: "Ivan T. Ivanov" <iivanov@mm-sol.com>,
+ Dmitry Baryshkov <lumag@kernel.org>, Stephen Boyd <swboyd@chromium.org>,
+ Rob Herring <robh@kernel.org>, Krzysztof Kozlowski <krzk+dt@kernel.org>,
+ Conor Dooley <conor+dt@kernel.org>, linux-arm-msm@vger.kernel.org,
+ linux-gpio@vger.kernel.org, devicetree@vger.kernel.org
+X-Mailer: b4 0.15.2
+
+.direction_input() only enables the input buffer and .direction_output()
+only enables the output, so neither of them disables the other one. The
+initial state is read from the hardware, so a digital MPP configured as
+output by the bootloader ends up in bidirectional mode when requested
+as input and keeps driving the line. Requesting a digital input MPP as
+output results in bidirectional mode as well.
+
+Disable the opposite direction in both callbacks. pmic_mpp_config_set()
+writes the registers once after processing all parameters, so this does
+not introduce an intermediate state. Bidirectional mode can still be
+configured through pinconf.
+
+This is similar to commit 19fc4240358b ("pinctrl: qcom: spmi-gpio: make
+direction changes exclusive").
+
+Add support for PIN_CONFIG_OUTPUT_ENABLE for internal use by the GPIO
+direction callbacks. The MPP binding currently allows neither
+"output-enable" nor "output-disable". Supporting these properties in
+the device tree is left for future work.
+
+Cc: stable@vger.kernel.org
+Fixes: cfb24f6ebd38 ("pinctrl: Qualcomm SPMI PMIC MPP pin controller driver")
+Signed-off-by: Stephan Gerhold <stephan.gerhold@linaro.org>
+---
+ drivers/pinctrl/qcom/pinctrl-spmi-mpp.c | 19 +++++++++++++------
+ 1 file changed, 13 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/pinctrl/qcom/pinctrl-spmi-mpp.c b/drivers/pinctrl/qcom/pinctrl-spmi-mpp.c
+index b429957c2ce9..e91fe10db9b3 100644
+--- a/drivers/pinctrl/qcom/pinctrl-spmi-mpp.c
++++ b/drivers/pinctrl/qcom/pinctrl-spmi-mpp.c
+@@ -450,6 +450,9 @@ static int pmic_mpp_config_set(struct pinctrl_dev *pctldev, unsigned int pin,
+ 		case PIN_CONFIG_INPUT_ENABLE:
+ 			pad->input_enabled = arg ? true : false;
+ 			break;
++		case PIN_CONFIG_OUTPUT_ENABLE:
++			pad->output_enabled = arg ? true : false;
++			break;
+ 		case PIN_CONFIG_LEVEL:
+ 			pad->output_enabled = true;
+ 			pad->out_value = arg;
+@@ -566,22 +569,26 @@ static const struct pinconf_ops pmic_mpp_pinconf_ops = {
+ static int pmic_mpp_direction_input(struct gpio_chip *chip, unsigned pin)
+ {
+ 	struct pmic_mpp_state *state = gpiochip_get_data(chip);
+-	unsigned long config;
++	unsigned long configs[2];
+ 
+-	config = pinconf_to_config_packed(PIN_CONFIG_INPUT_ENABLE, 1);
++	configs[0] = pinconf_to_config_packed(PIN_CONFIG_OUTPUT_ENABLE, 0);
++	configs[1] = pinconf_to_config_packed(PIN_CONFIG_INPUT_ENABLE, 1);
+ 
+-	return pmic_mpp_config_set(state->ctrl, pin, &config, 1);
++	return pmic_mpp_config_set(state->ctrl, pin, configs,
++				   ARRAY_SIZE(configs));
+ }
+ 
+ static int pmic_mpp_direction_output(struct gpio_chip *chip,
+ 				     unsigned pin, int val)
+ {
+ 	struct pmic_mpp_state *state = gpiochip_get_data(chip);
+-	unsigned long config;
++	unsigned long configs[2];
+ 
+-	config = pinconf_to_config_packed(PIN_CONFIG_LEVEL, val);
++	configs[0] = pinconf_to_config_packed(PIN_CONFIG_INPUT_ENABLE, 0);
++	configs[1] = pinconf_to_config_packed(PIN_CONFIG_LEVEL, val);
+ 
+-	return pmic_mpp_config_set(state->ctrl, pin, &config, 1);
++	return pmic_mpp_config_set(state->ctrl, pin, configs,
++				   ARRAY_SIZE(configs));
+ }
+ 
+ static int pmic_mpp_get(struct gpio_chip *chip, unsigned pin)

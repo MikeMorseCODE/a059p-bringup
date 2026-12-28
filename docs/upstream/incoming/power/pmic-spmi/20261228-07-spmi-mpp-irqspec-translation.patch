@@ -1,0 +1,236 @@
+From: patchwork.kernel.org
+X-Patch-Web-URL: https://patchwork.kernel.org/project/linux-arm-msm/patch/20261228-spmi-mpp-fixes-v1-1-6892b3a73c69@linaro.org/
+X-Patch-State: new
+X-Patch-Date: 2026-12-28
+X-Patch-Title: [1/9] pinctrl: qcom: spmi-mpp: Correct parent irqspec translation
+X-Patch-Verdict: apply
+
+From patchwork Mon Dec 28 10:19:38 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Stephan Gerhold <stephan.gerhold@linaro.org>
+X-Patchwork-Id: 15129911
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.remote-ip=209.85.221.43
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1798453230;
+	b=N5h/ZNkTEjhOH0hMaIoYD+sW3v5UT2QeLqhQ5ObgQ4o6ySJ9+NRh7y5qqPb1slXOv4dH
+	 v3Imdq67KqnH+5UUbOXTxaE5+L6v1MEJs0h0l7ZKqisWeksUV554uKdombSFMPUnj1OqB
+	 am3uaH52nHRn9R8y7sqZpmxON2hV170762mjHqjka+GpIQz15zEP0c03h6/qnoKSADkY5
+	 wstCye8unK3svqH7pRXqaJgO8VqYEAffWV5eglt8KJNtho5v+ORxwB5jI0FT632Ys6qR2
+	 SMr+lgbyUwzCBF1y0gOHbJOdVXXYIVpQfPKK5xD0iGnLmGb0FiXZwFeHYguK/it0Gxg==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1798453230;
+	h=DMARC-Filter:Received:DKIM-Signature:X-Google-DKIM-Signature:
+	 X-Forwarded-Encrypted:X-Gm-Message-State:X-Gm-Gg:X-Received:Received:
+	 From:Date:Subject:MIME-Version:Content-Type:Content-Transfer-Encoding:
+	 Message-Id:References:In-Reply-To:To:Cc:X-Mailer;
+	bh=AqiWQUd3igelOyu4lkrVBRWQgemH2sFmOsNjOv5bKv4=;
+	b=uFr/EJDcYpBoZQVXvqN4nhQNh/0Hqcy/zpHj+2UoVYV+hZiWjX57A/SyzdP84rYOk7m/
+	 xar1tFCVsQgpQjb7J86SojH2KD0tI4oMi2vvXN4+kVsER9f7ci1oRRqblUx7OWgr38l11
+	 MOPCYTdL1WAhEFkorNC3nrhSiixZ5/VmjUrjgqB9IfOv4b8y15F4J+orwKq/fPTggN4rr
+	 Ti3s4i+wgU9ncKGdubEa7BD/fqOHyyY3ID9zCombhLgZ4H4h/6Iy9yv27xzdfRhJAdQ/Q
+	 5CXCdehkitX428MICFB/r2Kw6+E+axCPVSBbGWp548mfZNfMzqD/3j9iCl4fBjwIcsA==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+	dmarc=pass header.from=linaro.org;
+	spf=pass smtp.mailfrom=linaro.org;
+	dkim=pass header.d=linaro.org header.i=@linaro.org header.a=rsa-sha256
+ header.s=google header.b=Ml6W8ur+;
+	arc=none smtp.remote-ip=209.85.221.43
+Received: from mail-wr1-f43.google.com (mail-wr1-f43.google.com
+ [209.85.221.43])
+	(using TLSv1.3 with cipher TLS_AES_128_GCM_SHA256 (128/128 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 0B39C606A689
+	for <linux-arm-msm@vger.kernel.org>; Mon, 28 Dec 2026 10:20:28 +0000 (UTC)
+DMARC-Filter: OpenDMARC Filter v1.4.2 smtp.subspace.kernel.org 0B39C606A689
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.a=rsa-sha256 header.s=google header.b=Ml6W8ur+
+Received: by mail-wr1-f43.google.com with SMTP id
+ ffacd0b85a97d-4efa6ffc0efso2989725f8f.0
+        for <linux-arm-msm@vger.kernel.org>;
+ Mon, 28 Dec 2026 02:20:28 -0800 (PST)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=linaro.org; s=google; t=1798453227; x=1799058027;
+ darn=vger.kernel.org;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :content-type:mime-version:subject:date:from:from:to:cc:subject:date
+         :message-id:reply-to:content-type;
+        bh=AqiWQUd3igelOyu4lkrVBRWQgemH2sFmOsNjOv5bKv4=;
+        b=Ml6W8ur+/F71XJ8nTmDBT546cxB+2qXMMP6QFBgY3laNydGmkdGdb/27JZ4q4FWIBV
+         7TUdb92rhiNJn3MpMyA0uh7PLxHxtmH6bSmYTyjOIV6imh9tQzE1HGsRVF7AoVHff2Pb
+         OixG/evHWw/m1fCghUaOmVgfm3yu3/pHCklk6x2VTFly3sVApQAtln3YdGBs+9UHojsl
+         n/htCn11lNFPCzVmoBuY8Ce0/4Sx9V1Sc+6JpE84dX7eFjQ3KcCOqd5UTCN9d9UPkPyE
+         fjINGADTNSmTw3fNuuue0/mTzWR+kOoDldTWeN95EkXtx42tJjI96QBYDIINHCvJ3gd/
+         qK4A==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20260707; t=1798453227; x=1799058027;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :content-type:mime-version:subject:date:from:x-gm-gg
+         :x-gm-message-state:from:to:cc:subject:date:message-id:reply-to
+         :content-type;
+        bh=AqiWQUd3igelOyu4lkrVBRWQgemH2sFmOsNjOv5bKv4=;
+        b=MZH3gdxQ93q0Lp8+jfEB4Lpjp+NXQ7tTRK2EqVTwqLuXTvXyS+mDBVEsSvg13kZAjb
+         UHf/8ApD8yGLP4yzqkHpoAeghPB5X8De/q04EaBW40BFSDxWGMDvHT4zN2N7UBNAQ/up
+         klW1AEbJDQUMdqteO96RIIQAR/6PsArov+HBma89mPRnWhONX9w3SLcxrNKKdlvc3K0q
+         v0SzRYhNI7D/70d9GtEIeEFPFvH9GFuvEgMkUeONFSzihWvew/qiXaNz3g/pop0wsfuP
+         xgxekx/HLJhyHWQmxh6lSDOGf+knvk+zocQYgwGDb5vDIMQAuDX4Vu+1A0KyNjB5aMn8
+         zttA==
+X-Forwarded-Encrypted: i=1;
+ AL+hErHF61/avSFiThw2wp5pkH/102YbEUCzYWjasZbJT+ZrFd+HO9jF6Po9qFmmjZ1LwggDeW2kPg1OicarYu5R@vger.kernel.org
+X-Gm-Message-State: AB4q+uHmymAYBBxc9Hzzst1NjuA0ynpZd1eM0S/KPiFagXxMfs1YNY+Q
+	mYsJxNB5ooKomJiZOqHXn0BiN3UdMW1Et5u286a/DO3SHq6Mc6lycI7cXE1vNwJ8S7I=
+X-Gm-Gg: AZFdTZcyOXwZ6WcetKFMPaLSHAlFu5/npsDfAugMB4wKz0DVq1NK9y1W7HC77aMrvMf
+	ZlOAh+jbgTrNUYnqUP7ESl7HujOQ5BeUyNwpayWumX9/XW2D89lzBsDG13Ena+/PGCwZV9lo3YF
+	Jp4iTIJvHkK99OPWPHdG5K7Wb0IujNXcfUQ+kIo51zLLoOVraqQcoBAedPKn4WCVAYfi9G5ngbz
+	WkD88r/Eo4w/gE9WOQBjxK+uQcO8IyruCW2eegYwAE/hdhrAN37reWzmP9+CpS9NuujP6MDhf/b
+	4EVvSlCiSiukVqGp6LoWxeFh4udh5noqtgIzPE+0AUQzC0IXTIwJ2ZcqyERYLFfF90TvUM4uttl
+	bwm5fkutnZxpHWNFE1F1Clno4kOuAhrSwB3q4+PQxb+CxkKFTbw+DCZ8ZgPaI76Y2VNLLJT3L3I
+	6Ggb1Tak6wGzDCJuQNEUj/M2kA8FNfxWa3phm8a0JOlSjLQWfO88Pk9ISriM0Nzj3ytnp/vfJJT
+	lOz79k+EREuKETTETPpyoVKIB4dr/8R0eHQV4YOR0cxqYiyUf+h6RDXoppTxPBMEfqfiAwvVEk8
+	zHEDhAUXTaK7AuPidbFRBabCEFFTvEVOa171rAeRkiRi+ohQ2i0buXoIfESIEH2mBbCfUtOfLPR
+	j9u4Otg==
+X-Received: by 2002:a05:6000:186c:b0:4f1:61ad:ab43 with SMTP id
+ ffacd0b85a97d-4f161adad03mr11613904f8f.15.1798453227489;
+        Mon, 28 Dec 2026 02:20:27 -0800 (PST)
+Received: from [127.0.0.2] ([2a02:2454:ff25:4f10:b72d:660:bf6:9ca6])
+        by smtp.gmail.com with ESMTPSA id
+ ffacd0b85a97d-4ef1efc1999sm62533836f8f.53.2026.12.28.02.20.26
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Mon, 28 Dec 2026 02:20:27 -0800 (PST)
+From: Stephan Gerhold <stephan.gerhold@linaro.org>
+Date: Mon, 28 Dec 2026 11:19:38 +0100
+Subject: [PATCH 1/9] pinctrl: qcom: spmi-mpp: Correct parent irqspec
+ translation
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Post: <mailto:linux-arm-msm@vger.kernel.org>
+List-Help: <mailto:linux-arm-msm+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-arm-msm+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+Message-Id: <20261228-spmi-mpp-fixes-v1-1-6892b3a73c69@linaro.org>
+References: <20261228-spmi-mpp-fixes-v1-0-6892b3a73c69@linaro.org>
+In-Reply-To: <20261228-spmi-mpp-fixes-v1-0-6892b3a73c69@linaro.org>
+To: Bjorn Andersson <andersson@kernel.org>,
+ Bartosz Golaszewski <brgl@kernel.org>, Linus Walleij <linusw@kernel.org>
+Cc: "Ivan T. Ivanov" <iivanov@mm-sol.com>,
+ Dmitry Baryshkov <lumag@kernel.org>, Stephen Boyd <swboyd@chromium.org>,
+ Rob Herring <robh@kernel.org>, Krzysztof Kozlowski <krzk+dt@kernel.org>,
+ Conor Dooley <conor+dt@kernel.org>, linux-arm-msm@vger.kernel.org,
+ linux-gpio@vger.kernel.org, devicetree@vger.kernel.org
+X-Mailer: b4 0.15.2
+
+The parent interrupt of an MPP is described to the SPMI controller with a
+hardcoded SPMI slave ID of 0 and a peripheral ID starting at 0xc0, which is
+where the GPIOs are usually located. The MPPs of the supported PMICs are at
+0xa000, so MPP interrupts are mapped to the wrong peripheral. PMICs with a
+slave ID other than 0 are not handled either.
+
+On PM8019, requesting the interrupt of MPP6 enables the interrupt of GPIO6
+instead, so edges on MPP6 are never reported.
+
+Use the slave ID of the parent SPMI device and derive the peripheral ID
+base from the "reg" property, like commit d36a97736b2c ("pinctrl: qcom:
+spmi-gpio: correct parent irqspec translation") does for the GPIOs.
+
+Cc: stable@vger.kernel.org
+Fixes: afe6777f2ebc ("pinctrl: qcom: spmi-mpp: add support for hierarchical IRQ chip")
+Signed-off-by: Stephan Gerhold <stephan.gerhold@linaro.org>
+---
+ drivers/pinctrl/qcom/pinctrl-spmi-mpp.c | 32 ++++++++++++++++++++++++++++++--
+ 1 file changed, 30 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/pinctrl/qcom/pinctrl-spmi-mpp.c b/drivers/pinctrl/qcom/pinctrl-spmi-mpp.c
+index 9ad07bb28eeb..b429957c2ce9 100644
+--- a/drivers/pinctrl/qcom/pinctrl-spmi-mpp.c
++++ b/drivers/pinctrl/qcom/pinctrl-spmi-mpp.c
+@@ -11,6 +11,7 @@
+ #include <linux/regmap.h>
+ #include <linux/seq_file.h>
+ #include <linux/slab.h>
++#include <linux/spmi.h>
+ #include <linux/string_choices.h>
+ #include <linux/types.h>
+ 
+@@ -144,6 +145,8 @@ struct pmic_mpp_state {
+ 	struct regmap	*map;
+ 	struct pinctrl_dev *ctrl;
+ 	struct gpio_chip chip;
++	u8 usid;
++	u8 pid_base;
+ };
+ 
+ static const struct pinconf_generic_params pmic_mpp_bindings[] = {
+@@ -817,12 +820,33 @@ static int pmic_mpp_child_to_parent_hwirq(struct gpio_chip *chip,
+ 					   unsigned int *parent_hwirq,
+ 					   unsigned int *parent_type)
+ {
+-	*parent_hwirq = child_hwirq + 0xc0;
++	struct pmic_mpp_state *state = gpiochip_get_data(chip);
++
++	*parent_hwirq = child_hwirq + state->pid_base;
+ 	*parent_type = child_type;
+ 
+ 	return 0;
+ }
+ 
++static int pmic_mpp_populate_parent_fwspec(struct gpio_chip *chip,
++					   union gpio_irq_fwspec *gfwspec,
++					   unsigned int parent_hwirq,
++					   unsigned int parent_type)
++{
++	struct pmic_mpp_state *state = gpiochip_get_data(chip);
++	struct irq_fwspec *fwspec = &gfwspec->fwspec;
++
++	fwspec->fwnode = chip->irq.parent_domain->fwnode;
++
++	fwspec->param_count = 4;
++	fwspec->param[0] = state->usid;
++	fwspec->param[1] = parent_hwirq;
++	/* param[2] must be left as 0 */
++	fwspec->param[3] = parent_type;
++
++	return 0;
++}
++
+ static void pmic_mpp_irq_mask(struct irq_data *d)
+ {
+ 	struct gpio_chip *gc = irq_data_get_irq_chip_data(d);
+@@ -852,6 +876,7 @@ static const struct irq_chip pmic_mpp_irq_chip = {
+ 
+ static int pmic_mpp_probe(struct platform_device *pdev)
+ {
++	const struct spmi_device *parent_spmi_dev;
+ 	struct irq_domain *parent_domain;
+ 	struct device_node *parent_node;
+ 	struct device *dev = &pdev->dev;
+@@ -881,6 +906,9 @@ static int pmic_mpp_probe(struct platform_device *pdev)
+ 
+ 	state->dev = &pdev->dev;
+ 	state->map = dev_get_regmap(dev->parent, NULL);
++	parent_spmi_dev = to_spmi_device(dev->parent);
++	state->usid = parent_spmi_dev->usid;
++	state->pid_base = reg >> 8;
+ 
+ 	pindesc = devm_kzalloc_objs(dev, *pindesc, npins);
+ 	if (!pindesc)
+@@ -949,7 +977,7 @@ static int pmic_mpp_probe(struct platform_device *pdev)
+ 	girq->fwnode = dev_fwnode(state->dev);
+ 	girq->parent_domain = parent_domain;
+ 	girq->child_to_parent_hwirq = pmic_mpp_child_to_parent_hwirq;
+-	girq->populate_parent_alloc_arg = gpiochip_populate_parent_fwspec_fourcell;
++	girq->populate_parent_alloc_arg = pmic_mpp_populate_parent_fwspec;
+ 	girq->child_offset_to_irq = pmic_mpp_child_offset_to_irq;
+ 	girq->child_irq_domain_ops.translate = pmic_mpp_domain_translate;
+ 

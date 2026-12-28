@@ -1,0 +1,182 @@
+From: patchwork.kernel.org
+X-Patch-Web-URL: https://patchwork.kernel.org/project/linux-arm-msm/patch/20261201-topic-tcpm-qcom-fixes-v3-2-8dca0188915e@linaro.org/
+X-Patch-State: handled-elsewhere
+X-Patch-Date: 2026-12-01
+X-Patch-Title: [v3,2/3] usb: typec: qcom-pmic-typec: detach the port on probe
+X-Patch-Verdict: apply
+
+From patchwork Tue Dec  1 08:50:46 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Neil Armstrong <neil.armstrong@linaro.org>
+X-Patchwork-Id: 15040950
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.remote-ip=209.85.221.42
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1796115051;
+	b=aNFBtSkYP071dRyKyXDOnHwKfkNgrcPopH8b4Vhu1NboYXI340nB4dISxB8i/J30ZGPv
+	 3JSOxCiDwUCDk9y6kqQ7c/eLrWvhRtYtVE3+u/rFBv0Yem0VBmJn1r3006N450vjWLUT9
+	 N8ywr0WOnmCgfX8ojPtTesSMCo4LrnYktJFyJvvRuUFM1sIAKToSy8Jct80UJDj2ik0gF
+	 NR/ABjHnyubzPoTX/R0LUMuDdJgglBQx2TRVCPIrL1RQ7JJjeBqnIZvfKw/z1XH9VDMQ4
+	 A5wZ+SFKLdKJDDPiqmNciTRglJKfkVvTwh3RG2CfRapHmF92mPnbLVUlpExtvBjUPPQ==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1796115051;
+	h=DMARC-Filter:Received:DKIM-Signature:X-Google-DKIM-Signature:
+	 X-Gm-Message-State:X-Gm-Gg:X-Received:Received:From:Date:Subject:
+	 MIME-Version:Content-Type:Content-Transfer-Encoding:Message-Id:
+	 References:In-Reply-To:To:Cc:X-Mailer:X-Developer-Signature:
+	 X-Developer-Key;
+	bh=Cjy8Fv9+HkTT6uXVjl1rj8fAcJl+w2brZDU/aCFyGZo=;
+	b=xKfOLKtNzQJr2HPYzcZM8Yy8M9BhBycIzpOh+6jQlFXFQchLG878LJURToB9Ak+w/gXt
+	 BV9PkYJ/eEbnfrONP8Z9g+nSAnlixYsVBm6g0DQeC6J7xFsN6IBWFkipVCEAMWpKWmzpX
+	 HZ7JhuhNytLITdJJZ9TwQAyNZc4wPPP8p/qm/ZIvNJ4jxoq+O7oHhXqKI1K2JqcDwd8GN
+	 xHgSzP2FG1zSEnMHQHpbXQq8FZkiCd6SatgpNg7iTtDR9VIxtAIsit+IhUQ0mBOl1AUbY
+	 zjdgcNESb40StxDuJgHRhtpK3yNTpwT4yWl3MtmBDfU7Fo1SRSIm/bCBPdtsbKMFD1w==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+	dmarc=pass header.from=linaro.org;
+	spf=pass smtp.mailfrom=linaro.org;
+	dkim=pass header.d=linaro.org header.i=@linaro.org header.a=rsa-sha256
+ header.s=google header.b=lIGnKs92;
+	arc=none smtp.remote-ip=209.85.221.42
+Received: from mail-wr1-f42.google.com (mail-wr1-f42.google.com
+ [209.85.221.42])
+	(using TLSv1.3 with cipher TLS_AES_128_GCM_SHA256 (128/128 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 7A778606A32C
+	for <linux-arm-msm@vger.kernel.org>; Tue,  1 Dec 2026 08:50:51 +0000 (UTC)
+DMARC-Filter: OpenDMARC Filter v1.4.2 smtp.subspace.kernel.org 7A778606A32C
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.a=rsa-sha256 header.s=google header.b=lIGnKs92
+Received: by mail-wr1-f42.google.com with SMTP id
+ ffacd0b85a97d-48e3b22e971so5886785f8f.0
+        for <linux-arm-msm@vger.kernel.org>;
+ Tue, 01 Dec 2026 00:50:51 -0800 (PST)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=linaro.org; s=google; t=1796115050; x=1796719850;
+ darn=vger.kernel.org;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :content-type:mime-version:subject:date:from:from:to:cc:subject:date
+         :message-id:reply-to:content-type;
+        bh=Cjy8Fv9+HkTT6uXVjl1rj8fAcJl+w2brZDU/aCFyGZo=;
+        b=lIGnKs92N8ohlkTHMvxRenYs+zbsInzX8Wo4Zu6YUHy8coIj838t391gNxgL3ICZdX
+         A+Pi3Mqy+I8rb+/mX5+N4fd1OhOJkumcEH8GyeOC+SL1Ls/xUNeSMO33bWxHUfcVkHtj
+         CH434+2BAJ72RDeN+IurIqvI6zWSZRURWD4MJuhK75UUHFO6CwVzkJznGCrwVPUNrJAC
+         ObGmErtEDY44kZdHRSfvsfeHaO1ymEJze99pU+LInEz4ii9ewnZKaw/0gEizn1UGArYJ
+         2nad7hUxdoSeYFRn6rsVCdVw8R0Sy0vTfNboYmTROR6SWxffolksbYIx1/POWd5XJwei
+         UDsA==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20260707; t=1796115050; x=1796719850;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :content-type:mime-version:subject:date:from:x-gm-gg
+         :x-gm-message-state:from:to:cc:subject:date:message-id:reply-to
+         :content-type;
+        bh=Cjy8Fv9+HkTT6uXVjl1rj8fAcJl+w2brZDU/aCFyGZo=;
+        b=yQzQoGjZk4SV5YNwytlRamjUkx0jSb1KqLFziluD5tITJBw9kt7Pu/ODrChdHf//Cy
+         f9/VIEiD8OkNy9aXMLeAxtSSQwJJZzxDtmQcIIcIwxwVVBnRd4TWPT0cKgiZnQFUDMyI
+         W8m+3QmtqnAbdeH7+2Wf6eyuu7WWQQMW7kowDO+xcyBSWbpgHP6HRCQj/R+iuvLAGQfc
+         8QD3xpbCEOs2bUY429bOjopbOyKnztbrB3BQ6adCHfTAQ+Qchuw0JfgWMtiifr6Ge+o3
+         fGnp53DaLoON6liIWuEYarVUrX/b9RKj/UJopBZMufwkq4eGDVvyn+Ja91lNXhbj1Gdv
+         H+ww==
+X-Gm-Message-State: APuU4Z/8k1BUdPGegXGT+fhL5QngJXsMxedKP8JjHa4ZVDXgwQ9Q1D4f
+	aMC8NxOqyhB9civiljHY86WdCfM7WRm2niGabde+pwnbK035eRvzpF9MEe/lQ58a3vM=
+X-Gm-Gg: AZFdTZcexxzmwyZ/DTBA7B3TMPGNAUbjYollthY9ZNCPjx0Bnnwliei/M+rSUnfgXLc
+	5PM9rrbV5RxbJ5c0j/4lJygtZTImKSuY8FOjv+ubvX/bvqUkvK0rjwbQzeVuV/+yDFOkEVXpPmM
+	gUmgTo8yYP5aWaPRnGNKmRi2OqJvnM/AmJrbgOZp5inEnlDkKhwGirdDniW1SrPEUcIn41MRQWl
+	Y+LPrtSAEoSAOyvzuiZOIA0/TkSh7EWJWFZn6odK4QTffl++eiqpWHQ2HfrWRub9UglHNpODiO5
+	JA1gtQfxHA8B1sN3FXbLAOW1KlihkxuRkwlxJ1w8HXOAyAlNBR3BA7YFlYbJ0NjYaRajT5yP87U
+	3rhtw0NurPQxZzIpLGzXtvRU5lbQmgwJWrXXdLh//CLVpeIFNBP5/pGg2oozgcW2GaIk4XuHmW2
+	FRcrfGOSnaUrMnHi9Mg4Khe+FDozrYJ5Bcbxm2ETJx4A/gYojsUssG2D7lQLTGB08B4d6Hg756a
+	LhpRrEVWMufWcnRsVOm2q5jGUcT7/YFvFuhQ6yfevWG1pX0lqfZLL2p9VbxqlCWTDrBAXy8HeGv
+	keG7oBd4cKPi/qcRC57+UEjLPl+tf0gcxFDWcB6AMswW8kwh4qM=
+X-Received: by 2002:a5d:64c6:0:b0:4a5:1789:90fe with SMTP id
+ ffacd0b85a97d-4abb19c1749mr72883833f8f.32.1796115049658;
+        Tue, 01 Dec 2026 00:50:49 -0800 (PST)
+Received: from arrakeen.starnux.net ([2a01:e0a:106d:1080:8261:5fff:fe11:bdda])
+        by smtp.gmail.com with ESMTPSA id
+ ffacd0b85a97d-4ca120cbee5sm2139663f8f.32.2026.12.01.00.50.49
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Tue, 01 Dec 2026 00:50:49 -0800 (PST)
+From: Neil Armstrong <neil.armstrong@linaro.org>
+Date: Tue, 01 Dec 2026 09:50:46 +0100
+Subject: [PATCH v3 2/3] usb: typec: qcom-pmic-typec: detach the port on
+ probe
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Post: <mailto:linux-arm-msm@vger.kernel.org>
+List-Help: <mailto:linux-arm-msm+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-arm-msm+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+Message-Id: <20261201-topic-tcpm-qcom-fixes-v3-2-8dca0188915e@linaro.org>
+References: <20261201-topic-tcpm-qcom-fixes-v3-0-8dca0188915e@linaro.org>
+In-Reply-To: <20261201-topic-tcpm-qcom-fixes-v3-0-8dca0188915e@linaro.org>
+To: Bryan O'Donoghue <bryan.odonoghue@linaro.org>,
+ Heikki Krogerus <heikki.krogerus@linux.intel.com>,
+ Greg Kroah-Hartman <gregkh@linuxfoundation.org>,
+ Guenter Roeck <linux@roeck-us.net>,
+ Casey Connolly <casey.connolly@linaro.org>,
+ Dmitry Baryshkov <lumag@kernel.org>
+Cc: linux-arm-msm@vger.kernel.org, linux-usb@vger.kernel.org,
+ Neil Armstrong <neil.armstrong@linaro.org>
+X-Mailer: b4 0.15.2
+X-Developer-Signature: v=1; a=openpgp-sha256; l=1287;
+ i=neil.armstrong@linaro.org; h=from:subject:message-id;
+ bh=Mm3caWhU8n0agiz/xTSXZeymhqnNxmxzjJyTV71mY4Q=;
+ b=owEBbQKS/ZANAwAKAXfc29rIyEnRAcsmYgBrDopnWkBoomPtatNwo9O1URLvB35PEUQy0mQmZhpz
+ Yr9DeUGJAjMEAAEKAB0WIQQ9U8YmyFYF/h30LIt33NvayMhJ0QUCaw6KZwAKCRB33NvayMhJ0fw8EA
+ CmjPjLeNw6yLQ8nKEErgzczgPAO0/SXlFCSk2pveF5PmcijAOtU7vj/bqzO9hx173L0SpDdEgcbKEN
+ fPzu+G+TvuOcDB0t8XyCU9HHdDNL+ofORf+c2zWDS93UNfqZJ6tqnlFV7v2c6jGuowyGFP9bbgNRKK
+ aYW5W3MasYAtwnWj5QZPyWzYRqWOo8/tBa+h4SIShFHp5N1tQOahlhGduuW1VDGELmVAL64Jm3opl3
+ I6T16r4Q3sMKNXEZp8H/k9bqlgNAr8kGzGuJq6YcmUQd6jMN18t4xgLI+EaHGpCKxrgoVrWgoIzncp
+ WgCeBz1GQ96UjTlQ0OQs/iwdhLJiW3LwCyQtF1q4T1aOgKEwvpgJ/dd8Xv4Isx3DJm1m6uFtv/XfGe
+ PhTu8/pH2m+3/nx9CqT31CDB86cwgI0S3MSpMRQ4q+ZNNWfVEbnAWJh+UEnomZnyit/fTwkYI2ISfV
+ dTSUif58JfkZj/MtQv08l/en/Vln+WbCrP2+Lw4wI8UR7yxsdLAUiosCpmSuohxMBHMQE95dm0i3xT
+ shl1aLaIlJlTKRburmKwaai1maxDukKCh0mLCiku0EG+6WFbE+d5UexkGZUDfymeXf/jDz2avq7I6O
+ b1u4KAxqLHFx6w2KP2E5fHQ4060TLFCLnZFToOXY8D2Sb8nbZmWfaqFDFdIg==
+X-Developer-Key: i=neil.armstrong@linaro.org; a=openpgp;
+ fpr=89EC3D058446217450F22848169AB7B1A4CFF8AE
+
+The Type-C block may have been left attached by the bootloader, force a
+detach longer than tPDDebounce so the partner and TCPM start from a known
+state.
+
+Fixes: a4422ff22142 ("usb: typec: qcom: Add Qualcomm PMIC Type-C driver")
+Reviewed-by: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+Signed-off-by: Neil Armstrong <neil.armstrong@linaro.org>
+Tested-by: Vladislav Poplavskiy <vladislav.poplavskiy2004@gmail.com> # Xiaomi Pad 6 (SM8250)
+---
+ drivers/usb/typec/tcpm/qcom/qcom_pmic_typec_port.c | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/drivers/usb/typec/tcpm/qcom/qcom_pmic_typec_port.c b/drivers/usb/typec/tcpm/qcom/qcom_pmic_typec_port.c
+index d433fc3e7e56..948a15b65c01 100644
+--- a/drivers/usb/typec/tcpm/qcom/qcom_pmic_typec_port.c
++++ b/drivers/usb/typec/tcpm/qcom/qcom_pmic_typec_port.c
+@@ -782,6 +782,17 @@ int qcom_pmic_typec_port_probe(struct platform_device *pdev,
+ 	tcpm->port_start = qcom_pmic_typec_port_start;
+ 	tcpm->port_stop = qcom_pmic_typec_port_stop;
+ 
++	/*
++	 * The Type-C block may have been left attached by the bootloader,
++	 * force a detach longer than tPDDebounce so the partner and TCPM
++	 * start from a known state.
++	 */
++	regmap_write(pmic_typec_port->regmap,
++		     pmic_typec_port->base + TYPEC_MODE_CFG_REG,
++		     TYPEC_DISABLE_CMD);
++
++	msleep(200);
++
+ 	return 0;
+ }
+ 

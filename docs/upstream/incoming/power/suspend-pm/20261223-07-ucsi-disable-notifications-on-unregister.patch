@@ -1,0 +1,192 @@
+From: patchwork.kernel.org
+X-Patch-Web-URL: https://patchwork.kernel.org/project/linux-pm/patch/e3e6175614d3b51ae83f81de942a016692b6fc32.1798025833.git.tvlad744@gmail.com/
+X-Patch-State: new
+X-Patch-Date: 2026-12-23
+X-Patch-Title: [v4,2/7] usb: typec: ucsi: Disable notifications after unregistering the connectors
+X-Patch-Verdict: apply
+
+From patchwork Wed Dec 23 11:44:32 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+X-Patchwork-Submitter: Vladyslav Tymoshchuk <tvlad744@gmail.com>
+X-Patchwork-Id: 15122183
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.remote-ip=209.85.221.51
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1798026358;
+	b=J2sA58A/JS+vhPV9Kr/12+S/7xUMdIVUnpGs2HytNesY3e6OMoJPsk0/RsQqwkrb2Bvf
+	 9bP6BezLK3Y64Li2aCYMLrJ4xKle3AZvlY2Sa4RV0FdE6vj3LJ1sKBTNzWBQiLr/aK4wg
+	 VhA0jJCE9WcJlKGOI1h5wnYqjPgDillnpnPKbczmEsz4UYHyyIZDxmY4Bw93Bj63S5hnq
+	 m/rGT4XpzUFgCuI4vZro2gteUGsZ/79nlJ5sonlgjnu1BI04lNXhcUWYt8wVU1yoMf7AB
+	 YGgpyejmW5z9LMZfLEF96DVzQinz7k7FcAFD7l0vzdaF30vQBA6cijjWS8XjUsLx4sQ==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1798026358;
+	h=DMARC-Filter:Received:DKIM-Signature:X-Google-DKIM-Signature:
+	 X-Forwarded-Encrypted:X-Gm-Message-State:X-Gm-Gg:X-Received:Received:
+	 From:To:Cc:Subject:Date:Message-ID:X-Mailer:In-Reply-To:References:
+	 MIME-Version:Content-Type:Content-Transfer-Encoding;
+	bh=8kCtt88lFaq9aUm2g+nlll0JwNrrdf0si+x29IC7hyg=;
+	b=JTAq0GLYJZ6qqAMp1bhXa8sBzmJDrn6hkqWzUPIw1GfPAJeP7wTSVoKWFYN3+yKH2tLc
+	 l/GOqyroAygcmjHeGMvClcGxMuvtbW22JSsI5fJeyCmt7sxJByLb5l1CtGo6T+1MBepsa
+	 5Z2uJFTMhzIFslJXPbtexWgUPIwuJOS6dxSYKf2vSVeS4F6mCdOZDdjDAhJvHCVt860qs
+	 NQtIz5xWQURKopFH90yw5I6eP2hli8aaCE072u1e8LKW9wnb3YwnxQdy7WY30WPwT/E49
+	 EtDs34JXpl3QctMKB3NIrksQZmOFCp2EqMx4k0DWe10Jdn6zg4WCrWNNJInQeF6fxWQ==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+	dmarc=pass header.from=gmail.com;
+	spf=pass smtp.mailfrom=gmail.com;
+	dkim=pass header.d=gmail.com header.i=@gmail.com header.a=rsa-sha256
+ header.s=20260707 header.b=pCSIQ7IQ;
+	arc=none smtp.remote-ip=209.85.221.51
+Received: from mail-wr1-f51.google.com (mail-wr1-f51.google.com
+ [209.85.221.51])
+	(using TLSv1.3 with cipher TLS_AES_128_GCM_SHA256 (128/128 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 3C26F606A337
+	for <linux-pm@vger.kernel.org>; Wed, 23 Dec 2026 11:45:58 +0000 (UTC)
+DMARC-Filter: OpenDMARC Filter v1.4.2 smtp.subspace.kernel.org 3C26F606A337
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=gmail.com
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=gmail.com
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=gmail.com header.i=@gmail.com
+ header.a=rsa-sha256 header.s=20260707 header.b=pCSIQ7IQ
+Received: by mail-wr1-f51.google.com with SMTP id
+ ffacd0b85a97d-4efce145bdbso1014168f8f.0
+        for <linux-pm@vger.kernel.org>; Wed, 23 Dec 2026 03:45:58 -0800 (PST)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=gmail.com; s=20260707; t=1798026357; x=1798631157;
+ darn=vger.kernel.org;
+        h=content-transfer-encoding:content-type:mime-version:references
+         :in-reply-to:message-id:date:subject:cc:to:from:from:to:cc:subject
+         :date:message-id:reply-to:content-type;
+        bh=8kCtt88lFaq9aUm2g+nlll0JwNrrdf0si+x29IC7hyg=;
+        b=pCSIQ7IQUtPyTazDnzx3fAZj6Nzv4yO0Y49hCWctMScPO1IDA62ueJS/8UK6JQRyVO
+         33oTmbFHCzSkltFpSYbRMrsMljx2LlboCqbJcYCIEjuTe5V3rlyzUnBfYY44O3CVf6JL
+         Lr3Oxg//TQuiShN8zvgprCZbcThIUmZe7MNzXEasQ0Y0jYXdIRqBks+MrlbLcu+e62iY
+         luoCikdGvilo4l3G3GNksmaPGfb4+V/5s7K6mxMKhurwrb+i1fTR93nsFax5iMbDVSF4
+         NA28vfNiCNfbIyPfeiBCaWJ7wR7hXqeIagn2bCmHolijm5CoicfR3W2DhTfvHId3o5lI
+         DRAQ==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20260707; t=1798026357; x=1798631157;
+        h=content-transfer-encoding:content-type:mime-version:references
+         :in-reply-to:message-id:date:subject:cc:to:from:x-gm-gg
+         :x-gm-message-state:from:to:cc:subject:date:message-id:reply-to
+         :content-type;
+        bh=8kCtt88lFaq9aUm2g+nlll0JwNrrdf0si+x29IC7hyg=;
+        b=ZzItvom/c1dHaVT3mKznk8iUYDOZg+EquhfV8c7flwwaDeNlk6dx22IMOGKYIKPHql
+         Xwu4LWckvWgRSdf5AhQGgTqdZS3j8kkhuvEt+qqDRfr+RfS4BsdKgzDEdVgxPqFe4KSs
+         X0+y+95qhFjBnSSOW2ANn4UoY3Squ9gCRTtG6Ni2JdtrV322ssNsCx1Quof4B6Vzd4iJ
+         eHIKLqQwKGXo0owUHTeOCUrLQJRFkgdQvDiPxXpSKxeR+cnzfDzZRWOQGQAx2xjobdGB
+         7tDJbJm6Kpbl6mZ/bCoiZSfxNUp927asDSaPJHc4yjELUr/9BA3zldhoGr1eydJV5bCt
+         LR7w==
+X-Forwarded-Encrypted: i=1;
+ AL+hErEUrQVcImB084fg7bCJVtBy0pjNRck4oukMW4cRMWZ70UTJ08P7ms13roSVDVeCiCjIJXysnWGlTQ==@vger.kernel.org
+X-Gm-Message-State: AB4q+uENYrjFZWsallk7HPXMFFZOQx32Vcyo2cnmF5dY3b/3Fws4+Kxf
+	QK+Y1mZyP5DxuxGdZDOBDmaIO+mhth08rPk/mRCng9OLMDklZl6Rg0a+
+X-Gm-Gg: AZFdTZeCa3k+c2yYNrbFA2dfXGA0ii6Txdnexny+uOCr/+m8caUHgKqFEdtooe3UjLT
+	Nr/Ovy5lL9fxhozuYMF6wHz375pFn9uYrziLMTmfwNZe4jSA7j8EJGAuJ3eCLp67hwWMa9OYtVx
+	VSv989hJZwlpeJGOc7b6Vz8GVj+CRcIPuugEcUBJFwRz75dHicaMWddWo2mtGTMQpuv4iG1MlVo
+	UrPnvCcOp2GmtOEmniSGJ6lgy4BCWq75DjSEWFXHdSe39JCMosjpO1AfKOSVvYKU223vbWILmVK
+	524KwQXcFfT53zQoK/N8dL/jpLI0gMfnsI4gj7hRcBuQPCoUtFXt0ZeQmZ6bTS0zicfmxbcX+vC
+	CXGhBcLKQ20BowlD9WMwpNLOLszfpdKa4aX2YTEXEJQpfExJkNJh7jjqZ6+RxfjR0F7X2xHgEJM
+	hP2yyWL3oqfDtbj5uc5q+/yxuRUd7v0r7/uQhjwLBZNcVbfYhj4tY9qO6nRWSlEZWhF8OE96ooo
+	7ME0EIH1qbVpAy6oZftqgcUvPvfCIApaJ2+vz+V2QsKA9rOlFuXeIOlGAECwvEDIe+vcs18Ps9G
+	NETOn6tXCXN7ARcr8r9W8VLkpN2stB+1U4UPvbd0/7lhXwgOlYXjUk+iqWr2lfEYowcqshUe7GF
+	dBZIMFHRECbWhlL6hqkw=
+X-Received: by 2002:a05:6000:454f:b0:4ce:31be:15d with SMTP id
+ ffacd0b85a97d-4effe7c2ff9mr6949104f8f.11.1798026356609;
+        Wed, 23 Dec 2026 03:45:56 -0800 (PST)
+Received: from andrewsalko.domain.foss.kharkov.ua ([188.190.249.216])
+        by smtp.gmail.com with ESMTPSA id
+ ffacd0b85a97d-4f13ea99db3sm5342558f8f.45.2026.12.23.03.45.55
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Wed, 23 Dec 2026 03:45:56 -0800 (PST)
+From: Vladyslav Tymoshchuk <tvlad744@gmail.com>
+To: Bjorn Andersson <andersson@kernel.org>,
+	Konrad Dybcio <konradybcio@kernel.org>,
+	Sebastian Reichel <sre@kernel.org>,
+	Heikki Krogerus <heikki.krogerus@linux.intel.com>,
+	Greg Kroah-Hartman <gregkh@linuxfoundation.org>
+Cc: Konrad Dybcio <konrad.dybcio@oss.qualcomm.com>,
+	Dmitry Baryshkov <lumag@kernel.org>,
+	Johan Hovold <johan+linaro@kernel.org>,
+	Neil Armstrong <neil.armstrong@linaro.org>,
+	Abel Vesa <abelvesa@kernel.org>,
+	Guenter Roeck <linux@roeck-us.net>,
+	Jishnu Prakash <jishnu.prakash@oss.qualcomm.com>,
+	Joonhoe Kim <26rote@gmail.com>,
+	Zhendong Liu <yzddmr6@gmail.com>,
+	Jameson Thies <jthies@google.com>,
+	Ivan Ezequiel Rodriguez <ivanrwcm25@gmail.com>,
+	Mingxuan Guo <gmx472@qq.com>,
+	Kees Cook <kees@kernel.org>,
+	"Gustavo A . R . Silva" <gustavoars@kernel.org>,
+	linux-hardening@vger.kernel.org,
+	linux-pm@vger.kernel.org,
+	linux-arm-msm@vger.kernel.org,
+	linux-usb@vger.kernel.org,
+	linux-kernel@vger.kernel.org
+Subject: [PATCH v4 2/7] usb: typec: ucsi: Disable notifications after
+ unregistering the connectors
+Date: Wed, 23 Dec 2026 13:44:32 +0200
+Message-ID: 
+ <e3e6175614d3b51ae83f81de942a016692b6fc32.1798025833.git.tvlad744@gmail.com>
+X-Mailer: git-send-email 2.45.1.windows.1
+In-Reply-To: <cover.1798025833.git.tvlad744@gmail.com>
+References: <cover.1798025833.git.tvlad744@gmail.com>
+X-Mailing-List: linux-pm@vger.kernel.org
+List-Id: <linux-pm.vger.kernel.org>
+List-Post: <mailto:linux-pm@vger.kernel.org>
+List-Help: <mailto:linux-pm+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-pm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-pm+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-pm+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+
+ucsi_unregister() disables notifications while connector work or a
+partner task may be waiting for its command to complete. The command then
+times out, and canceling the work or unregistering the connector waits
+for it.
+
+Connector changes are ignored once ucsi->ntfy is cleared, so disable
+notifications after tearing down the connectors.
+
+Fixes: 74ce3e412748 ("usb: typec: ucsi: Optimise ucsi_unregister()")
+Reviewed-by: Iván Ezequiel Rodriguez <ivanrwcm25@gmail.com>
+Signed-off-by: Vladyslav Tymoshchuk <tvlad744@gmail.com>
+---
+ drivers/usb/typec/ucsi/ucsi.c | 11 ++++-------
+ 1 file changed, 4 insertions(+), 7 deletions(-)
+
+diff --git a/drivers/usb/typec/ucsi/ucsi.c b/drivers/usb/typec/ucsi/ucsi.c
+index 0ef695cdecea..b76a528b4a45 100644
+--- a/drivers/usb/typec/ucsi/ucsi.c
++++ b/drivers/usb/typec/ucsi/ucsi.c
+@@ -2511,18 +2511,15 @@ void ucsi_unregister(struct ucsi *ucsi)
+ 
+ 	ucsi_debugfs_unregister(ucsi);
+ 
+-	/* Disable notifications */
+-	ucsi->ops->async_control(ucsi, cmd);
+-
+-	if (!ucsi->connector)
+-		return;
+-
+-	for (i = 0; i < ucsi->cap.num_connectors; i++) {
++	for (i = 0; ucsi->connector && i < ucsi->cap.num_connectors; i++) {
+ 		cancel_work_sync(&ucsi->connector[i].work);
+ 		ucsi_unregister_port(&ucsi->connector[i]);
+ 		lockdep_unregister_key(&ucsi->connector[i].lock_key);
+ 	}
+ 
++	/* Disable notifications, no command waits for one any more */
++	ucsi->ops->async_control(ucsi, cmd);
++
+ 	scoped_guard(spinlock_irqsave, &ucsi->ntfy_lock) {
+ 		connector = ucsi->connector;
+ 		ucsi->connector = NULL;
