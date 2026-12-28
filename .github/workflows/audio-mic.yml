@@ -1,0 +1,175 @@
+name: A059P microphones
+
+# Modules, overlays and topology for the built-in microphones (audio/mic).
+# Builds only; nothing here has been checked on a phone by CI.
+
+on:
+  push:
+    branches: [audio/mic]
+    paths-ignore: ["**.md"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a059p-audio-mic
+  cancel-in-progress: true
+
+env:
+  KERNEL_COMMIT: ae506b2c9129a5a4462cb1afa08239c80dd36b81
+  VERMAGIC: 7.2.0-gae506b2c9129-dirty SMP preempt mod_unload aarch64
+  REF_BOOT_IMG: https://github.com/qu33rl1nk/pmos-nothing-phone-3a/releases/download/v0.1/pmos-3a-boot.img
+
+jobs:
+  modules:
+    name: Modules (${{ matrix.tree }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # released: what the phone boots now. patched: plus patches/kernel, only
+        # to prove that those patches compile; its modules are not uploaded.
+        tree: [released, patched]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: toolkit
+      - uses: actions/checkout@v4
+        with:
+          repository: milos-mainline/linux
+          ref: ${{ env.KERNEL_COMMIT }}
+          path: kernel
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential flex libelf-dev libssl-dev \
+            gcc-aarch64-linux-gnu python3 kmod
+
+      # git apply, not git am: the released kernel is the base commit plus
+      # uncommitted changes, and the version string has to say so.
+      - name: Patch the kernel
+        run: |
+          git -C kernel apply "$GITHUB_WORKSPACE/toolkit/probe/nura-frogger-milos-7.2.patch"
+          for p in toolkit/audio/mic/patches/codec/*.patch; do
+            echo "$p"; git -C kernel apply "$GITHUB_WORKSPACE/$p"
+          done
+          if [ '${{ matrix.tree }}' = patched ]; then
+            for p in toolkit/audio/mic/patches/kernel/*.patch; do
+              echo "$p"; git -C kernel apply "$GITHUB_WORKSPACE/$p"
+            done
+          fi
+
+      - name: Configure
+        run: |
+          mkdir out
+          cp toolkit/probe/config-release.aarch64 out/.config
+          kernel/scripts/config --file out/.config -m SND_SOC_WCD9378
+          make -C kernel O="$PWD/out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+          grep -E '^CONFIG_(SND_SOC_WCD9378|SND_SOC_WCD_COMMON)=m' out/.config | wc -l | grep -qx 2
+
+      - name: Build the SoundWire core and controller
+        if: matrix.tree == 'patched'
+        run: make -C kernel O="$PWD/out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" W=1 drivers/soundwire/
+
+      - name: Build the codec modules
+        run: |
+          KBUILD_MODPOST_WARN=1 make -C kernel O="$PWD/out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" \
+            sound/soc/codecs/snd-soc-wcd9378.ko sound/soc/codecs/snd-soc-wcd-common.ko
+
+      - name: Build the overlay loaders
+        if: matrix.tree == 'released'
+        run: |
+          KBUILD_MODPOST_WARN=1 make -C kernel O="$PWD/out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+            M="$PWD/toolkit/audio/mic/ovl" modules
+
+      - name: Check the modules against the released kernel
+        if: matrix.tree == 'released'
+        run: |
+          mkdir dist
+          cp out/sound/soc/codecs/snd-soc-wcd9378.ko out/sound/soc/codecs/snd-soc-wcd-common.ko \
+            toolkit/audio/mic/ovl/*.ko dist/
+          aarch64-linux-gnu-strip --strip-debug dist/*.ko
+          curl -fsSL -o ref.img "$REF_BOOT_IMG"
+          python3 toolkit/audio/mic/tools/check-modules.py ref.img "$VERMAGIC" dist/*.ko
+          modinfo dist/snd-soc-wcd9378.ko
+          (cd dist && sha256sum *) | tee SHA256SUMS && mv SHA256SUMS dist/
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.tree == 'released'
+        with:
+          name: a059p-mic-modules
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  overlay-topology:
+    name: Overlays and topology
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: toolkit
+      - uses: actions/checkout@v4
+        with:
+          repository: milos-mainline/linux
+          ref: ${{ env.KERNEL_COMMIT }}
+          path: kernel
+          fetch-depth: 1
+          sparse-checkout: |
+            arch/arm64/boot/dts
+            include/dt-bindings
+            include/uapi/linux
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v4
+        with:
+          repository: linux-msm/audioreach-topology
+          ref: 592149f12d1606ba905f4a70dfa4d436c3aac160
+          path: audioreach
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends alsa-utils device-tree-compiler gcc m4
+
+      - name: Build the overlays and apply them to the phone's device tree
+        run: |
+          mkdir dist
+          Q=kernel/arch/arm64/boot/dts/qcom
+          cp toolkit/probe/milos-nothing-asteroids-ram.dts "$Q/base.dts"
+          head -c 1048576 /dev/zero > "$Q/abl-placeholder.bin"
+          pp() { cpp -nostdinc -undef -D__DTS__ -x assembler-with-cpp \
+            -I toolkit/audio/mic/dts -I kernel/include -I kernel/include/uapi -I "$Q" -I "$Q/.." "$1" -o "$2"; }
+          pp "$Q/base.dts" base.pp.dts
+          dtc -q -@ -i "$Q" -I dts -O dtb -o base.dtb base.pp.dts
+          for o in a059p-mic-codec a059p-mic; do
+            pp "toolkit/audio/mic/dts/$o.dtso" "$o.pp.dts"
+            dtc -q -@ -I dts -O dtb -o "dist/$o.dtbo" "$o.pp.dts"
+            fdtoverlay -i base.dtb -o "$o.dtb" "dist/$o.dtbo"
+          done
+          # the overlay has to have switched both SoundWire masters on
+          for n in soundwire@3210000 soundwire@33b0000; do
+            fdtget a059p-mic.dtb "/soc@0/$n" status | grep -qx okay
+          done
+          fdtget a059p-mic.dtb /sound model | grep -qx Nothing-Phone-3a-Mic
+
+      - name: Build the topology
+        run: |
+          m4 -I audioreach toolkit/audio/mic/topology/Nothing-Phone-3a-Mic.m4 > tplg.conf
+          # The kernel creates the routes to back-end DAI widgets, so "undefined widget" is expected.
+          alsatplg -c tplg.conf -o dist/Nothing-Phone-3a-Mic-tplg.bin 2>&1 | tee tplg.log
+          test -s dist/Nothing-Phone-3a-Mic-tplg.bin
+          ! grep -v 'undefined \(source\|sink\) widget' tplg.log | grep -i error
+          cp toolkit/audio/mic/tools/mic-rec.sh dist/
+          (cd dist && sha256sum *) | tee SHA256SUMS && mv SHA256SUMS dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a059p-mic-overlay-topology
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30

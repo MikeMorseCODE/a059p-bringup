@@ -1,0 +1,422 @@
+From: Cloudroom <cloudroom@local>
+Subject: [PATCH A059P] ASoC: codecs: wcd9378: run on an unpatched 7.2 SoundWire controller
+
+Not for upstream. The released 7.2 Image has SOUNDWIRE_QCOM built in
+without 999f80904763 (SCP address paging) and f64c5d5ff8f9 (mclk_freq).
+Without the first every codec register access lands in page 0, without the
+second slave initialisation fails, so do both from this module:
+
+ - write SCP_AddrPage1/2 in the regmap callbacks. The core_paging module
+   parameter hands paging back to the core on a kernel that has the fixes;
+ - set the bus mclk_freq when the controller driver left it at 0.
+
+The pages are written before each access, so the headphone channel volume
+(a multi-byte quantity, see eb9ea1a0fa28) does not work this way. Capture
+does not use any.
+
+Also:
+ - do not dispatch alerts for the RX device, which has no regmap, or before
+   the irq domain exists;
+ - hold the reset until the bus core has seen the codec leave when the
+   module is loaded again on a running bus;
+ - add detect_only, which logs reset, attach and init, prints the identity
+   registers and stops. The check runs from the attach callback. It cannot
+   wait in the probe: qcom_swrm_probe() adds the devices, which probes this
+   driver, before qcom_swrm_init() starts the bus.
+---
+ sound/soc/codecs/wcd9378-sdw.c | 214 ++++++++++++++++++++++++++++++++++++++++-
+ sound/soc/codecs/wcd9378.c     |  32 ++++++
+ sound/soc/codecs/wcd9378.h     |   6 ++
+ 3 files changed, 247 insertions(+), 5 deletions(-)
+
+diff --git a/sound/soc/codecs/wcd9378-sdw.c b/sound/soc/codecs/wcd9378-sdw.c
+index 560078a..51fe59a 100644
+--- a/sound/soc/codecs/wcd9378-sdw.c
++++ b/sound/soc/codecs/wcd9378-sdw.c
+@@ -15,6 +15,7 @@
+  * codec; the ASoC component and the analog control live in wcd9378.c.
+  */
+ 
++#include <linux/bitfield.h>
+ #include <linux/component.h>
+ #include <linux/device.h>
+ #include <linux/module.h>
+@@ -31,6 +32,22 @@
+ #include "wcd-common.h"
+ #include "wcd9378.h"
+ 
++static bool core_paging;
++module_param(core_paging, bool, 0444);
++MODULE_PARM_DESC(core_paging,
++		 "Let the SoundWire core page the codec registers. Only for kernels with commits 999f80904763 and eb9ea1a0fa28; on any other kernel every access would land in page 0. Default: page in this module, which works on both.");
++
++bool wcd9378_detect_only;
++module_param_named(detect_only, wcd9378_detect_only, bool, 0444);
++MODULE_PARM_DESC(detect_only,
++		 "Reset and enumerate the codec, print its identity registers and stop: no codec register is written and no ASoC component is registered");
++
++/* How long detect_only waits for a device before it reports it missing */
++#define WCD9378_DETECT_MS	10000
++
++/* As DEFAULT_CLK_FREQ in drivers/soundwire/qcom.c */
++#define WCD9378_BUS_MCLK_HZ	9600000
++
+ #define WCD9378_SDW_CH(id, pn, cmask, mmask)	\
+ 	[id] = {				\
+ 		.port_num = pn,			\
+@@ -138,7 +155,25 @@ int wcd9378_sdw_hw_params(struct wcd9378_sdw_priv *wcd,
+ static int wcd9378_update_status(struct sdw_slave *slave,
+ 				 enum sdw_slave_status status)
+ {
+-	return wcd_update_status(slave, status);
++	struct wcd9378_sdw_priv *wcd = dev_get_drvdata(&slave->dev);
++
++	if (!wcd9378_detect_only)
++		return wcd_update_status(slave, status);
++
++	/*
++	 * The core reports every status it handles, not only changes. The
++	 * regmap stays cache-only, so nothing can write to the codec.
++	 */
++	if (status == SDW_SLAVE_ALERT || status == wcd->detect_status)
++		return 0;
++
++	wcd->detect_status = status;
++	dev_info(&slave->dev, "detect: %s device %s\n", wcd->is_tx ? "TX" : "RX",
++		 status == SDW_SLAVE_ATTACHED ? "attached" : "left the bus");
++	if (status == SDW_SLAVE_ATTACHED)
++		mod_delayed_work(system_long_wq, &wcd->detect_work, 0);
++
++	return 0;
+ }
+ 
+ /*
+@@ -151,6 +186,13 @@ static int wcd9378_interrupt_callback(struct sdw_slave *slave,
+ {
+ 	struct wcd9378_sdw_priv *wcd = dev_get_drvdata(&slave->dev);
+ 
++	/*
++	 * The RX device has no regmap, and there is no irq domain before the
++	 * component has probed: nothing to dispatch to in either case.
++	 */
++	if (!wcd->regmap || !wcd->slave_irq)
++		return 0;
++
+ 	return wcd_interrupt_callback(slave, wcd->slave_irq,
+ 				      WCD9378_SWRS_SCP_SDCA_INTSTAT_1,
+ 				      WCD9378_SWRS_SCP_SDCA_INTSTAT_2,
+@@ -382,10 +424,156 @@ static bool wcd9378_readable_register(struct device *dev, unsigned int reg)
+ 	return wcd9378_rdwr_register(dev, reg);
+ }
+ 
++/*
++ * The control space sits above the 16-bit SoundWire address range. Without
++ * core_paging the two SCP_AddrPage registers are written here before every
++ * access, and the access itself uses the paged window at 0x8000, which the
++ * core passes through untouched for a device without paging_support. Nothing
++ * else on the bus addresses that window of this device, and the regmap lock
++ * keeps the three commands together. The pages are deliberately not cached,
++ * so a re-enumeration needs no invalidation.
++ */
++static int wcd9378_select_page(struct sdw_slave *slave, unsigned int reg,
++			       u32 *addr)
++{
++	int ret;
++
++	*addr = reg;
++	if (core_paging || reg < SDW_REG_NO_PAGE)
++		return 0;
++
++	ret = sdw_write_no_pm(slave, SDW_SCP_ADDRPAGE1,
++			      FIELD_GET(SDW_SCP_ADDRPAGE1_MASK, reg));
++	if (ret < 0)
++		return ret;
++
++	ret = sdw_write_no_pm(slave, SDW_SCP_ADDRPAGE2,
++			      FIELD_GET(SDW_SCP_ADDRPAGE2_MASK, reg));
++	if (ret < 0)
++		return ret;
++
++	*addr = SDW_REG_NO_PAGE | (reg & (SDW_REG_NO_PAGE - 1));
++
++	return 0;
++}
++
++static int wcd9378_sdw_reg_read(void *context, unsigned int reg, unsigned int *val)
++{
++	struct sdw_slave *slave = context;
++	u32 addr;
++	int ret;
++
++	ret = wcd9378_select_page(slave, reg, &addr);
++	if (ret < 0)
++		return ret;
++
++	ret = sdw_read_no_pm(slave, addr);
++	if (ret < 0)
++		return ret;
++
++	*val = ret;
++
++	return 0;
++}
++
++static int wcd9378_sdw_reg_write(void *context, unsigned int reg,
++				 unsigned int val)
++{
++	struct sdw_slave *slave = context;
++	u32 addr;
++	int ret;
++
++	ret = wcd9378_select_page(slave, reg, &addr);
++	if (ret < 0)
++		return ret;
++
++	ret = sdw_write_no_pm(slave, addr, val);
++
++	return ret < 0 ? ret : 0;
++}
++
++/*
++ * detect_only: runs when a device attaches, however late, and once
++ * WCD9378_DETECT_MS after the probe if it did not. This must not be waited for
++ * in the probe: the controller driver adds the devices, and so probes this
++ * driver, before it starts the bus. Reads bypass the regmap. The registers with
++ * an expected value hold their documented reset default at this point, so they
++ * show whether the register paging works.
++ */
++static void wcd9378_detect_work(struct work_struct *work)
++{
++	static const struct {
++		const char *name;
++		unsigned int reg;
++		int expect;
++	} regs[] = {
++		{ "DEV_MANU_ID_0",	WCD9378_DEV_MANU_ID_0,		-1 },
++		{ "DEV_MANU_ID_1",	WCD9378_DEV_MANU_ID_1,		-1 },
++		{ "DEV_PART_ID_0",	WCD9378_DEV_PART_ID_0,		-1 },
++		{ "DEV_PART_ID_1",	WCD9378_DEV_PART_ID_1,		-1 },
++		{ "DEV_VER",		WCD9378_DEV_VER,		-1 },
++		{ "FUNC_EXT_ID_0",	WCD9378_FUNC_EXT_ID_0,		-1 },
++		{ "FUNC_EXT_ID_1",	WCD9378_FUNC_EXT_ID_1,		-1 },
++		{ "FUNC_EXT_VER",	WCD9378_FUNC_EXT_VER,		-1 },
++		{ "EFUSE_REG_16",	WCD9378_EFUSE_REG_16,		-1 },
++		{ "EFUSE_REG_29",	WCD9378_EFUSE_REG_29,		-1 },
++		{ "SLEEP_CTL",		WCD9378_SLEEP_CTL,		0x16 },
++		{ "TX_NEW_CH12_MUX",	WCD9378_TX_NEW_CH12_MUX,	0x11 },
++		{ "TX_NEW_CH34_MUX",	WCD9378_TX_NEW_CH34_MUX,	0x23 },
++		{ "CDC_ANA_TX_CLK_CTL",	WCD9378_CDC_ANA_TX_CLK_CTL,	0x0e },
++	};
++	struct wcd9378_sdw_priv *wcd = container_of(to_delayed_work(work),
++						    struct wcd9378_sdw_priv,
++						    detect_work);
++	const char *name = wcd->is_tx ? "TX" : "RX";
++	struct device *dev = &wcd->sdev->dev;
++	int i, ret, good = 0, checked = 0;
++	unsigned int val;
++
++	ret = sdw_slave_wait_for_init(wcd->sdev, 2000);
++	if (ret) {
++		dev_err(dev, "detect: %s init NOT complete (%d), bus status %d\n",
++			name, ret, READ_ONCE(wcd->sdev->status));
++		return;
++	}
++	dev_info(dev, "detect: %s init complete\n", name);
++
++	/* Only the TX device reaches the codec registers */
++	if (!wcd->is_tx)
++		return;
++
++	for (i = 0; i < ARRAY_SIZE(regs); i++) {
++		if (regs[i].expect >= 0)
++			checked++;
++
++		ret = wcd9378_sdw_reg_read(wcd->sdev, regs[i].reg, &val);
++		if (ret) {
++			dev_err(dev, "detect: %s (%#x) read failed: %d\n",
++				regs[i].name, regs[i].reg, ret);
++			continue;
++		}
++
++		if (regs[i].expect < 0) {
++			dev_info(dev, "detect: %s (%#x) = %#04x\n",
++				 regs[i].name, regs[i].reg, val);
++			continue;
++		}
++
++		if (val == regs[i].expect)
++			good++;
++		dev_info(dev, "detect: %s (%#x) = %#04x, reset default %#04x\n",
++			 regs[i].name, regs[i].reg, val, regs[i].expect);
++	}
++
++	dev_info(dev, "detect: %d of %d reset defaults match\n", good, checked);
++}
++
+ static const struct regmap_config wcd9378_regmap_config = {
+ 	.name = "wcd9378_csr",
+ 	.reg_bits = 32,
+ 	.val_bits = 8,
++	.reg_read = wcd9378_sdw_reg_read,
++	.reg_write = wcd9378_sdw_reg_write,
+ 	.cache_type = REGCACHE_MAPLE,
+ 	.reg_defaults = wcd9378_defaults,
+ 	.num_reg_defaults = ARRAY_SIZE(wcd9378_defaults),
+@@ -430,6 +618,8 @@ static int wcd9378_sdw_probe(struct sdw_slave *pdev,
+ 			 wcd->is_tx ? "TX" : "RX", ret);
+ 
+ 	wcd->sdev = pdev;
++	wcd->detect_status = SDW_SLAVE_UNATTACHED;
++	INIT_DELAYED_WORK(&wcd->detect_work, wcd9378_detect_work);
+ 	dev_set_drvdata(dev, wcd);
+ 
+ 	/*
+@@ -444,7 +634,7 @@ static int wcd9378_sdw_probe(struct sdw_slave *pdev,
+ 	pdev->prop.lane_control_support = true;
+ 	pdev->prop.simple_clk_stop_capable = true;
+ 	/* The SDCA control space sits above the 16-bit address range */
+-	pdev->prop.paging_support = true;
++	pdev->prop.paging_support = core_paging;
+ 	/*
+ 	 * WCD9378 enumerates with SoundWire class_id 0 (non-SDCA ID) even though
+ 	 * it uses SDCA control. The core only programs SDW_SCP_BUS_CLOCK_BASE /
+@@ -455,6 +645,9 @@ static int wcd9378_sdw_probe(struct sdw_slave *pdev,
+ 	 * support so the core programs base/scale (needs bus prop.mclk_freq set).
+ 	 */
+ 	pdev->prop.clock_reg_supported = true;
++	/* Kernels without f64c5d5ff8f9 leave this unset and fail slave init */
++	if (!pdev->bus->prop.mclk_freq)
++		pdev->bus->prop.mclk_freq = WCD9378_BUS_MCLK_HZ;
+ 
+ 	if (wcd->is_tx) {
+ 		pdev->prop.source_ports = GENMASK(WCD9378_MAX_TX_SWR_PORTS, 1);
+@@ -462,7 +655,8 @@ static int wcd9378_sdw_probe(struct sdw_slave *pdev,
+ 		wcd->ch_info = wcd9378_sdw_tx_ch_info;
+ 		pdev->prop.wake_capable = true;
+ 
+-		wcd->regmap = devm_regmap_init_sdw(pdev, &wcd9378_regmap_config);
++		wcd->regmap = devm_regmap_init(dev, NULL, pdev,
++					       &wcd9378_regmap_config);
+ 		if (IS_ERR(wcd->regmap))
+ 			return dev_err_probe(dev, PTR_ERR(wcd->regmap),
+ 					     "Regmap init failed\n");
+@@ -481,9 +675,16 @@ static int wcd9378_sdw_probe(struct sdw_slave *pdev,
+ 	 * a plain component.
+ 	 */
+ 	if (wcd->is_tx)
+-		return wcd9378_tx_master_probe(dev, wcd);
++		ret = wcd9378_tx_master_probe(dev, wcd);
++	else
++		ret = component_add(dev, &wcd_sdw_component_ops);
+ 
+-	return component_add(dev, &wcd_sdw_component_ops);
++	/* Status callbacks start only after this probe has returned */
++	if (!ret && wcd9378_detect_only)
++		queue_delayed_work(system_long_wq, &wcd->detect_work,
++				   msecs_to_jiffies(WCD9378_DETECT_MS));
++
++	return ret;
+ }
+ 
+ static void wcd9378_sdw_remove(struct sdw_slave *pdev)
+@@ -491,6 +692,9 @@ static void wcd9378_sdw_remove(struct sdw_slave *pdev)
+ 	struct device *dev = &pdev->dev;
+ 	struct wcd9378_sdw_priv *wcd = dev_get_drvdata(dev);
+ 
++	/* The core has stopped the status callbacks, so it stays cancelled */
++	cancel_delayed_work_sync(&wcd->detect_work);
++
+ 	if (wcd->is_tx) {
+ 		wcd9378_tx_master_remove(dev);
+ 		return;
+diff --git a/sound/soc/codecs/wcd9378.c b/sound/soc/codecs/wcd9378.c
+index 8a771a0..011e79e 100644
+--- a/sound/soc/codecs/wcd9378.c
++++ b/sound/soc/codecs/wcd9378.c
+@@ -22,6 +22,7 @@
+ #include <linux/component.h>
+ #include <linux/device.h>
+ #include <linux/gpio/consumer.h>
++#include <linux/iopoll.h>
+ #include <linux/irqdomain.h>
+ #include <linux/module.h>
+ #include <linux/of.h>
+@@ -194,9 +195,36 @@ static const DECLARE_TLV_DB_SCALE(hph_gain, -3000, 150, 0);
+ 
+ static void wcd9378_reset(struct wcd9378_priv *wcd9378)
+ {
++	struct sdw_slave *tx = wcd9378->tx_sdw_dev;
++	enum sdw_slave_status status;
++	int ret;
++
+ 	gpiod_set_value(wcd9378->reset_gpio, 1);
++	if (wcd9378_detect_only)
++		dev_info(wcd9378->txdev, "detect: reset asserted\n");
++
++	/*
++	 * When this module is loaded again on a running bus the codec is still
++	 * attached. A short pulse could then go unseen by the controller, which
++	 * compares only the status before and after, and the core would not
++	 * initialise the freshly reset device. Hold the reset until the core
++	 * has seen the device leave.
++	 */
++	if (READ_ONCE(tx->status) != SDW_SLAVE_UNATTACHED) {
++		ret = read_poll_timeout(READ_ONCE, status,
++					status == SDW_SLAVE_UNATTACHED,
++					1000, 200000, true, tx->status);
++		if (ret)
++			dev_warn(wcd9378->txdev,
++				 "still attached after 200 ms in reset\n");
++		else
++			dev_info(wcd9378->txdev, "left the bus in reset\n");
++	}
++
+ 	usleep_range(20, 30);
+ 	gpiod_set_value(wcd9378->reset_gpio, 0);
++	if (wcd9378_detect_only)
++		dev_info(wcd9378->txdev, "detect: reset released\n");
+ 	usleep_range(20, 30);
+ }
+ 
+@@ -2084,6 +2112,10 @@ static int wcd9378_bind(struct device *dev)
+ 		goto err_remove_link;
+ 	}
+ 
++	/* The rest happens in wcd9378-sdw.c once the devices attach */
++	if (wcd9378_detect_only)
++		return 0;
++
+ 	ret = snd_soc_register_component(dev, &soc_codec_dev_wcd9378,
+ 					 wcd9378_dais, ARRAY_SIZE(wcd9378_dais));
+ 	if (ret) {
+diff --git a/sound/soc/codecs/wcd9378.h b/sound/soc/codecs/wcd9378.h
+index 34b905d..dea2801 100644
+--- a/sound/soc/codecs/wcd9378.h
++++ b/sound/soc/codecs/wcd9378.h
+@@ -20,6 +20,7 @@
+ #include <linux/regmap.h>
+ #include <linux/soundwire/sdw.h>
+ #include <linux/soundwire/sdw_type.h>
++#include <linux/workqueue.h>
+ #include <sound/soc.h>
+ 
+ /* SDCA function 0 (extension unit): device identity */
+@@ -311,6 +312,9 @@ struct wcd9378_sdw_priv {
+ 	struct wcd9378_priv *wcd9378;
+ 	struct irq_domain *slave_irq;
+ 	struct regmap *regmap;
++	/* detect_only */
++	struct delayed_work detect_work;
++	enum sdw_slave_status detect_status;
+ };
+ 
+ int wcd9378_sdw_hw_params(struct wcd9378_sdw_priv *wcd,
+@@ -318,6 +322,8 @@ int wcd9378_sdw_hw_params(struct wcd9378_sdw_priv *wcd,
+ 			  struct snd_pcm_hw_params *params,
+ 			  struct snd_soc_dai *dai);
+ 
++extern bool wcd9378_detect_only;
++
+ int wcd9378_tx_master_probe(struct device *dev, struct wcd9378_sdw_priv *wcd);
+ void wcd9378_tx_master_remove(struct device *dev);
+ 
