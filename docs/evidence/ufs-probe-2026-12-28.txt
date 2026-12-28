@@ -215,3 +215,14 @@ No sound has been played. Stage C (one quiet tone) needs the owner's approval.
 
 An incoming call was answered over VoLTE (ModemManager: incoming, active,
 accepted). Call audio does not work: no voice path to the codec or amplifiers.
+
+## Microphone codec registers; tone attempt (2026-12-28)
+
+WCD9378 step 1 passes on the released Image (CI run 52285904473): both SoundWire
+devices initialise and 4 of 4 reset defaults match, so register paging works
+without kernel patches. Nothing has been recorded yet.
+
+Speaker stage C has not played: reloading the sound card fails because the ADSP
+does not release the earlier shared memory mapping (CMD timeout for 0x0100100d,
+then error 1 on 0x0100100c). The amplifiers never left reset. After unplugging,
+the USB controller state stays "configured"; qcom-battmgr-usb/online changes.
