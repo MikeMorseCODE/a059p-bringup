@@ -10,6 +10,12 @@ name: A059P UFS probe payload
 
 on:
   workflow_dispatch:
+    inputs:
+      build:
+        description: "kernel source"
+        type: choice
+        options: [release, source]
+        default: release
 
 permissions:
   contents: read
@@ -29,6 +35,7 @@ jobs:
           path: toolkit
 
       - name: Check out Milos kernel
+        if: inputs.build == 'source'
         uses: actions/checkout@v4
         with:
           repository: milos-mainline/linux
@@ -37,6 +44,7 @@ jobs:
           fetch-depth: 1
 
       - name: Install build dependencies
+        if: inputs.build == 'source'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -45,15 +53,18 @@ jobs:
             dosfstools mtools gzip
 
       - name: Apply Nura base patch
+        if: inputs.build == 'source'
         run: |
           git -C kernel apply "$GITHUB_WORKSPACE/toolkit/probe/nura-frogger-milos-7.2.patch"
 
       - name: Apply UFS board override
+        if: inputs.build == 'source'
         run: |
           git -C kernel apply --check "$GITHUB_WORKSPACE/toolkit/0001-arm64-dts-qcom-milos-enable-ufs.patch"
           git -C kernel apply "$GITHUB_WORKSPACE/toolkit/0001-arm64-dts-qcom-milos-enable-ufs.patch"
 
       - name: Configure
+        if: inputs.build == 'source'
         run: |
           mkdir -p out
           cp toolkit/probe/config-milos.aarch64 out/.config
@@ -71,12 +82,27 @@ jobs:
           done
 
       - name: Build Image and DTB
+        if: inputs.build == 'source'
         run: |
           make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 -j"$(nproc)" \
             Image qcom/milos-nothing-asteroids.dtb
           test -s out/arch/arm64/boot/Image
           test -s out/arch/arm64/boot/dts/qcom/milos-nothing-asteroids.dtb
 
+      - name: Fetch reference kernel
+        if: inputs.build == 'release'
+        run: |
+          set -euo pipefail
+          curl -fsSL -o ref.img \
+            https://github.com/qu33rl1nk/pmos-nothing-phone-3a/releases/download/v0.1/pmos-3a-boot.img
+          mkdir -p /tmp/ref out/arch/arm64/boot
+          python3 - <<'PY'
+          import struct
+          b = open('ref.img','rb').read()
+          ksize = struct.unpack_from('<I', b, 8)[0]
+          open('out/arch/arm64/boot/Image','wb').write(b[4096:4096+ksize])
+          PY
+          test -s out/arch/arm64/boot/Image
       - name: Build probe initramfs
         run: |
           set -euo pipefail

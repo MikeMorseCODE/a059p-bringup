@@ -47,3 +47,15 @@ to fastboot. UFS is not involved in that path; the rootfs goes to tmpfs.
 
 Next: shrink or chunk the transfer, test a small squashfs first, and capture
 COM21 during the send.
+
+## Rootfs attempts (2026-12-28)
+
+- 3 MiB squashfs: transfers, then the phone reboots at switch_root. The USB
+  ACM gadget drops immediately after switch_root, before a shell appears.
+- 64 MiB squashfs: ACM write times out partway.
+- NCM and RNDIS gadget variants did not enumerate on the Pro and the phone
+  rebooted. ACM is the only gadget that binds.
+
+So the transfer size is not the only problem: switching root also tears down
+the only console. The next step is to keep the gadget alive across switch_root
+(or avoid switch_root and keep the shell in the initramfs).
