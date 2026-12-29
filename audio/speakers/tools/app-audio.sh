@@ -1,0 +1,73 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Sound from normal applications, as root after "stage.sh b2" (and best after stage e) of the same boot.
+#
+#   ./app-audio.sh on        PulseAudio gets one sink, the protected speaker stream, as its default
+#   ./app-audio.sh off       amplifiers closed again; the desktop has no sound
+#   ./app-audio.sh status
+#
+# While it is on, the amplifiers run whenever a stream is open and PulseAudio closes it after some seconds
+# without sound. Unchanged: ceiling, power governor and high-pass in q6apm-dai, and in the amplifier driver
+# the fault flags, 60 C, 5 V, and the end of the output without readings. Only the time limit is lifted.
+set -u
+P=/sys/module/snd_soc_a059p_tfa9873/parameters
+RULE=/run/udev/rules.d/89-a059p-audio.rules
+SWITCH='PRIMARY_MI2S_RX Audio Mixer MultiMedia1'
+SINK=a059p_speakers
+WHO=${A059P_USER:-user}
+
+die() { echo "STOP: $*" >&2; exit 1; }
+card() { awk '/Nothing-Phone-3a-Pro/ && $1 ~ /^[0-9]+$/ { print $1; f = 1; exit } END { exit !f }' /proc/asound/cards; }
+amps() { cat /sys/bus/i2c/drivers/a059p-tfa9873/*-003[45]/status; }
+as_user() { su "$WHO" -s /bin/sh -c "export XDG_RUNTIME_DIR=/run/user/$(id -u "$WHO"); $1"; }
+
+shut() {
+	echo N > "$P/allow_start"
+	echo 1500 > "$P/max_on_ms"
+}
+
+[ "$(id -u)" = 0 ] || die "root needed"
+case "${1:-}" in
+on|off) exec 9> /run/a059p-audio.lock; flock -n 9 || die "stage.sh or mic-rec.sh is running";;
+status) echo "gate $(cat $P/allow_start), limit $(cat $P/max_on_ms) ms"; amps | grep -E '^(state|fault|last_off|on_ms|max_temp_c|max_vddp_mv) '
+	cat /sys/bus/platform/drivers/q6apm-dai/*/spkprot; as_user 'pactl list short sinks; pactl list short sink-inputs'; exit;;
+*) sed -n '3,/^set/s/^#//p' "$0"; exit 1;;
+esac
+
+n=$(card) || die "no card: run stage.sh a, b and b2 first"
+if [ "$1" = off ]; then
+	shut
+	as_user "pactl unload-module module-alsa-sink" 2>/dev/null
+	amixer -q -c "$n" cset name="$SWITCH" 0
+	echo "off"
+	exit
+fi
+
+[ -e /run/a059p-speakers.b2-ok ] || die "stage b2 has not passed since the last boot"
+[ "$(amps | grep -cx 'fault 0')" = 2 ] || die "an amplifier has a fault or is missing: reboot"
+[ "$(amps | grep -cx 'state reset')" = 2 ] || die "an amplifier is already on"
+[ "$(awk '$1 == "adsp_gain_q13" { print $2 }' /sys/bus/platform/drivers/q6apm-dai/*/spkprot)" = 4095 ] || die "protection missing"
+
+# The servers must not open the card on their own: they would also try the capture device.
+mkdir -p "${RULE%/*}"
+echo 'SUBSYSTEM=="sound", KERNEL=="card*", ENV{PULSE_IGNORE}="1", ENV{ACP_IGNORE}="1"' > "$RULE"
+udevadm control --reload && udevadm trigger --action=change "/sys/class/sound/card$n" && udevadm settle --timeout=5
+
+# stage.sh stopped them. PulseAudio has the card in its queue from before the rule, so it starts afresh.
+p=$(pidof pulseaudio) && kill -TERM $p
+rm -f /run/a059p-speakers.frozen
+p=$(pidof pipewire wireplumber pulseaudio) && kill -CONT $p
+i=0
+while pidof pulseaudio >/dev/null; do i=$((i + 1)); [ $i -lt 25 ] || die "PulseAudio does not end"; sleep 0.2; done
+
+trap shut EXIT
+trap 'exit 1' HUP INT TERM
+amixer -q -c "$n" cset name="$SWITCH" 1 || die "no '$SWITCH' control"
+echo 0 > "$P/max_on_ms"
+echo Y > "$P/allow_start"
+as_user "pulseaudio --start --log-target=syslog 9>&-" || die "PulseAudio does not start"
+as_user "pactl load-module module-alsa-sink device=hw:$n,0 sink_name=$SINK rate=48000 format=s16le channels=2 \
+	mmap=0 tsched=0 fragments=4 fragment_size=3840 sink_properties=device.description=Speakers >/dev/null &&
+	pactl set-default-sink $SINK && pactl set-sink-volume $SINK 100%" || die "no sink, see the system log"
+trap - EXIT
+echo "on: applications play on the speakers"

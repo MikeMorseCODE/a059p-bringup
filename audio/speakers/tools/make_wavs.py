@@ -48,6 +48,20 @@ def melody():
     return left, right
 
 
+def app():
+    """As an application plays it: full level, two voices, both sides. The protection turns it down."""
+    out = []
+    eighth = 5 * RATE // sum(n for _, n, _, _ in MELODY)
+    for hz, n, _, _ in MELODY:
+        for i in range(n * eighth):
+            t = i / RATE
+            v = sum(a * math.sin(2 * math.pi * f * h * t) for f, g in ((hz, 1), (hz / 1.5, .6))
+                    for h, a in ((1, g), (2, .6 * g), (3, .45 * g), (4, .3 * g), (5, .2 * g)))
+            out.append(v * math.exp(-1.2 * t) * min(1, i / 480, (n * eighth - 1 - i) / 480))
+    top = max(map(abs, out))
+    return [round(v / top * 0.9 * 32767) for v in out]
+
+
 def main():
     out = pathlib.Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
@@ -62,6 +76,8 @@ def main():
     left, right = melody()
     assert max(map(abs, left + right)) <= 10 ** (MELODY_DBFS / 20) * 32768 and len(left) <= 5 * RATE
     write(out / 'melody.wav', left, right)
+    tune = app()
+    write(out / 'app-test.wav', tune, tune)
 
 
 main()

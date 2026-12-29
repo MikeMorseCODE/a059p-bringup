@@ -41,6 +41,8 @@ STUBS = {
 if [ "$(cat $R/%s)" = Y ]; then for a in 34 35; do
   sed -i 's/^polls .*/polls 12/' $R/%s; done; fi
 [ ! -e $R/aplay-fails ]''' % (GATE, MAXMS, GATE, AMP % '$a'),
+    'su': 'echo "su $*" >> $R/calls; [ ! -e $R/su-fails ]',
+    'udevadm': 'exit 0',
     'arecord': r'''echo "arecord $*" >> $R/calls
 [ ! -e $R/arecord-fails ] || exit 1
 [ ! -e $R/gate-opens ] || echo Y > $R/%s
@@ -84,7 +86,7 @@ class Phone:
         for n, body in STUBS.items():
             w(f'bin/{n}', f'#!/bin/sh\nR={self.r}\n{body}\n')
             (bin_ / n).chmod(0o755)
-        for f in ('speakers/tools/stage.sh', 'mic/tools/mic-rec.sh'):
+        for f in ('speakers/tools/stage.sh', 'speakers/tools/app-audio.sh', 'mic/tools/mic-rec.sh'):
             s = (AUDIO / f).read_text()
             s = re.sub(r'(?<![\w.$}])/(sys|proc|run|tmp|lib/firmware)/', rf'{self.r}/\1/', s)
             # functions, because the BusyBox shell prefers its own applets to the stubs in PATH
@@ -256,6 +258,25 @@ for name, f in (('if arecord fails', 'arecord-fails'), ('if the gate opens meanw
     case(f'mic-rec switches off and deletes the file {name}',
          lambda p: p.run('mic-rec.sh', '1', '1') != 0 and 'peak' not in p.out and
          p.calls()[-1].endswith(LAST) and not list((p.r / 'tmp').iterdir()), flag(f))
+
+
+def both(p):
+    return p.gate(), (p.r / MAXMS).read_text().strip()
+
+
+case('app-audio opens the gate without a time limit and makes the sink the default', lambda p:
+     p.run('app-audio.sh', 'on') == 0 and both(p) == ('Y', '0') and 'set-default-sink' in '\n'.join(p.calls()))
+case('app-audio off closes the gate', lambda p: p.run('app-audio.sh', 'on') == 0 and
+     p.run('app-audio.sh', 'off') == 0 and both(p) == ('N', '1500'))
+case('app-audio closes the gate if PulseAudio fails', lambda p: p.run('app-audio.sh', 'on') != 0 and
+     both(p) == ('N', '1500'), flag('su-fails'))
+for name, prep in {
+    'stage b2 has not passed': lambda p: (p.r / 'run/a059p-speakers.b2-ok').unlink(),
+    'an amplifier has a fault': lambda p: p.amp('35', fault=1),
+    'the protection is missing': lambda p: p.write('sys/bus/platform/drivers/q6apm-dai/x/spkprot', ''),
+}.items():
+    case('app-audio refuses if ' + name, lambda p: p.run('app-audio.sh', 'on') != 0 and
+         both(p) == ('N', '1500') and not p.calls('su'), prep)
 
 
 def excluded(p):
