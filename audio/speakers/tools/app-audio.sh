@@ -54,11 +54,14 @@ echo 'SUBSYSTEM=="sound", KERNEL=="card*", ENV{PULSE_IGNORE}="1", ENV{ACP_IGNORE
 udevadm control --reload && udevadm trigger --action=change "/sys/class/sound/card$n" && udevadm settle --timeout=5
 
 # stage.sh stopped them. PulseAudio has the card in its queue from before the rule, so it starts afresh.
-p=$(pidof pulseaudio) && kill -TERM $p
+old=$(pidof pulseaudio) && kill -TERM $old
 rm -f /run/a059p-speakers.frozen
 p=$(pidof pipewire wireplumber pulseaudio) && kill -CONT $p
+# Only the old one has to go: a client of the desktop may start the next one at once.
 i=0
-while pidof pulseaudio >/dev/null; do i=$((i + 1)); [ $i -lt 25 ] || die "PulseAudio does not end"; sleep 0.2; done
+for p in $old; do
+	while [ -d "/proc/$p" ]; do i=$((i + 1)); [ $i -lt 25 ] || die "PulseAudio does not end"; sleep 0.2; done
+done
 
 trap shut EXIT
 trap 'exit 1' HUP INT TERM
