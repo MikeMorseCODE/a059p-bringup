@@ -28,9 +28,12 @@ The memory node has 13 base/size pairs; the two contiguous high pairs print as o
 - Physical: `0x0-0x100000000` (2 GiB low) + `0x880000000-0xb00000000` (10 GiB high) = 12 GiB.
 - Reserved inside those spans: 629,227,520 bytes = 600.08 MiB.
 - Free: 12,255,674,368 bytes = 11.41 GiB.
-- `MemTotal` on stock: 58,505,560 kB.
+- A previous transcription listed stock `MemTotal` as 58,505,560 kB. That
+  number is impossible on a 12 GiB device and is withdrawn pending recapture
+  from the original `/proc/meminfo` output. Do not derive `MemTotal` by
+  subtracting the reserved ranges from physical RAM.
 
-`ro.boot.ddr_size=12288` (MiB) is the authoritative SKU value.
+`ro.boot.ddr_size=12288` (MiB) is the captured SKU property.
 
 ## Difference from the candidate map in `codex-audit-20261004`
 

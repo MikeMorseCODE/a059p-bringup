@@ -1,8 +1,9 @@
 # UFS bring-up notes
 
-Status: **nodes exist in `milos-7.3.y`; the board override is the missing piece.**
-The old `0001-...enable-ufs.patch` only added four supplies and omitted the
-downstream rails and current limits. It has been rewritten.
+Status: **UFS controller, PHY, six LUNs and GPT have been enumerated in a
+RAM-only hardware test.** This is a successful probe result, not proof of
+encrypted userdata support, sustained I/O reliability, suspend/resume, or a
+persistent root filesystem.
 
 ## Hardware description from the stock DT
 
@@ -49,10 +50,17 @@ omitted it; do not copy that omission.
 `super` is `/dev/sda6`, not `/dev/sda11` (that is `metadata`). The rootfs plan and
 `deviceinfo_super_partitions` must use `sda6`.
 
-## Patch
+## Board override and hardware probe
 
 `0001-arm64-dts-qcom-milos-enable-ufs.patch` adds the HC and PHY regulators,
-current limits and `status = "okay"` to `milos-nothing-asteroids.dts`.
+current limits, reset GPIO and enabled status to `milos-nothing-asteroids.dts`.
+
+A RAM-only hardware probe has enumerated the controller, PHY, all six LUNs and
+GPT partitions without a deferred-probe failure. The diagnostic path checks
+that all six UFS disks and their partitions are read-only before proceeding.
+This supersedes earlier planning notes that described the board override and
+hardware probe as still outstanding. It does not establish encrypted
+`userdata`, sustained I/O, suspend/resume, or persistent rootfs support.
 
 ## Remaining blockers
 
@@ -67,8 +75,8 @@ current limits and `status = "okay"` to `milos-nothing-asteroids.dts`.
    link-up is proven; start unrestricted.
 4. **Rootfs location.** Do not repartition. Simplest is a rootfs label on
    `userdata` or inside `super` via `make-dynpart-mappings`.
-5. **LUN count.** Mainline will enumerate six SCSI LUNs, as stock does. The rootfs
-   label lookup must not assume `sda`.
+5. **Power management and recovery.** Validate runtime PM, suspend/resume,
+   reset recovery and repeated cold/warm boots before relying on UFS.
 
 ## Host compile check
 
@@ -83,8 +91,9 @@ are correct: `vcc-max-microamp = 800000`, `vccq2-max-microamp = 750000`,
 `PHY_QCOM_QMP_UFS` defaults on with `PHY_QCOM_QMP`. No config fragment is needed
 for the node to bind.
 
-Compile-time success is not link-up. The next test is a temporary boot with the
-firmware FDT and `pmos.debug-shell`, then `dmesg | grep -i ufs`.
+Compile-time success is not link-up. Initial link-up and six-LUN enumeration
+have been demonstrated in the RAM-only hardware probe; repeatability, sustained
+I/O, power-management transitions and ICE/key-manager support remain to be tested.
 
 ## Pro-specific facts
 
