@@ -38,11 +38,12 @@ typedef uint64_t u64;
 /*
  * Tripwires for whoever edits the limits. The speakers have no published rating; known are the coils,
  * 5.9 and 6.0 ohm (R25C, written into the amplifiers at the factory), and that the stock settings drive
- * them with the boost converter on, which stays off here. -12 dBFS peak, -18 dBFS RMS and -6 dB in the
- * ADSP are 1.9 V peak and 0.15 W at worst, the most there is without measuring the coil temperature.
+ * them with the boost converter on, which stays off here. -9 dBFS peak, -18 dBFS RMS and -6 dB in the
+ * ADSP are 2.7 V peak and 0.15 W sustained at worst, the most there is without measuring the coil
+ * temperature.
  */
-_Static_assert(SPKPROT_PEAK < (1LL << SPKPROT_FS_BITS) / 15 * 4, "peak ceiling above -12 dBFS");
-_Static_assert(SPKPROT_PEAK_CDB <= -1200 && SPKPROT_RMS_CDB <= -1800, "ceiling too high");
+_Static_assert(SPKPROT_PEAK < (1LL << SPKPROT_FS_BITS) / 1000 * 355, "peak ceiling above -9 dBFS");
+_Static_assert(SPKPROT_PEAK_CDB <= -900 && SPKPROT_RMS_CDB <= -1800, "ceiling too high");
 _Static_assert(SPKPROT_ADSP_GAIN > 0 && SPKPROT_ADSP_GAIN <= 0x1000, "ADSP gain above -6 dB");
 /* (peak << gain bits) must fit into 63 bits */
 _Static_assert(SPKPROT_PEAK < (1LL << (62 - SPKPROT_GAIN_BITS + 1)), "limiter overflow");

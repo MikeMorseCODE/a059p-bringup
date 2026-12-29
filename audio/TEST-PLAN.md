@@ -16,7 +16,8 @@ passed with readings. The limits then went up by 12 dB at the amplifier, to the 
 and D became 6 dB softer, so that they play as before. Stage E is a 5 s melody inside the new limits (worst case about 15 mW
 sustained into 4 ohm). **E and then Firefox through `app-audio.sh` played cleanly on both sides, too quietly.** The
 limits therefore went up by another 12 dB (worst case 0.15 W into the 5.9 ohm that the factory measured); C, D and E play as
-before, only application sound gets louder. B3 has never run. The stages go in order, each one
+before, only application sound gets louder. That was clean too, and the peak limit alone then went up by 3 dB more
+(2.7 V peak, the sustained limit unchanged). B3 has never run. The stages go in order, each one
 only after the one before passed.
 **Stage C makes sound and needs the owner's explicit approval for that one tone, given after
 stage B2 passed. A general "go on" is not enough.**

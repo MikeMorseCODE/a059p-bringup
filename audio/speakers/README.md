@@ -20,11 +20,11 @@ application -> ALSA buffer -> spkprot -> shadow buffer -> ADSP: fixed -6 dB -> I
 
 | Limit | Value | Where |
 |---|---|---|
-| Peak | −12.1 dBFS, hard clip after a limiter | `dsp/spkprot.h` |
+| Peak | −9.1 dBFS, hard clip after a limiter | `dsp/spkprot.h` |
 | Sustained level per coil | −18 dBFS RMS, 3 s heating, 6 s cooling, survives reopening | `dsp/spkprot.h` |
 | High-pass | 300 Hz, 24 dB/octave | `dsp/spkprot.h` |
 | Fixed attenuation | −6 dB, acknowledged by the ADSP before a stream starts | `q6apm-dai` |
-| At the amplifier | −18 dBFS peak, −24 dBFS RMS: 1.9 V peak, 0.15 W at worst; as far as `spkprot.h` allows | sum of the above |
+| At the amplifier | −15 dBFS peak, −24 dBFS RMS: 2.7 V peak, 0.15 W sustained at worst; as far as `spkprot.h` allows | sum of the above |
 | Boost converter | never enabled, so the output cannot exceed the battery voltage | amplifier driver |
 | Time | 1.5 s per stream by default (`max_on_ms`) | amplifier driver |
 

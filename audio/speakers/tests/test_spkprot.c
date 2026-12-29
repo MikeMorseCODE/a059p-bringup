@@ -13,7 +13,7 @@
 
 #define RATE	48000
 #define FS	((double)(1LL << SPKPROT_FS_BITS))
-#define PEAK_DB	(-12.1)		/* on purpose not taken from the header */
+#define PEAK_DB	(-9.1)		/* on purpose not taken from the header */
 #define RMS_DB	(-18.0)
 #define HP_HZ	300.0
 
@@ -217,7 +217,7 @@ static void test_limiter(void)
 	/* release: back to unity within a second of quiet, monotonic */
 	s64 before = p.limiter;
 
-	CHECK(before < SPKPROT_UNITY / 3, "gain reduction missing");
+	CHECK(before < SPKPROT_UNITY / 2, "gain reduction missing");
 	for (int i = 0; i < 2 * RATE; i++) {
 		in[0] = in[1] = 0;
 		spkprot_process_s24(&p, out, in, 1);
