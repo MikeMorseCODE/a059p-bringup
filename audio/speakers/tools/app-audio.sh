@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Sound from normal applications, as root after "stage.sh b2" (and best after stage e) of the same boot.
 #
-#   ./app-audio.sh on        PulseAudio gets the protected speaker stream and the microphones as its defaults
+#   ./app-audio.sh on [60]   PulseAudio gets the protected speaker stream and the microphones as its defaults; volume in %
 #   ./app-audio.sh off       amplifiers closed again; the desktop has no sound and no microphone
 #   ./app-audio.sh status
 #
@@ -15,6 +15,7 @@ RULE=/run/udev/rules.d/89-a059p-audio.rules
 SWITCH='PRIMARY_MI2S_RX Audio Mixer MultiMedia1'
 SINK=a059p_speakers
 SOURCE=a059p_mic
+PA=/etc/pulse/default.pa.d/a059p-audio.pa
 WHO=${A059P_USER:-user}
 
 die() { echo "STOP: $*" >&2; exit 1; }
@@ -55,9 +56,13 @@ status) echo "gate $(cat $P/allow_start), limit $(cat $P/max_on_ms) ms"; amps | 
 *) sed -n '3,/^set/s/^#//p' "$0"; exit 1;;
 esac
 
+vol=${2:-60}
+case "$vol" in *[!0-9]*) die "volume: a number from 0 to 100";; esac
+[ "$vol" -le 100 ] || die "volume: at most 100"
 n=$(card) || die "no card: run stage.sh a, b and b2 first"
 if [ "$1" = off ]; then
 	shut
+	rm -f "$PA"
 	as_user "pactl unload-module module-alsa-sink; pactl unload-module module-alsa-source" 2>/dev/null
 	mic 0
 	amixer -q -c "$n" cset name="$SWITCH" 0
@@ -75,6 +80,23 @@ mkdir -p "${RULE%/*}"
 echo 'SUBSYSTEM=="sound", KERNEL=="card*", ENV{PULSE_IGNORE}="1", ENV{ACP_IGNORE}="1"' > "$RULE"
 udevadm control --reload && udevadm trigger --action=change "/sys/class/sound/card$n" && udevadm settle --timeout=5
 
+trap shut EXIT
+trap 'exit 1' HUP INT TERM
+amixer -q -c "$n" cset name="$SWITCH" 1 || die "no '$SWITCH' control"
+mic 1 || echo "a microphone control is missing" >&2
+echo 0 > "$P/max_on_ms"
+echo Y > "$P/allow_start"
+pcm=$(echo /proc/asound/card"$n"/pcm*c); pcm=${pcm##*/pcm}
+# Read at every start of PulseAudio, so that both come back if it ends.
+cat > "$PA" <<EOF || die "cannot write $PA"
+.nofail
+load-module module-alsa-sink device=hw:$n,0 sink_name=$SINK rate=48000 format=s16le channels=2 mmap=0 tsched=0 fragments=4 fragment_size=3840 sink_properties=device.description=Speakers
+load-module module-alsa-source device=hw:$n,${pcm%c} source_name=$SOURCE rate=48000 format=s16le channels=2 mmap=0 tsched=0 source_properties=device.description=Microphones
+set-default-sink $SINK
+set-default-source $SOURCE
+EOF
+chmod 644 "$PA"
+
 # stage.sh stopped them. PulseAudio has the card in its queue from before the rule, so it starts afresh.
 old=$(pidof pulseaudio) && kill -TERM $old
 rm -f /run/a059p-speakers.frozen
@@ -84,19 +106,12 @@ i=0
 for p in $old; do
 	while [ -d "/proc/$p" ]; do i=$((i + 1)); [ $i -lt 25 ] || die "PulseAudio does not end"; sleep 0.2; done
 done
-
-trap shut EXIT
-trap 'exit 1' HUP INT TERM
-amixer -q -c "$n" cset name="$SWITCH" 1 || die "no '$SWITCH' control"
-echo 0 > "$P/max_on_ms"
-echo Y > "$P/allow_start"
 as_user "pulseaudio --start --log-target=syslog 9>&-" || die "PulseAudio does not start"
-as_user "pactl load-module module-alsa-sink device=hw:$n,0 sink_name=$SINK rate=48000 format=s16le channels=2 \
-	mmap=0 tsched=0 fragments=4 fragment_size=3840 sink_properties=device.description=Speakers >/dev/null &&
-	pactl set-default-sink $SINK && pactl set-sink-volume $SINK 60%" || die "no sink, see the system log"
+i=0
+until as_user "pactl list short sinks" | grep -q "$SINK"; do
+	i=$((i + 1)); [ $i -lt 10 ] || die "no sink, see the system log"; sleep 0.5
+done
+as_user "pactl set-sink-volume $SINK $vol%" || die "no volume control"
 trap - EXIT
-pcm=$(echo /proc/asound/card"$n"/pcm*c); pcm=${pcm##*/pcm}
-mic 1 && as_user "pactl load-module module-alsa-source device=hw:$n,${pcm%c} source_name=$SOURCE rate=48000 \
-	format=s16le channels=2 mmap=0 tsched=0 source_properties=device.description=Microphones >/dev/null &&
-	pactl set-default-source $SOURCE" || echo "no microphone, see the system log" >&2
-echo "on: applications play on the speakers, volume 60 %"
+as_user "pactl list short sources" | grep -q "$SOURCE" || echo "no microphone, see the system log" >&2
+echo "on: applications play on the speakers, volume $vol %"

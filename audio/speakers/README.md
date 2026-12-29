@@ -34,6 +34,14 @@ from the Phone (1). Known are the coils, 5.9 ohm (0x34) and 6.0 ohm (0x35), whic
 amplifiers (register 0xf5, R25C), and that the stock settings (`tfa98xx.cnt`) switch the boost converter on
 for both. The estimate assumes 15 V at full scale. The coil temperature is not measured.
 
+## Sound at every start
+
+The system of a RAM boot lives in memory, so nothing on the phone can stay. `audio/tools/start-phone.py` does all of
+it from the PC in one go (113 s): `fastboot boot`, `rootfs.sqfs`, this bundle to `/opt/a059p-audio`, `sound-on.sh`.
+That script runs the silent stages A, B and B2 and then `app-audio.sh on`; if a stage fails, the sound stays off.
+`app-audio.sh` writes the speakers and microphones into `/etc/pulse/default.pa.d`, so they survive a restart of PulseAudio.
+A system installed to storage could run `sound-on.sh` from OpenRC; nothing here installs one.
+
 ## Why an application cannot get around it
 
 - `q6apm-dai` copies every period through `spkprot` before it tells the ADSP about it. This is also so for

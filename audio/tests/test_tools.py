@@ -20,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 AUDIO = pathlib.Path(__file__).resolve().parent.parent
 GATE = 'sys/module/snd_soc_a059p_tfa9873/parameters/allow_start'
 MAXMS = 'sys/module/snd_soc_a059p_tfa9873/parameters/max_on_ms'
+PA = 'etc/pulse/default.pa.d/a059p-audio.pa'
 AMP = 'sys/bus/i2c/drivers/a059p-tfa9873/9-00%s/status'
 PLAY = 'proc/asound/card1/pcm0p/sub0/status'
 APPLETS = 'awk od sed grep timeout mktemp cut head tail tr wc cat rm cp ls sleep tee touch mkdir'.split()
@@ -41,7 +42,7 @@ STUBS = {
 if [ "$(cat $R/%s)" = Y ]; then for a in 34 35; do
   sed -i 's/^polls .*/polls 12/' $R/%s; done; fi
 [ ! -e $R/aplay-fails ]''' % (GATE, MAXMS, GATE, AMP % '$a'),
-    'su': 'echo "su $*" >> $R/calls; [ ! -e $R/su-fails ]',
+    'su': 'echo "su $*" >> $R/calls; [ ! -e $R/su-fails ] || exit 1; [ -e $R/no-sink ] || echo "1 a059p_speakers a059p_mic"',
     'udevadm': 'exit 0',
     'arecord': r'''echo "arecord $*" >> $R/calls
 [ ! -e $R/arecord-fails ] || exit 1
@@ -78,6 +79,7 @@ class Phone:
         w('proc/asound/card1/pcm2c/sub0/status', 'closed\n')
         w('run/a059p-speakers.b2-ok', '')
         (self.r / 'tmp').mkdir()
+        (self.r / 'etc/pulse/default.pa.d').mkdir(parents=True)
         bin_ = self.r / 'bin'
         bin_.mkdir()
         if shell == 'busybox':
@@ -88,7 +90,7 @@ class Phone:
             (bin_ / n).chmod(0o755)
         for f in ('speakers/tools/stage.sh', 'speakers/tools/app-audio.sh', 'mic/tools/mic-rec.sh'):
             s = (AUDIO / f).read_text()
-            s = re.sub(r'(?<![\w.$}])/(sys|proc|run|tmp|lib/firmware)/', rf'{self.r}/\1/', s)
+            s = re.sub(r'(?<![\w.$}])/(sys|proc|run|tmp|lib/firmware|etc/pulse)/', rf'{self.r}/\1/', s)
             # functions, because the BusyBox shell prefers its own applets to the stubs in PATH
             fn = ''.join(f'{n}() {{ {self.r}/bin/{n} "$@"; }}\n' for n in STUBS)
             w('art/' + pathlib.Path(f).name, s.replace('\n', '\n' + fn, 1))
@@ -264,15 +266,24 @@ def both(p):
     return p.gate(), (p.r / MAXMS).read_text().strip()
 
 
+def pa(p):
+    return (p.r / PA).read_text()
+
+
 case('app-audio opens the gate without a time limit and makes the sink the default', lambda p:
-     p.run('app-audio.sh', 'on') == 0 and both(p) == ('Y', '0') and 'set-default-sink' in '\n'.join(p.calls()))
+     p.run('app-audio.sh', 'on') == 0 and both(p) == ('Y', '0') and 'set-default-sink a059p_speakers' in pa(p) and
+     any('set-sink-volume a059p_speakers 60%' in x for x in p.calls('su')))
+case('app-audio takes a volume up to 100', lambda p: p.run('app-audio.sh', 'on', '101') != 0 and not p.calls() and
+     p.run('app-audio.sh', 'on', '100') == 0 and any('a059p_speakers 100%' in x for x in p.calls('su')))
 case('app-audio gives applications the two microphones of the phone', lambda p:
-     p.run('app-audio.sh', 'on') == 0 and 'device=hw:1,2 source_name=a059p_mic' in '\n'.join(p.calls()) and
+     p.run('app-audio.sh', 'on') == 0 and 'device=hw:1,2 source_name=a059p_mic' in pa(p) and
      any('CH1_AMIC1' in x for x in p.calls('amixer')) and any('CH2_AMIC3' in x for x in p.calls('amixer')))
 case('app-audio off closes the gate', lambda p: p.run('app-audio.sh', 'on') == 0 and
-     p.run('app-audio.sh', 'off') == 0 and both(p) == ('N', '1500'))
+     p.run('app-audio.sh', 'off') == 0 and both(p) == ('N', '1500') and not (p.r / PA).exists())
 case('app-audio closes the gate if PulseAudio fails', lambda p: p.run('app-audio.sh', 'on') != 0 and
      both(p) == ('N', '1500'), flag('su-fails'))
+case('app-audio closes the gate if the sink does not appear', lambda p: p.run('app-audio.sh', 'on') != 0 and
+     both(p) == ('N', '1500'), flag('no-sink'))
 for name, prep in {
     'stage b2 has not passed': lambda p: (p.r / 'run/a059p-speakers.b2-ok').unlink(),
     'an amplifier has a fault': lambda p: p.amp('35', fault=1),
