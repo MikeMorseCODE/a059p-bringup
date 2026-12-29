@@ -17,7 +17,8 @@ and D became 6 dB softer, so that they play as before. Stage E is a 5 s melody i
 sustained into 4 ohm). **E and then Firefox through `app-audio.sh` played cleanly on both sides, too quietly.** The
 limits therefore went up by another 12 dB (worst case 0.15 W into the 5.9 ohm that the factory measured); C, D and E play as
 before, only application sound gets louder. That was clean too, and the peak limit alone then went up by 3 dB more
-(2.7 V peak, the sustained limit unchanged). B3 has never run. The stages go in order, each one
+(2.7 V peak, the sustained limit unchanged). **B3 passed**: AMIC1 and AMIC3 are the microphones of the
+phone, see `mic/README.md`. The stages go in order, each one
 only after the one before passed.
 **Stage C makes sound and needs the owner's explicit approval for that one tone, given after
 stage B2 passed. A general "go on" is not enough.**
@@ -98,7 +99,7 @@ because it uses the first data lane. Then the other pairs:
 for p in "1 2" "2 2" "2 3" "3 1" "3 4"; do sudo ./mic-rec.sh $p; done
 ```
 
-- Pass: at least one pair whose level follows the voice.
+- Pass: at least one pair whose level follows the voice. On a Pro these are 1 1, 3 1 and 2 3.
 - Peak 0: no data on the bus, or the wrong `SWR_MIC` input. Do not raise the gain.
 - A few counts of steady noise: the ADC works, but probably no microphone sits on that AMIC.
 - `sequencer not in PS0` in the kernel log: the codec refused to power that ADC. Save the log.

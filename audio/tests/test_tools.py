@@ -47,7 +47,7 @@ if [ "$(cat $R/%s)" = Y ]; then for a in 34 35; do
 [ ! -e $R/arecord-fails ] || exit 1
 [ ! -e $R/gate-opens ] || echo Y > $R/%s
 for f; do :; done
-python3 -c 'import sys,struct; sys.stdout.buffer.write(bytes(44) + struct.pack("<2h", 300, -300) * 120000)' > "$f"
+python3 -c 'import sys,struct; sys.stdout.buffer.write(bytes(44) + struct.pack("<4h", 300, 7, -300, 7) * 120000)' > "$f"
 ''' % GATE,
 }
 
@@ -239,7 +239,7 @@ case('mic-rec records, prints the level, switches off, deletes the file',
      not list((p.r / 'tmp').iterdir()))
 case('mic-rec keeps the file if asked',
      lambda p: p.run('mic-rec.sh', '2', '3', str(p.r / 'keep.wav')) == 0 and
-     (p.r / 'keep.wav').stat().st_size == 480044 and any('SWR_MIC4' in x for x in p.calls('amixer')))
+     (p.r / 'keep.wav').stat().st_size == 960044 and any('SWR_MIC4' in x for x in p.calls('amixer')))
 for name, prep in {
     'the gate is open': lambda p: p.write(GATE, 'Y\n'),
     'the amplifier driver is not loaded': lambda p: (p.r / GATE).unlink(),
@@ -266,6 +266,9 @@ def both(p):
 
 case('app-audio opens the gate without a time limit and makes the sink the default', lambda p:
      p.run('app-audio.sh', 'on') == 0 and both(p) == ('Y', '0') and 'set-default-sink' in '\n'.join(p.calls()))
+case('app-audio gives applications the two microphones of the phone', lambda p:
+     p.run('app-audio.sh', 'on') == 0 and 'device=hw:1,2 source_name=a059p_mic' in '\n'.join(p.calls()) and
+     any('CH1_AMIC1' in x for x in p.calls('amixer')) and any('CH2_AMIC3' in x for x in p.calls('amixer')))
 case('app-audio off closes the gate', lambda p: p.run('app-audio.sh', 'on') == 0 and
      p.run('app-audio.sh', 'off') == 0 and both(p) == ('N', '1500'))
 case('app-audio closes the gate if PulseAudio fails', lambda p: p.run('app-audio.sh', 'on') != 0 and

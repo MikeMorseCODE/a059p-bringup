@@ -49,13 +49,20 @@ What port 4 is wired to is unknown. Only a recording proves the map.
 
 A bug in `detect_only`, fixed since. It waited for the TX device inside the driver's probe, which runs before `qcom_swrm_probe()` starts the bus. Normal mode waits when the card binds, and the card needs the DAI of `swr2`, which is registered after that bus has started. Keep `<&swr2 0>` in the capture link for this reason.
 
+## Seen on a Pro (stage B3)
+
+- **AMIC1** (ADC1 or ADC3) and **AMIC3** (ADC2) are live, the pair of the stock `speaker-mic`. AMIC2 (the headset in the stock
+  file) gives only noise, AMIC4 almost only noise. A 1 kHz tone is five times stronger in AMIC1 from the right amplifier
+  (0x35) than from the left, and nearly three times stronger in AMIC3 from the left one (0x34).
+- `q6apm-dai` captures two channels or more, so both decimators run.
+- Playback and capture run together, through PulseAudio as well (`app-audio.sh`: left AMIC1, right AMIC3). No voice test yet.
+
 ## Guesses
 
-- **Which AMICs are fitted.** The stock routing table is Qualcomm's reference one.
 - Compatible `sdw20217011000` with `reg` 3 and 4: from the binding, not read from this phone.
 - `TX SWR_INPUT` 0, 4 and 8 for ADC1, 2 and 3: derived from the stock channel order.
 
 ## Not done
 
-- **No UCM profile.** It needs to know which AMIC is which microphone (stage B3).
+- **No UCM profile.** `app-audio.sh` sets the controls instead.
 - No Fairphone 6 microphone files were adapted. The milos-mainline kernel and UCM branches checked have speakers only.

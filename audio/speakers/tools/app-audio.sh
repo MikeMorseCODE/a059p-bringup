@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Sound from normal applications, as root after "stage.sh b2" (and best after stage e) of the same boot.
 #
-#   ./app-audio.sh on        PulseAudio gets one sink, the protected speaker stream, as its default
-#   ./app-audio.sh off       amplifiers closed again; the desktop has no sound
+#   ./app-audio.sh on        PulseAudio gets the protected speaker stream and the microphones as its defaults
+#   ./app-audio.sh off       amplifiers closed again; the desktop has no sound and no microphone
 #   ./app-audio.sh status
 #
 # While it is on, the amplifiers run whenever a stream is open and PulseAudio closes it after some seconds
@@ -14,6 +14,7 @@ P=/sys/module/snd_soc_a059p_tfa9873/parameters
 RULE=/run/udev/rules.d/89-a059p-audio.rules
 SWITCH='PRIMARY_MI2S_RX Audio Mixer MultiMedia1'
 SINK=a059p_speakers
+SOURCE=a059p_mic
 WHO=${A059P_USER:-user}
 
 die() { echo "STOP: $*" >&2; exit 1; }
@@ -26,18 +27,39 @@ shut() {
 	echo 1500 > "$P/max_on_ms"
 }
 
+# Left AMIC1 through ADC1, right AMIC3 through ADC2, the pair of the stock "speaker-mic". The codec powers
+# them only while a program records.
+mic() { # 1 or 0
+	set -- "$1" "amixer -q -c $n cset"
+	if [ "$1" = 1 ]; then
+		$2 name='ADC1 MUX' CH1_AMIC1 && $2 name='ADC2 MUX' CH2_AMIC3 || return
+		for i in 0 1; do
+			$2 name="TX$i MODE" ADC_NORMAL && $2 name="ADC$((i + 1)) Volume" 12 &&
+			$2 name="TX DEC$i MUX" SWR_MIC && $2 name="TX SMIC MUX$i" SWR_MIC$((i * 4)) &&
+			$2 name="TX_DEC$i Volume" 84 || return
+		done
+	fi
+	r=0
+	for i in 0 1; do
+		$2 name="TX$i SEQUENCER Switch" "$1" && $2 name="ADC$((i + 1)) Switch" "$1" &&
+		$2 name="TX_AIF1_CAP Mixer DEC$i" "$1" || r=1
+	done
+	$2 name='MultiMedia3 Mixer TX_CODEC_DMA_TX_3' "$1" && return $r
+}
+
 [ "$(id -u)" = 0 ] || die "root needed"
 case "${1:-}" in
 on|off) exec 9> /run/a059p-audio.lock; flock -n 9 || die "stage.sh or mic-rec.sh is running";;
 status) echo "gate $(cat $P/allow_start), limit $(cat $P/max_on_ms) ms"; amps | grep -E '^(state|fault|last_off|on_ms|max_temp_c|max_vddp_mv) '
-	cat /sys/bus/platform/drivers/q6apm-dai/*/spkprot; as_user 'pactl list short sinks; pactl list short sink-inputs'; exit;;
+	cat /sys/bus/platform/drivers/q6apm-dai/*/spkprot; as_user 'pactl list short sinks; pactl list short sink-inputs; pactl list short sources'; exit;;
 *) sed -n '3,/^set/s/^#//p' "$0"; exit 1;;
 esac
 
 n=$(card) || die "no card: run stage.sh a, b and b2 first"
 if [ "$1" = off ]; then
 	shut
-	as_user "pactl unload-module module-alsa-sink" 2>/dev/null
+	as_user "pactl unload-module module-alsa-sink; pactl unload-module module-alsa-source" 2>/dev/null
+	mic 0
 	amixer -q -c "$n" cset name="$SWITCH" 0
 	echo "off"
 	exit
@@ -73,4 +95,8 @@ as_user "pactl load-module module-alsa-sink device=hw:$n,0 sink_name=$SINK rate=
 	mmap=0 tsched=0 fragments=4 fragment_size=3840 sink_properties=device.description=Speakers >/dev/null &&
 	pactl set-default-sink $SINK && pactl set-sink-volume $SINK 60%" || die "no sink, see the system log"
 trap - EXIT
+pcm=$(echo /proc/asound/card"$n"/pcm*c); pcm=${pcm##*/pcm}
+mic 1 && as_user "pactl load-module module-alsa-source device=hw:$n,${pcm%c} source_name=$SOURCE rate=48000 \
+	format=s16le channels=2 mmap=0 tsched=0 source_properties=device.description=Microphones >/dev/null &&
+	pactl set-default-source $SOURCE" || echo "no microphone, see the system log" >&2
 echo "on: applications play on the speakers, volume 60 %"

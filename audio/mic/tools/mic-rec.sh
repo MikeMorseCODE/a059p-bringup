@@ -52,6 +52,7 @@ c() { amixer -q -c "$card" cset "name=$1" "$2"; }
 off() {
 	c "MultiMedia3 Mixer TX_CODEC_DMA_TX_3" 0 || :
 	c "TX_AIF1_CAP Mixer DEC0" 0 || :
+	c "TX_AIF1_CAP Mixer DEC1" 0 || :
 	c "ADC$adc Switch" 0 || :
 	c "TX$n SEQUENCER Switch" 0 || :
 	rm -rf "$dir"
@@ -64,15 +65,19 @@ c "TX$n MODE" ADC_NORMAL
 c "ADC$adc Volume" 12
 c "TX$n SEQUENCER Switch" 1
 c "ADC$adc Switch" 1
-c "TX DEC0 MUX" SWR_MIC
-c "TX SMIC MUX0" "SWR_MIC$swr"
-c "TX_DEC0 Volume" 84
-c "TX_AIF1_CAP Mixer DEC0" 1
+# q6apm-dai captures two channels or more: the same microphone goes through both decimators
+for d in 0 1; do
+	c "TX DEC$d MUX" SWR_MIC
+	c "TX SMIC MUX$d" "SWR_MIC$swr"
+	c "TX_DEC$d Volume" 84
+	c "TX_AIF1_CAP Mixer DEC$d" 1
+done
 c "MultiMedia3 Mixer TX_CODEC_DMA_TX_3" 1
-timeout 10 arecord -q -D "hw:$card,$pcm" -f S16_LE -r 48000 -c 1 -d 5 "$dir/rec.wav"
+# BusyBox timeout leaves a helper behind for a second, which must not keep the lock
+timeout 10 arecord -q -D "hw:$card,$pcm" -f S16_LE -r 48000 -c 2 -d 5 "$dir/rec.wav" 9>&-
 quiet || die "an amplifier or the gate changed while recording"
-# Peak and mean level, first second skipped (mute and high-pass settling).
-od -An -v -td2 -w2 -j $((44 + 96000)) "$dir/rec.wav" | awk '
+# Peak and mean level of the left channel, first second skipped (mute and high-pass settling).
+od -An -v -td2 -w4 -j $((44 + 192000)) "$dir/rec.wav" | awk '
 	# sqrt() is optional in BusyBox
 	function root(x,  r, i) { if (x <= 0) return 0; r = x; for (i = 0; i < 60; i++) r = (r + x / r) / 2; return r }
 	{ v = $1; s += v; q += v * v; if (v < 0) v = -v; if (v > p) p = v; n++ }

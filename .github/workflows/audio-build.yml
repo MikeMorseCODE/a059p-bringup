@@ -58,7 +58,7 @@ jobs:
       - name: Scripts
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends busybox-static
-          shellcheck -s dash -S warning $S/tools/stage.sh $M/tools/mic-rec.sh $S/ci/check_overlay.sh
+          shellcheck -s dash -S warning $S/tools/stage.sh $S/tools/app-audio.sh $M/tools/mic-rec.sh $S/ci/check_overlay.sh
           python3 toolkit/audio/tests/test_tools.py dash busybox
           python3 $S/tools/make_wavs.py dist
       - uses: actions/upload-artifact@v4
@@ -252,7 +252,7 @@ jobs:
           path: dist
           merge-multiple: true
       - run: |
-          cp $S/tools/stage.sh $M/tools/mic-rec.sh toolkit/audio/TEST-PLAN.md dist/
+          cp $S/tools/stage.sh $S/tools/app-audio.sh $M/tools/mic-rec.sh toolkit/audio/TEST-PLAN.md dist/
           cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
