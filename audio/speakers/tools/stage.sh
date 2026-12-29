@@ -8,6 +8,7 @@
 #   ./mic-rec.sh 1 1    stage b3, microphones, amplifiers still in reset
 #   ./stage.sh c left|right --user-approved-this-tone
 #   ./stage.sh d left|right --user-approved-this-louder-tone	16 dB more
+#   ./stage.sh e --user-approved-this-melody	5 s, up to 14 dB more: left, right, both
 #   ./stage.sh status   protection and amplifier status
 #   ./stage.sh off      card and drivers removed; the next stage b needs a reboot
 #
@@ -23,6 +24,7 @@ FROZEN=/run/a059p-speakers.frozen
 UNLOADED=/run/a059p-speakers.unloaded
 LOCK=/run/a059p-audio.lock		# shared with mic-rec.sh
 GATE=/sys/module/snd_soc_a059p_tfa9873/parameters/allow_start
+MAXMS=/sys/module/snd_soc_a059p_tfa9873/parameters/max_on_ms
 SWITCH='PRIMARY_MI2S_RX Audio Mixer MultiMedia1'
 
 say() { echo "$*" | tee -a "$LOG"; }
@@ -106,10 +108,10 @@ show() {
 	for a in $(amps); do say "--- ${a##*/}"; tee -a "$LOG" < "$a/status"; done
 }
 
-play() { # file; watches the status meanwhile
+play() { # file, longest time in seconds; watches the status meanwhile
 	n=$(card) || die "no card"
 	amixer -q -c "$n" cset name="$SWITCH" 1 || die "no '$SWITCH' control"
-	timeout 5 aplay -q -D "hw:$n,0" --period-size=960 --buffer-size=3840 "$1" 2>> "$LOG" 9>&- &
+	timeout "${2:-5}" aplay -q -D "hw:$n,0" --period-size=960 --buffer-size=3840 "$1" 2>> "$LOG" 9>&- &
 	pid=$!
 	for i in 1 2 3 4 5 6; do
 		sleep 0.2
@@ -174,7 +176,7 @@ stage_b() {
 		[ "$(field state < "$a/status")" = reset ] || die "${a##*/} is not in reset"
 		[ "$(field fault < "$a/status")" = 0 ] || die "${a##*/} has a fault: send $LOG, reboot before anything else"
 	done
-	[ "$(prot | field adsp_gain_q13)" = 2057 ] || die "protection missing"
+	[ "$(prot | field adsp_gain_q13)" = 4095 ] || die "protection missing"
 	codec || { kernel_log; die "WCD9378 not attached on both buses, see $LOG"; }
 	n=$(card)
 	[ "$(ls -d /proc/asound/card"$n"/pcm*p | wc -l)" = 1 ] && [ "$(ls -d /proc/asound/card"$n"/pcm*c | wc -l)" = 1 ] ||
@@ -196,22 +198,27 @@ stage_b2() {
 	touch "$OKB"
 }
 
-stage_c() { tone "$1" "$2" --user-approved-this-tone tone 3300; }
-stage_d() { tone "$1" "$2" --user-approved-this-louder-tone tone2 20500; }
+stage_c() { side "$1"; tone "$1" "$2" --user-approved-this-tone "tone-$1.wav" 1700 1500; }
+stage_d() { side "$1"; tone "$1" "$2" --user-approved-this-louder-tone "tone2-$1.wav" 10300 1500; }
+stage_e() { tone both "$1" --user-approved-this-melody melody.wav 51000 6000; }
+side() { case "$1" in left|right) ;; *) die "left or right";; esac; }
 
-tone() { # side, the approval given, the approval needed, file, highest level behind the protection in ppm
-	case "$1" in left|right) ;; *) die "left or right";; esac
+# side, the approval given, the approval needed, file, highest level behind the protection in ppm, longest
+# time on in ms
+tone() {
 	[ "$2" = "$3" ] || die "the owner of the phone has to approve this tone first, then add $3"
 	[ -e "$OKB" ] || die "stage b2 has not passed since the last boot"
 	stage_b
 	[ -w "$GATE" ] || die "allow_start cannot be changed: these modules are too old"
 	# The amplifiers may start only while this one tone plays. If the script dies the gate closes, and the
 	# driver switches off within 50 ms. A trap on EXIT alone does not run on a signal in every sh.
-	trap 'echo N > "$GATE"' EXIT
+	trap 'echo N > "$GATE"; echo 1500 > "$MAXMS"' EXIT
 	trap 'exit 1' HUP INT TERM
+	echo "$6" > "$MAXMS" || die "max_on_ms cannot be changed: these modules are too old"
 	echo Y > "$GATE" || die "allow_start"
-	play "$4-$1.wav"; ret=$?
+	play "$4" $(($6 / 1000 + 2)); ret=$?
 	echo N > "$GATE"
+	echo 1500 > "$MAXMS"
 	[ "$(cat "$GATE")" = N ] || die "allow_start stays open: reboot now"
 	kernel_log; show
 	bad=
@@ -227,11 +234,15 @@ tone() { # side, the approval given, the approval needed, file, highest level be
 	[ -z "$bad" ] || die "$bad. Do not repeat; send $LOG"
 	# The limits on temperature and supply in the driver mean nothing if the chip measures neither. Only
 	# the amplifier with the tone counts: the other one gets silence and idles.
-	case $1 in left) a=34;; right) a=35;; esac
-	s=$(cat /sys/bus/i2c/drivers/a059p-tfa9873/*-00$a/status)
-	t=$(echo "$s" | field max_temp_c); v=$(echo "$s" | field max_vddp_mv)
-	[ "$t" -gt 0 ] && [ "$v" -ge 2800 ] ||
-		die "the tone was clean, but amplifier $a does not measure ($t C, $v mV). Send $LOG"
+	case $1 in left) list=34;; right) list=35;; *) list='34 35';; esac
+	for a in $list; do
+		s=$(cat /sys/bus/i2c/drivers/a059p-tfa9873/*-00$a/status)
+		t=$(echo "$s" | field max_temp_c); v=$(echo "$s" | field max_vddp_mv)
+		[ "$t" -gt 0 ] && [ "$v" -ge 2800 ] ||
+			die "the tone was clean, but amplifier $a does not measure ($t C, $v mV). Send $LOG"
+		case "$(echo "$s" | field last_off)" in 'stream stopped'|'stream closed') ;;
+		*) die "amplifier $a ended early: $(echo "$s" | field last_off)";; esac
+	done
 }
 
 # one test at a time; "status" only reads
@@ -243,6 +254,7 @@ b) stage_b; show;;
 b2) stage_b2; show;;
 c) stage_c "${2:-}" "${3:-}";;
 d) stage_d "${2:-}" "${3:-}";;
+e) stage_e "${2:-}";;
 status) show; exit;;
 off) off;;
 *) sed -n '3,/^set/s/^#//p' "${0##*/}"; exit 1;;

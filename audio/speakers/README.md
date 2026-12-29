@@ -1,9 +1,7 @@
 # Speakers of the Nothing Phone (3a) Pro, with protection in the kernel
 
-**State: stages A, B and B2 passed on a Pro** with the speaker-only card (CI run 52286075011): both
-amplifiers identified, card registered, 48,000 frames of silence through protection and ADSP with the
-amplifiers in reset. **No sound has been played.** The card that also has the microphones, and the
-runtime gate of stage C, are built and checked in CI but have not run on a phone. Overview:
+**State: tones on both speakers have played without a fault on a Pro**, and the owner heard the one on the left.
+Both amplifiers measure temperature and supply. App sound is not set up. Overview:
 [../README.md](../README.md), stages: [../TEST-PLAN.md](../TEST-PLAN.md).
 
 ## Why
@@ -14,7 +12,7 @@ library, sense data and calibration, none of which is used here. Without it, lou
 ## Path
 
 ```
-application -> ALSA buffer -> spkprot -> shadow buffer -> ADSP: fixed -12 dB -> I2S -> TFA9873 -> speaker
+application -> ALSA buffer -> spkprot -> shadow buffer -> ADSP: fixed -6 dB -> I2S -> TFA9873 -> speaker
                vmalloc        kernel     the only memory                              boost off,
                no device                 the ADSP can read                            in reset when idle
                sees it
@@ -22,11 +20,11 @@ application -> ALSA buffer -> spkprot -> shadow buffer -> ADSP: fixed -12 dB -> 
 
 | Limit | Value | Where |
 |---|---|---|
-| Peak | −30 dBFS, hard clip after a limiter | `dsp/spkprot.h` |
-| Sustained level per coil | −36 dBFS RMS, 3 s heating, 6 s cooling, survives reopening | `dsp/spkprot.h` |
+| Peak | −24.1 dBFS, hard clip after a limiter | `dsp/spkprot.h` |
+| Sustained level per coil | −30 dBFS RMS, 3 s heating, 6 s cooling, survives reopening | `dsp/spkprot.h` |
 | High-pass | 300 Hz, 24 dB/octave | `dsp/spkprot.h` |
-| Fixed attenuation | −12 dB, acknowledged by the ADSP before a stream starts | `q6apm-dai` |
-| At the amplifier | −42 dBFS peak, −48 dBFS RMS | sum of the above |
+| Fixed attenuation | −6 dB, acknowledged by the ADSP before a stream starts | `q6apm-dai` |
+| At the amplifier | −30 dBFS peak, −36 dBFS RMS: as far as `spkprot.h` allows without speaker ratings | sum of the above |
 | Boost converter | never enabled, so the output cannot exceed the battery voltage | amplifier driver |
 | Time | 1.5 s per stream by default (`max_on_ms`) | amplifier driver |
 

@@ -45,6 +45,9 @@ _Static_assert(SPKPROT_PEAK_CDB <= -2400 && SPKPROT_RMS_CDB <= -3000, "ceiling t
 _Static_assert(SPKPROT_ADSP_GAIN > 0 && SPKPROT_ADSP_GAIN <= 0x1000, "ADSP gain above -6 dB");
 /* (peak << gain bits) must fit into 63 bits */
 _Static_assert(SPKPROT_PEAK < (1LL << (62 - SPKPROT_GAIN_BITS + 1)), "limiter overflow");
+/* so must the mean square of the loudest signal << load bits, or the governor sees a cold coil */
+_Static_assert((SPKPROT_PEAK >> SPKPROT_MS_SHIFT) * (SPKPROT_PEAK >> SPKPROT_MS_SHIFT) <
+	       (1LL << (63 - SPKPROT_LOAD_BITS)), "load overflow");
 
 #define SPKPROT_CHANNELS	2
 #define SPKPROT_UNITY		(1LL << SPKPROT_GAIN_BITS)

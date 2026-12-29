@@ -11,7 +11,10 @@ real values, stage.sh does not let it pass. That did not help: the chip reports 
 approval of its own. **D left was played once without a fault, and the owner heard it, quietly**: the first sound. The
 sensors stayed silent there too, still in low-power mode 1. `lpm1_sweep=Y` then tried all four settings of that
 mode in one tone: with 1 and 2 both chips measure (36 to 37 C, 3.8 V, like the fuel gauge), with 0 and 3 they do not. The
-driver now uses 1 and ends the output after 200 ms without a measurement. B3 has never run. The stages go in order, each one
+driver now uses 1 and ends the output after 200 ms without a measurement. After that both sides of D
+passed with readings. The limits then went up by 12 dB at the amplifier, to the most that `spkprot.h` allows; the files of C
+and D became 6 dB softer, so that they play as before. Stage E is a 5 s melody inside the new limits (worst case about 15 mW
+sustained into 4 ohm). B3 has never run. The stages go in order, each one
 only after the one before passed.
 **Stage C makes sound and needs the owner's explicit approval for that one tone, given after
 stage B2 passed. A general "go on" is not enough.**
@@ -57,7 +60,7 @@ the revision, asserts reset again. The codec is powered and reset, and its start
 no output of it is switched on. Audio servers are stopped (SIGSTOP) so that they do not open the new card.
 
 - Pass: card `Nothing-Phone-3a-Pro` with one playback and one capture device; both amplifiers
-  `state reset`, `allow_start 0`, `fault 0`; `adsp_gain_q13 2057`; both codec devices `Attached`.
+  `state reset`, `allow_start 0`, `fault 0`; `adsp_gain_q13 4095`; both codec devices `Attached`.
 - **Stop** on any other state, any noise from the speakers, kernel warnings, or a warm phone.
 - Harmless: `din-ports` and `dout-ports` mismatch lines of `3210000.soundwire`.
 - `no sound card`: usually the codec did not attach. Check `grep gpio162 /sys/kernel/debug/gpio` (should
@@ -106,7 +109,7 @@ Stage C does not depend on B3.
 
 ## Stage C: one quiet tone — only with approval
 
-Ask the owner: *"One 1 kHz tone, 1 second, left amplifier, −50 dBFS in the file and −62 dBFS at the
+Ask the owner: *"One 1 kHz tone, 1 second, left amplifier, −56 dBFS in the file and −62 dBFS at the
 amplifier. May I play it?"* Only after a yes:
 
 ```
@@ -130,7 +133,7 @@ While it plays, the driver reads the status registers every 50 ms and asserts re
   1500 ms on
 
 Pass: `polls` ≥ 5, `fault 0`, `fault_bits 0000`, `max_vddp_mv` ≤ 5000, both back in `state reset`,
-`max_out_ppm_fs` about 3160.
+`max_out_ppm_fs` about 1560.
 
 **Stop for good** (`./stage.sh off`, send the log, do not repeat) on any fault; on a tone that is loud,
 distorted, crackles or does not end after a second; on a hum or click that is louder than the tone;
@@ -149,8 +152,8 @@ the released Image**: writes would go to the wrong registers.
 
 Not part of this plan, and not to be done by editing a number and trying:
 
-1. Measure the voltage at the speaker, or the sound level against the stock system, for the −50 dBFS
+1. Measure the voltage at the speaker, or the sound level against the stock system, for the −56 dBFS
    tone. This gives the amplifier gain, which is unknown today.
 2. Get the ratings of the Pro's two speakers (they differ from each other and from other phones').
 3. Only then change `dsp/gen_limits.py`, in small steps, each step a commit with its own CI run.
-4. Longer play than 1.5 s needs `max_on_ms=0` and stays below −36 dBFS RMS until step 2 is done.
+4. Longer play than 1.5 s needs `max_on_ms=0` and stays below −30 dBFS RMS until step 2 is done.

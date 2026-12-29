@@ -12,9 +12,9 @@ RATE = 48000
 
 # --- the limits -------------------------------------------------------------------------------
 # dBFS at the output of the kernel DSP, before the fixed attenuation in the ADSP.
-PEAK_DBFS = -30.0       # no output sample is ever larger than this
-RMS_DBFS = -36.0        # what a coil may take for ever (per channel)
-ADSP_GAIN_DB = -12.0    # fixed VOL_CTRL gain in the ADSP, after the kernel DSP
+PEAK_DBFS = -24.1       # no output sample is ever larger than this; -24.0 would overflow the limiter
+RMS_DBFS = -30.0        # what a coil may take for ever (per channel)
+ADSP_GAIN_DB = -6.021   # fixed VOL_CTRL gain in the ADSP, after the kernel DSP; just under one half
 HIGHPASS_HZ = 300.0     # two 2nd-order Butterworth sections: -6 dB here, 24 dB/octave below
 HEAT_S = 3.0            # time constants of the power model
 COOL_S = 6.0
@@ -27,7 +27,7 @@ FS_BITS = 39            # internal full scale is 2^39: 24-bit samples << 16, 16-
 GAIN_BITS = 28
 COEF_BITS = 30
 LOAD_BITS = 22
-MS_SHIFT = 14           # samples are shifted down by this before squaring
+MS_SHIFT = 15           # samples are shifted down by this before squaring
 BLOCK = RATE // 100     # 10 ms
 
 

@@ -19,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 AUDIO = pathlib.Path(__file__).resolve().parent.parent
 GATE = 'sys/module/snd_soc_a059p_tfa9873/parameters/allow_start'
+MAXMS = 'sys/module/snd_soc_a059p_tfa9873/parameters/max_on_ms'
 AMP = 'sys/bus/i2c/drivers/a059p-tfa9873/9-00%s/status'
 PLAY = 'proc/asound/card1/pcm0p/sub0/status'
 APPLETS = 'awk od sed grep timeout mktemp cut head tail tr wc cat rm cp ls sleep tee touch mkdir'.split()
@@ -35,11 +36,11 @@ STUBS = {
     'rmmod': 'echo "rmmod $*" >> $R/calls',
     'amixer': 'echo "amixer $*" >> $R/calls; [ ! -e $R/amixer-fails ]',
     # the real driver updates its status file; so does this one, if the gate is open
-    'aplay': r'''echo "aplay gate=$(cat $R/%s) $*" >> $R/calls
+    'aplay': r'''echo "aplay gate=$(cat $R/%s) max=$(cat $R/%s) $*" >> $R/calls
 [ ! -e $R/aplay-hangs ] || sleep 3
 if [ "$(cat $R/%s)" = Y ]; then for a in 34 35; do
   sed -i 's/^polls .*/polls 12/' $R/%s; done; fi
-[ ! -e $R/aplay-fails ]''' % (GATE, GATE, AMP % '$a'),
+[ ! -e $R/aplay-fails ]''' % (GATE, MAXMS, GATE, AMP % '$a'),
     'arecord': r'''echo "arecord $*" >> $R/calls
 [ ! -e $R/arecord-fails ] || exit 1
 [ ! -e $R/gate-opens ] || echo Y > $R/%s
@@ -57,10 +58,11 @@ class Phone:
         for a in ('34', '35'):
             self.amp(a)
         w(GATE, 'N\n')
+        w(MAXMS, '1500\n')
         w('sys/module/snd_soc_wcd9378/parameters/detect_only', 'N\n')
         for m in ('snd_soc_sc8280xp', 'snd_soc_wcd_common', 'q6apm_dai', 'q6apm_lpass_dais'):
             (self.r / 'sys/module' / m).mkdir(parents=True)
-        w('sys/bus/platform/drivers/q6apm-dai/x/spkprot', 'adsp_gain_q13 2057\nframes 0\nmax_out_ppm_fs 3160\n')
+        w('sys/bus/platform/drivers/q6apm-dai/x/spkprot', 'adsp_gain_q13 4095\nframes 0\nmax_out_ppm_fs 1580\n')
         for d in ('2:0:0217:0110:00:4', '3:0:0217:0110:00:3'):
             w(f'sys/bus/soundwire/devices/sdw:{d}/status', 'Attached\n')
         w('sys/class/remoteproc/remoteproc0/state', 'running\n')
@@ -96,7 +98,7 @@ class Phone:
 
     def amp(self, a, **kw):
         v = {'allow_start': 0, 'state': 'reset', 'fault': 0, 'fault_bits': '0000', 'polls': 0,
-             'max_temp_c': 31, 'max_vddp_mv': 3800} | kw
+             'max_temp_c': 31, 'max_vddp_mv': 3800, 'last_off': 'stream stopped'} | kw
         self.write(AMP % a, ''.join(f'{k} {x}\n' for k, x in v.items()))
 
     def start(self, script, *args):
@@ -180,11 +182,21 @@ case('stage c opens the gate for the tone, closes it, and keeps the card', tone)
 LOUD = 'd', 'left', '--user-approved-this-louder-tone'
 case('stage d plays the louder tone once', lambda p: p.run('stage.sh', *LOUD) == 0 and p.gate() == 'N' and
      len(p.calls('aplay')) == 1 and 'tone2-left.wav' in p.calls('aplay')[0])
+MELODY = 'e', '--user-approved-this-melody'
+case('stage e plays the melody once with a longer limit, then restores it', lambda p:
+     p.run('stage.sh', *MELODY) == 0 and p.gate() == 'N' and len(p.calls('aplay')) == 1 and
+     'max=6000 ' in p.calls('aplay')[0] and 'melody.wav' in p.calls('aplay')[0] and
+     (p.r / MAXMS).read_text().strip() == '1500')
+case('stage e does not pass if one amplifier ended early', lambda p: p.run('stage.sh', *MELODY) != 0 and
+     'ended early' in p.out and p.gate() == 'N',
+     lambda p: p.amp('35', last_off='no temperature or supply reading'))
+case('stage e plays nothing with the approval of another stage', lambda p:
+     p.run('stage.sh', 'e', LOUD[2]) != 0 and not p.calls('aplay'))
 case('the approval of stage c is none for stage d', lambda p: p.run('stage.sh', 'd', *TONE[1:]) != 0 and
      p.gate() == 'N' and not p.calls('aplay'))
 case('stage c does not pass if the level is that of stage d', lambda p: p.run('stage.sh', *TONE) != 0 and
      'level above the plan' in p.out, lambda p: p.write(
-         'sys/bus/platform/drivers/q6apm-dai/x/spkprot', 'adsp_gain_q13 2057\nframes 0\nmax_out_ppm_fs 19950\n'))
+         'sys/bus/platform/drivers/q6apm-dai/x/spkprot', 'adsp_gain_q13 4095\nframes 0\nmax_out_ppm_fs 9990\n'))
 case('stage c does not pass without a temperature', lambda p: p.run('stage.sh', *TONE) != 0 and
      'does not measure' in p.out and p.gate() == 'N', lambda p: p.amp('34', max_temp_c=0))
 case('stage c does not pass without a supply voltage', lambda p: p.run('stage.sh', *TONE) != 0 and
