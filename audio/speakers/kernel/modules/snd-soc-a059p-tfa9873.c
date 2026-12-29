@@ -98,7 +98,14 @@ static const struct tfa_field tfa_config[] = {
 	{ 0x20, GENMASK(4, 1), 1 << 1 },		/* TDMSLOTS: 2 */
 	{ 0x21, GENMASK(8, 4), 31 << 4 },		/* TDMSLLN: 32 bit */
 	{ 0x22, GENMASK(6, 2), 31 << 2 },		/* TDMSSIZE: 32 bit */
-	{ 0x23, BIT(3) | BIT(4), 0 },			/* no sense data: nobody listens on SD0 */
+	/*
+	 * Sense data on SD0 as in the stock container. Nobody listens there, but the same path carries
+	 * battery voltage, temperature and VDDP, and with it off 0x16 and 0x17 never showed a value.
+	 */
+	{ 0x68, GENMASK(2, 0), 3 },			/* TDMSRCMAP */
+	{ 0x68, GENMASK(4, 3), 1 << 3 },		/* TDMSRCAS */
+	{ 0x68, GENMASK(6, 5), 2 << 5 },		/* TDMSRCBS */
+	{ 0x23, BIT(3) | BIT(4), BIT(3) },		/* TDMCSE on, TDMVSE off */
 	{ 0x02, GENMASK(3, 0), 8 },			/* AUDFS: 48 kHz */
 	{ 0x02, BIT(4), BIT(4) },			/* INPLEV: input attenuated ("receiver") */
 	{ 0x5f, GENMASK(9, 6), 15 << 6 },		/* TDMSPKG: goes with INPLEV=1 */
@@ -112,7 +119,7 @@ static const struct tfa_field tfa_config[] = {
 
 static const u8 tfa_dump_regs[] = {
 	0x00, 0x01, 0x02, 0x03, 0x04, 0x10, 0x11, 0x13, 0x14, 0x15, 0x16, 0x17, 0x20, 0x21, 0x22,
-	0x23, 0x26, 0x27, 0x52, 0x59, 0x5f, 0x60, 0x62, 0x64, 0x70, 0x73, 0x74, 0x76,
+	0x23, 0x26, 0x27, 0x52, 0x59, 0x5f, 0x60, 0x62, 0x64, 0x68, 0x6e, 0x70, 0x73, 0x74, 0x76,
 };
 
 struct tfa {

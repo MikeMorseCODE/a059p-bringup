@@ -95,7 +95,8 @@ class Phone:
         p.write_text(t)
 
     def amp(self, a, **kw):
-        v = {'allow_start': 0, 'state': 'reset', 'fault': 0, 'fault_bits': '0000', 'polls': 0} | kw
+        v = {'allow_start': 0, 'state': 'reset', 'fault': 0, 'fault_bits': '0000', 'polls': 0,
+             'max_temp_c': 31, 'max_vddp_mv': 3800} | kw
         self.write(AMP % a, ''.join(f'{k} {x}\n' for k, x in v.items()))
 
     def start(self, script, *args):
@@ -176,6 +177,12 @@ def tone(p):
 
 
 case('stage c opens the gate for the tone, closes it, and keeps the card', tone)
+case('stage c does not pass without a temperature', lambda p: p.run('stage.sh', *TONE) != 0 and
+     'does not measure' in p.out and p.gate() == 'N', lambda p: p.amp('34', max_temp_c=0))
+case('stage c does not pass without a supply voltage', lambda p: p.run('stage.sh', *TONE) != 0 and
+     'does not measure' in p.out and p.gate() == 'N', lambda p: p.amp('34', max_vddp_mv=0))
+case('stage c accepts the idle amplifier without readings', tone,
+     lambda p: p.amp('35', max_temp_c=-256, max_vddp_mv=0))
 case('stage c closes the gate if aplay fails', lambda p: p.run('stage.sh', *TONE) != 0 and
      p.gate() == 'N' and len(p.calls('aplay')) == 1, flag('aplay-fails'))
 case('stage c closes the gate if the mixer fails', lambda p: p.run('stage.sh', *TONE) != 0 and

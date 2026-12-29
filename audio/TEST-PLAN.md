@@ -1,9 +1,13 @@
 # Audio test plan, Nothing Phone (3a) Pro (A059P)
 
-Stages A, B and B2 have passed once with the earlier, speaker-only card. The card here also has the
-microphones. A, B and B2 passed with it on 2026-12-28. C was tried once that day: 0x35 stopped at once with a
-TDM error. Since then the driver sets the slot of the second sink and of the sense data as well; that fix has
-not run yet. B3 has never run. The stages go in order, each one only after the one before passed. **Stage C makes sound and needs the owner's explicit approval for that one tone, given after
+Seen on a Pro on 2026-12-28, with the card for speakers and microphones: A, B and B2 pass. C first ended with a
+TDM error on 0x35, because its second sink sat on the slot of its first one after a reset; with every slot set, C
+left and C right play without a fault, and the output stage of the played side engages. Nobody has heard the
+tone. **Both chips showed no temperature and 0 mV**, so the 60 C and 5 V limits of the driver did nothing; only the
+fault flags of the chip did. The driver now enables the sense data like the stock settings. Until stage C shows
+real values nothing louder is allowed, and stage.sh says so. B3 has never run. The stages go in order, each one
+only after the one before passed.
+**Stage C makes sound and needs the owner's explicit approval for that one tone, given after
 stage B2 passed. A general "go on" is not enough.**
 
 ## Before

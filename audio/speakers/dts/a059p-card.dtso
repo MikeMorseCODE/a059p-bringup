@@ -47,7 +47,8 @@
 
 /*
  * Primary MI2S, stock pins and drive strength. gpio16 (SD0, sense data from the amplifiers) is left
- * alone: without protection in the ADSP nobody listens, and the driver keeps the sources off.
+ * alone, an input: the amplifiers send there while they are on, but without protection in the ADSP
+ * nobody listens.
  */
 &tlmm {
 	spk_i2s0_active: spk-i2s0-active-state {

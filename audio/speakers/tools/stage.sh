@@ -222,6 +222,13 @@ stage_c() {
 	done
 	[ "$(prot | field max_out_ppm_fs)" -le 3300 ] || bad="$bad; level above the plan"
 	[ -z "$bad" ] || die "$bad. Do not repeat; send $LOG"
+	# The limits on temperature and supply in the driver mean nothing if the chip measures neither. Only
+	# the amplifier with the tone counts: the other one gets silence and idles.
+	case $1 in left) a=34;; right) a=35;; esac
+	s=$(cat /sys/bus/i2c/drivers/a059p-tfa9873/*-00$a/status)
+	t=$(echo "$s" | field max_temp_c); v=$(echo "$s" | field max_vddp_mv)
+	[ "$t" -gt 0 ] && [ "$v" -ge 2800 ] ||
+		die "the tone was clean, but amplifier $a does not measure ($t C, $v mV). Nothing louder until it does; send $LOG"
 }
 
 # one test at a time; "status" only reads
