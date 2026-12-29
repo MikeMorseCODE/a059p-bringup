@@ -1,8 +1,9 @@
 # Audio test plan, Nothing Phone (3a) Pro (A059P)
 
 Stages A, B and B2 have passed once with the earlier, speaker-only card. The card here also has the
-microphones, so B and B2 have to pass again. B3 and C have never run. The stages go in order, each one
-only after the one before passed. **Stage C makes sound and needs the owner's explicit approval for that one tone, given after
+microphones. A, B and B2 passed with it on 2026-12-28. C was tried once that day: 0x35 stopped at once with a
+TDM error. Since then the driver sets the slot of the second sink and of the sense data as well; that fix has
+not run yet. B3 has never run. The stages go in order, each one only after the one before passed. **Stage C makes sound and needs the owner's explicit approval for that one tone, given after
 stage B2 passed. A general "go on" is not enough.**
 
 ## Before

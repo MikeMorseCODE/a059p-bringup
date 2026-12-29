@@ -112,7 +112,7 @@ static const struct tfa_field tfa_config[] = {
 
 static const u8 tfa_dump_regs[] = {
 	0x00, 0x01, 0x02, 0x03, 0x04, 0x10, 0x11, 0x13, 0x14, 0x15, 0x16, 0x17, 0x20, 0x21, 0x22,
-	0x23, 0x26, 0x52, 0x59, 0x5f, 0x60, 0x62, 0x64, 0x70, 0x73, 0x74, 0x76,
+	0x23, 0x26, 0x27, 0x52, 0x59, 0x5f, 0x60, 0x62, 0x64, 0x70, 0x73, 0x74, 0x76,
 };
 
 struct tfa {
@@ -195,6 +195,22 @@ static void tfa_off(struct tfa *tfa, const char *why)
 
 static void tfa_fault(struct tfa *tfa, const char *why)
 {
+	static const u8 regs[] = { 0x14, 0x20, 0x21, 0x22, 0x23, 0x26, 0x27 };
+	u16 v[ARRAY_SIZE(regs)] = {};
+	int i;
+
+	/*
+	 * The reset erases the evidence, so read it before, but only for a TDM error and with the output
+	 * stage off: no other fault may wait for this, nor for a bus that hangs.
+	 */
+	if ((tfa->last0 & TFA_TDMERR) && !tfa_update(tfa, TFA_SYS_CTRL0, TFA_PWDN, TFA_PWDN)) {
+		for (i = 0; i < ARRAY_SIZE(regs); i++)
+			if (tfa_read(tfa, regs[i], &v[i]))
+				break;
+		dev_err(&tfa->i2c->dev,
+			"TDM state %04x, registers 20-23 26 27: %04x %04x %04x %04x %04x %04x\n",
+			v[0], v[1], v[2], v[3], v[4], v[5], v[6]);
+	}
 	dev_err(&tfa->i2c->dev,
 		"FAULT %s: status %04x %04x %04x, %d C, %d mV; staying off until reloaded\n",
 		why, tfa->last0, tfa->last1, tfa->last3, tfa->max_temp, tfa->max_vddp);
@@ -203,11 +219,23 @@ static void tfa_fault(struct tfa *tfa, const char *why)
 	strscpy(tfa->why, why, sizeof(tfa->why));
 }
 
+/*
+ * Register 0x26 as in the stock container: the speaker (TDMSPKS) and the current sense (TDMCSS) in the
+ * chip's own slot, the second sink (TDMDCS) in the other one. With only TDMSPKS set, 0x35 reported a
+ * TDM error at once and 0x34 did not.
+ */
+static u16 tfa_slots(struct tfa *tfa, u16 old)
+{
+	u16 own = tfa->slot, other = !tfa->slot;
+
+	return (old & GENMASK(11, 8)) | own << 12 | other << 4 | own;
+}
+
 /* Reset released -> configured, powered down, verified. */
 static int tfa_configure(struct tfa *tfa)
 {
 	struct device *dev = &tfa->i2c->dev;
-	u16 val, want;
+	u16 val, want, por26 = 0;
 	int ret, i;
 
 	tfa_assert_reset(tfa);
@@ -243,7 +271,9 @@ static int tfa_configure(struct tfa *tfa)
 		ret = tfa_write(tfa, tfa_silicon[i].reg, tfa_silicon[i].val);
 	for (i = 0; !ret && i < ARRAY_SIZE(tfa_config); i++)
 		ret = tfa_update(tfa, tfa_config[i].reg, tfa_config[i].mask, tfa_config[i].val);
-	ret = ret ?: tfa_update(tfa, 0x26, GENMASK(3, 0), tfa->slot);	/* TDMSPKS */
+	ret = ret ?: tfa_read(tfa, 0x26, &por26);
+	ret = ret ?: tfa_write(tfa, 0x26, tfa_slots(tfa, por26));
+	ret = ret ?: tfa_update(tfa, 0x27, GENMASK(3, 0), !tfa->slot);	/* TDMVSS */
 	if (ret)
 		goto err;
 
@@ -260,10 +290,14 @@ static int tfa_configure(struct tfa *tfa)
 		}
 	}
 	ret = tfa_read(tfa, 0x26, &val);
-	if (!ret && (val & GENMASK(3, 0)) != tfa->slot)
+	if (!ret && val != tfa_slots(tfa, por26))
+		ret = -EIO;
+	ret = ret ?: tfa_read(tfa, 0x27, &val);
+	if (!ret && (val & GENMASK(3, 0)) != !tfa->slot)
 		ret = -EIO;
 	if (ret)
 		goto err;
+	dev_info(dev, "configured, slots %04x (after reset %04x)\n", tfa_slots(tfa, por26), por26);
 
 	tfa->configured = true;
 	return 0;
