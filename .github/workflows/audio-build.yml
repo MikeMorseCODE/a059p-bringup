@@ -1,0 +1,262 @@
+name: A059P audio
+
+# Builds and checks audio/: one sound card with the speakers and the microphones of the Phone (3a) Pro.
+# Nothing here talks to a phone.
+on:
+  push:
+    branches: [main, swarm/a059p-audio, "audio/**"]
+    paths:
+      - "audio/**"
+      - "!audio/**.md"
+      - .github/workflows/audio-build.yml
+      - probe/config-release.aarch64
+      - probe/milos-nothing-asteroids-ram.dts
+      - probe/nura-frogger-milos-7.2.patch
+  pull_request:
+    paths: ["audio/**", .github/workflows/audio-build.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a059p-audio-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  S: toolkit/audio/speakers
+  M: toolkit/audio/mic
+  KERNEL: ae506b2c9129a5a4462cb1afa08239c80dd36b81
+  VERMAGIC: 7.2.0-gae506b2c9129-dirty SMP preempt mod_unload aarch64
+  TOPOLOGY: 592149f12d1606ba905f4a70dfa4d436c3aac160
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  host:
+    name: Protection maths and phone scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: toolkit
+      - name: Limits match their generator
+        run: python3 $S/dsp/gen_limits.py | diff - $S/dsp/spkprot_limits.h
+      - name: DSP tests
+        run: |
+          mkdir dist
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror $S/tests/test_spkprot.c -lm -o t
+          ./t | tee dist/dsp-test.txt
+      - name: DSP tests with sanitizers
+        run: |
+          gcc -std=gnu11 -O1 -g -fsanitize=undefined,address -fno-sanitize-recover=all \
+            -Wall -Wextra -Werror $S/tests/test_spkprot.c -lm -o t-san
+          ./t-san | tail -3
+      - name: Scripts
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends busybox-static
+          shellcheck -s dash -S warning $S/tools/stage.sh $S/tools/app-audio.sh $S/tools/sound-on.sh $M/tools/mic-rec.sh $S/ci/check_overlay.sh
+          python3 toolkit/audio/tests/test_tools.py dash busybox
+          python3 $S/tools/make_wavs.py dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-host
+          path: dist
+          if-no-files-found: error
+
+  modules:
+    name: Modules for the released kernel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      MK: make -C kernel O=${{ github.workspace }}/out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: toolkit
+      - uses: actions/checkout@v4
+        with:
+          repository: milos-mainline/linux
+          ref: ${{ env.KERNEL }}
+          path: kernel
+          fetch-depth: 1
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential flex libelf-dev libssl-dev gcc-aarch64-linux-gnu kmod
+
+      # git apply and not git am: a commit would change the release string and with it the vermagic
+      - name: Patch
+        run: |
+          for p in toolkit/probe/nura-frogger-milos-7.2.patch $M/patches/codec/*.patch $S/kernel/patches/*.patch; do
+            echo "$p"; git -C kernel apply "$PWD/$p"
+          done
+          cp $S/dsp/spkprot.h $S/dsp/spkprot_limits.h $S/kernel/modules/spkprot_kapi.h kernel/sound/soc/qcom/qdsp6/
+
+      - name: Configure
+        run: |
+          mkdir -p out
+          cp toolkit/probe/config-release.aarch64 out/.config
+          kernel/scripts/config --file out/.config -m SND_SOC_WCD9378
+          $MK olddefconfig
+          for s in SND_SOC_QDSP6_APM SND_SOC_QDSP6_APM_DAI SND_SOC_QDSP6_APM_LPASS_DAI SND_SOC_SC8280XP SND_SOC_WCD9378 SND_SOC_WCD_COMMON; do
+            grep -x "CONFIG_$s=m" out/.config
+          done
+
+      - name: Build
+        run: |
+          export KBUILD_MODPOST_WARN=1
+          mods="sound/soc/qcom/qdsp6/q6apm-dai.ko sound/soc/qcom/qdsp6/q6apm-lpass-dais.ko
+            sound/soc/qcom/snd-soc-sc8280xp.ko
+            sound/soc/codecs/snd-soc-wcd9378.ko sound/soc/codecs/snd-soc-wcd-common.ko"
+          # for the boot image, not for the phone bundle: see audio/README.md
+          apm=sound/soc/qcom/qdsp6/snd-q6apm.ko
+          # -k and both builds in any case: show every error at once
+          $MK -k -j"$(nproc)" $mods $apm 2>&1 | tee build.log || bad=1
+          $MK -j"$(nproc)" M="$PWD/$S/kernel/modules" W=1 -k modules 2>&1 | tee -a build.log || bad=1
+          # warnings in the files changed here are errors
+          if grep -E '(q6apm[a-z-]*|sc8280xp|wcd9378[a-z-]*|wcd-common|spkprot[a-z_]*|a059p[a-z0-9-]*)\.[ch]:[0-9]+:[0-9]+: (warning|error)' build.log; then bad=1; fi
+          [ -z "${bad:-}" ]
+          mkdir dist boot
+          for m in $mods; do cp "out/$m" dist/; done
+          cp out/$apm boot/
+          cp $S/kernel/modules/*.ko dist/
+          aarch64-linux-gnu-strip --strip-debug dist/*.ko boot/*.ko
+
+      - name: Fetch the released system the modules are for
+        run: |
+          curl -fsSL -o ref.img \
+            https://github.com/qu33rl1nk/pmos-nothing-phone-3a/releases/download/v0.1/pmos-3a-boot.img
+          python3 $S/ci/kernel_image.py ref.img Image
+
+      - name: Check the modules
+        run: |
+          for m in dist/*.ko boot/*.ko; do
+            v=$(modinfo -F vermagic "$m" | sed 's/ *$//')
+            echo "$m: $v"
+            [ "$v" = "$VERMAGIC" ]
+          done
+          # stage.sh changes this parameter while the card is loaded
+          modinfo -F parm dist/snd-soc-a059p-tfa9873.ko | grep '^allow_start:'
+          python3 $S/ci/check_symbols.py Image kernel dist/*.ko boot/*.ko
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-modules
+          path: dist
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a059p-boot-image-module
+          path: boot
+          if-no-files-found: error
+
+      # For a source-built Image only: that driver is built in, so no module of ours can carry these.
+      - name: The SoundWire patches compile
+        run: |
+          for p in $M/patches/soundwire/*.patch; do
+            echo "$p"; git -C kernel apply "$PWD/$p"
+          done
+          $MK -j"$(nproc)" W=1 drivers/soundwire/
+
+  card:
+    name: Overlays and topology
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: toolkit
+      - uses: actions/checkout@v4
+        with:
+          repository: milos-mainline/linux
+          ref: ${{ env.KERNEL }}
+          path: kernel
+          fetch-depth: 1
+          sparse-checkout: |
+            arch/arm64/boot/dts
+            include
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends device-tree-compiler m4 alsa-utils
+      - name: Overlays
+        run: |
+          mkdir dist
+          Q=kernel/arch/arm64/boot/dts/qcom
+          git -C kernel apply --include='arch/arm64/boot/dts/*' --include='include/*' \
+            "$PWD/toolkit/probe/nura-frogger-milos-7.2.patch"
+          pp() {
+            cpp -nostdinc -undef -D__DTS__ -x assembler-with-cpp -I $M/dts -I kernel/include \
+              -I kernel/include/uapi -I $Q -I $Q/.. "$1" -o "$2"
+          }
+          for o in a059p-amp-bus a059p-card; do
+            pp $S/dts/$o.dtso $o.pp
+            dtc -@ -I dts -O dtb -o dist/$o.dtbo $o.pp
+          done
+          $S/ci/check_overlay.sh a059p-amp-bus.pp a059p-card.pp
+          # on the tree the phone boots with
+          cp toolkit/probe/milos-nothing-asteroids-ram.dts $Q/probe-asteroids.dts
+          head -c 1048576 /dev/zero > $Q/abl-placeholder.bin
+          pp $Q/probe-asteroids.dts probe.pp
+          dtc -q -@ -i $Q -I dts -O dtb -o probe.dtb probe.pp
+          fdtoverlay -i probe.dtb -o bus.dtb dist/a059p-amp-bus.dtbo
+          fdtoverlay -i bus.dtb -o all.dtb dist/a059p-card.dtbo
+          is() { v=$(fdtget all.dtb "$1" "$2"); echo "$1 $2 = $v"; [ "$v" = "$3" ]; }
+          I2C=/soc@0/geniqup@8c0000/i2c@898000
+          [ -z "$(fdtget -l bus.dtb $I2C)" ]	# stage A has no amplifier nodes
+          is $I2C/amplifier@34 compatible nothing,a059p-tfa9873
+          is $I2C/amplifier@35 compatible nothing,a059p-tfa9873
+          is /soc@0/soundwire@3210000 status okay
+          is /soc@0/soundwire@33b0000 status okay
+          is /sound compatible nothing,asteroids-pro-sndcard
+          is /sound model Nothing-Phone-3a-Pro
+          is /sound/primary-mi2s-playback-dai-link link-name "Primary MI2S Playback"
+          is /sound/wcd-capture-dai-link link-name "WCD Capture"
+          [ "$(fdtget -l all.dtb /sound | wc -l)" = 2 ]
+      - name: Topology
+        run: |
+          mkdir tp
+          curl -fsSL "https://codeload.github.com/linux-msm/audioreach-topology/tar.gz/$TOPOLOGY" |
+            tar xz -C tp --strip-components=1
+          m4 -I $S/topology -I $M/topology -I tp $S/topology/Nothing-Phone-3a-Pro.m4 > pro.conf
+          python3 $S/topology/check_topology.py pro.conf
+          # The kernel adds the routes to the back-end DAIs, so "undefined widget" is expected for them.
+          alsatplg -c pro.conf -o dist/Nothing-Phone-3a-Pro-tplg.bin 2>&1 | tee tplg.log
+          test -s dist/Nothing-Phone-3a-Pro-tplg.bin
+          if grep -v 'undefined \(source\|sink\) widget' tplg.log | grep -i error; then exit 1; fi
+          # and what the compiled file contains
+          alsatplg -d dist/Nothing-Phone-3a-Pro-tplg.bin -o decoded.conf
+          if grep -i volume decoded.conf; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-card
+          path: dist
+          if-no-files-found: error
+
+  # one directory for the phone, only if everything above passed
+  bundle:
+    needs: [host, modules, card]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: toolkit
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: dist
+          merge-multiple: true
+      - run: |
+          cp $S/tools/stage.sh $S/tools/app-audio.sh $S/tools/sound-on.sh $M/tools/mic-rec.sh toolkit/audio/TEST-PLAN.md dist/
+          cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a059p-audio
+          path: dist
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,24 @@
+# A059P, released 7.2 Image, modules and overlay of CI run 52284290568 (a75c4ad).
+# Step 1 of the test plan (detect_only=1). Excerpt; unrelated lines removed.
+
+[  280.257321] MICDET start
+[  280.423433] qcom-soundwire 3210000.soundwire: din-ports (0) mismatch with controller (1)
+[  280.431828] qcom-soundwire 3210000.soundwire: dout-ports (5) mismatch with controller (6)
+[  280.545230] wcd9378 sdw:3:0:0217:0110:00:3: Driver needs fixing: Unsorted reg_defaults, sorting the copy
+[  280.555894] wcd9378 sdw:3:0:0217:0110:00:3: bound sdw:2:0:0217:0110:00:4 (ops wcd_sdw_component_ops [snd_soc_wcd_common])
+[  280.567203] wcd9378 sdw:3:0:0217:0110:00:3: detect: RX device enumerated (0)
+[  282.590395] wcd9378 sdw:3:0:0217:0110:00:3: Initialization not complete
+[  282.597256] wcd9378 sdw:3:0:0217:0110:00:3: detect: TX device did NOT enumerate (-110)
+[  282.607231] a059p-ovl: applied a059p-mic-codec.dtbo (id 6)
+
+# device, driver, runtime status, read afterwards
+/sys/bus/soundwire/devices/sdw:2:0:0217:0110:00:4 wcd9378 active
+/sys/bus/soundwire/devices/sdw:3:0:0217:0110:00:3 wcd9378 active
+
+# regulator_summary: use, open, bypass, mode, voltage, current, min, max
+       vreg_l7b                   4    4      0  normal  1800mV     0mA  1800mV  1800mV
+       vreg_l8b                   1    1      0  normal  1800mV     0mA  1800mV  1800mV
+    vreg_bob                      4   13      0    fast  3032mV     0mA  3032mV  3960mV
+
+# As reported by the tester: both devices read Attached with device_number 1,
+# gpio162 is out high.
