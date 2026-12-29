@@ -5,7 +5,10 @@ TDM error on 0x35, because its second sink sat on the slot of its first one afte
 left and C right play without a fault, and the output stage of the played side engages. Nobody has heard the
 tone. **Both chips showed no temperature and 0 mV**, so the 60 C and 5 V limits of the driver did nothing; only the
 fault flags of the chip did. The driver now enables the sense data like the stock settings. Until stage C shows
-real values nothing louder is allowed, and stage.sh says so. B3 has never run. The stages go in order, each one
+real values, stage.sh does not let it pass. That did not help: the chip reports low-power mode 1 at this level
+(register 0x6e), and the vendor driver does not read the battery voltage in that mode either. Stage D is the same tone
+16 dB louder, still inside the limits of the protection (worst case 75 mV peak, 0.7 mW into 4 ohm), with an
+approval of its own. B3 has never run. The stages go in order, each one
 only after the one before passed.
 **Stage C makes sound and needs the owner's explicit approval for that one tone, given after
 stage B2 passed. A general "go on" is not enough.**

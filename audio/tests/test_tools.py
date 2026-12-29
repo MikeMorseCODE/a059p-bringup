@@ -177,6 +177,14 @@ def tone(p):
 
 
 case('stage c opens the gate for the tone, closes it, and keeps the card', tone)
+LOUD = 'd', 'left', '--user-approved-this-louder-tone'
+case('stage d plays the louder tone once', lambda p: p.run('stage.sh', *LOUD) == 0 and p.gate() == 'N' and
+     len(p.calls('aplay')) == 1 and 'tone2-left.wav' in p.calls('aplay')[0])
+case('the approval of stage c is none for stage d', lambda p: p.run('stage.sh', 'd', *TONE[1:]) != 0 and
+     p.gate() == 'N' and not p.calls('aplay'))
+case('stage c does not pass if the level is that of stage d', lambda p: p.run('stage.sh', *TONE) != 0 and
+     'level above the plan' in p.out, lambda p: p.write(
+         'sys/bus/platform/drivers/q6apm-dai/x/spkprot', 'adsp_gain_q13 2057\nframes 0\nmax_out_ppm_fs 19950\n'))
 case('stage c does not pass without a temperature', lambda p: p.run('stage.sh', *TONE) != 0 and
      'does not measure' in p.out and p.gate() == 'N', lambda p: p.amp('34', max_temp_c=0))
 case('stage c does not pass without a supply voltage', lambda p: p.run('stage.sh', *TONE) != 0 and

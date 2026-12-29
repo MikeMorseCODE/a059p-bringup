@@ -7,6 +7,7 @@
 #   ./stage.sh b2       silence through protection and ADSP, amplifiers still in reset
 #   ./mic-rec.sh 1 1    stage b3, microphones, amplifiers still in reset
 #   ./stage.sh c left|right --user-approved-this-tone
+#   ./stage.sh d left|right --user-approved-this-louder-tone	16 dB more
 #   ./stage.sh status   protection and amplifier status
 #   ./stage.sh off      card and drivers removed; the next stage b needs a reboot
 #
@@ -195,10 +196,12 @@ stage_b2() {
 	touch "$OKB"
 }
 
-stage_c() {
+stage_c() { tone "$1" "$2" --user-approved-this-tone tone 3300; }
+stage_d() { tone "$1" "$2" --user-approved-this-louder-tone tone2 20500; }
+
+tone() { # side, the approval given, the approval needed, file, highest level behind the protection in ppm
 	case "$1" in left|right) ;; *) die "left or right";; esac
-	[ "$2" = --user-approved-this-tone ] ||
-		die "the owner of the phone has to approve this tone first, then add --user-approved-this-tone"
+	[ "$2" = "$3" ] || die "the owner of the phone has to approve this tone first, then add $3"
 	[ -e "$OKB" ] || die "stage b2 has not passed since the last boot"
 	stage_b
 	[ -w "$GATE" ] || die "allow_start cannot be changed: these modules are too old"
@@ -207,7 +210,7 @@ stage_c() {
 	trap 'echo N > "$GATE"' EXIT
 	trap 'exit 1' HUP INT TERM
 	echo Y > "$GATE" || die "allow_start"
-	play "tone-$1.wav"; ret=$?
+	play "$4-$1.wav"; ret=$?
 	echo N > "$GATE"
 	[ "$(cat "$GATE")" = N ] || die "allow_start stays open: reboot now"
 	kernel_log; show
@@ -220,7 +223,7 @@ stage_c() {
 		[ "$(f fault)" = 0 ] && [ "$(f fault_bits)" = 0000 ] || bad="$bad; ${a##*/} fault: $(f last_off)"
 		[ "$(f state)" = reset ] || bad="$bad; ${a##*/} is not back in reset"
 	done
-	[ "$(prot | field max_out_ppm_fs)" -le 3300 ] || bad="$bad; level above the plan"
+	[ "$(prot | field max_out_ppm_fs)" -le "$5" ] || bad="$bad; level above the plan"
 	[ -z "$bad" ] || die "$bad. Do not repeat; send $LOG"
 	# The limits on temperature and supply in the driver mean nothing if the chip measures neither. Only
 	# the amplifier with the tone counts: the other one gets silence and idles.
@@ -228,7 +231,7 @@ stage_c() {
 	s=$(cat /sys/bus/i2c/drivers/a059p-tfa9873/*-00$a/status)
 	t=$(echo "$s" | field max_temp_c); v=$(echo "$s" | field max_vddp_mv)
 	[ "$t" -gt 0 ] && [ "$v" -ge 2800 ] ||
-		die "the tone was clean, but amplifier $a does not measure ($t C, $v mV). Nothing louder until it does; send $LOG"
+		die "the tone was clean, but amplifier $a does not measure ($t C, $v mV). Send $LOG"
 }
 
 # one test at a time; "status" only reads
@@ -239,6 +242,7 @@ a) stage_a;;
 b) stage_b; show;;
 b2) stage_b2; show;;
 c) stage_c "${2:-}" "${3:-}";;
+d) stage_d "${2:-}" "${3:-}";;
 status) show; exit;;
 off) off;;
 *) sed -n '3,/^set/s/^#//p' "${0##*/}"; exit 1;;
