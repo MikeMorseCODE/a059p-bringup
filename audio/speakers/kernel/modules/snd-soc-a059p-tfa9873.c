@@ -40,8 +40,8 @@ MODULE_PARM_DESC(allow_start,
 		 "Allow the amplifiers to be powered up (default: N). Root can change it while the card is loaded; N also ends a running stream's output");
 
 static unsigned int max_on_ms = 1500;
-module_param(max_on_ms, uint, 0444);
-MODULE_PARM_DESC(max_on_ms, "Switch off after this time in one stream, 0: no limit (default: 1500)");
+module_param(max_on_ms, uint, 0644);
+MODULE_PARM_DESC(max_on_ms, "Switch off after this time in one stream, 0: no limit (default: 1500). A change counts from the next stream");
 
 static bool lpm1_sweep;
 module_param(lpm1_sweep, bool, 0644);
@@ -81,6 +81,8 @@ MODULE_PARM_DESC(lpm1_sweep, "Diagnosis: step through the four low power modes d
  * anything above means that the converter runs.
  */
 #define TFA_MAX_VDDP_MV		5000
+#define TFA_MIN_VDDP_MV		2800	/* less is no measurement: the phone would be off */
+#define TFA_BLIND_POLLS		4	/* so many in a row without a measurement end the output */
 #define TFA_POLL_MS		50
 
 struct tfa_field {
@@ -120,7 +122,11 @@ static const struct tfa_field tfa_config[] = {
 	{ 0x59, BIT(0), 1 },
 	{ 0x60, GENMASK(15, 14), 0 },			/* IPM */
 	{ 0x62, GENMASK(15, 14), 3 << 14 },		/* LNMODE, "receiver" */
-	{ 0x64, GENMASK(15, 14), 0 },			/* LPM1MODE */
+	/*
+	 * LPM1MODE. With 0, the stock value, the chip stays in low power mode 1 at our levels and measures
+	 * neither temperature nor supply. 1 and 2 keep it out of there, 3 does not (measured on a Pro).
+	 */
+	{ 0x64, GENMASK(15, 14), 1 << 14 },
 	{ 0x01, TFA_MANSCONF, 0 },			/* not yet configured */
 	{ TFA_SYS_CTRL0, TFA_PWDN | TFA_AMPE | TFA_DCA, TFA_PWDN },
 };
@@ -144,7 +150,7 @@ struct tfa {
 	/* of the last run, for the status file */
 	u16 first0, last0, sticky0, last1, last3;
 	int max_temp, max_vddp;
-	unsigned int polls, on_ms;
+	unsigned int polls, on_ms, blind;
 	char why[48];
 };
 
@@ -326,7 +332,7 @@ err:
 static const char *tfa_check(struct tfa *tfa)
 {
 	u16 ctrl, s0, s1, s3, temp, vddp;
-	int t;
+	int t, mv;
 
 	if (tfa_read(tfa, TFA_STATUS0, &s0) || tfa_read(tfa, TFA_STATUS1, &s1) ||
 	    tfa_read(tfa, TFA_STATUS3, &s3) || tfa_read(tfa, TFA_TEMPS, &temp) ||
@@ -341,7 +347,9 @@ static const char *tfa_check(struct tfa *tfa)
 							TFA_MANALARM | TFA_NOCLK | TFA_TDMERR);
 	t = sign_extend32(temp & GENMASK(8, 0), 8);
 	tfa->max_temp = max(tfa->max_temp, t);
-	tfa->max_vddp = max(tfa->max_vddp, (int)((vddp & GENMASK(9, 0)) * 13000 / 1023));
+	mv = (vddp & GENMASK(9, 0)) * 13000 / 1023;
+	tfa->max_vddp = max(tfa->max_vddp, mv);
+	tfa->blind = mv < TFA_MIN_VDDP_MV || t < -40 ? tfa->blind + 1 : 0;
 
 	if (!(s0 & TFA_OTDS))
 		return "over temperature";
@@ -389,6 +397,8 @@ static int tfa_on(struct tfa *tfa)
 	tfa->max_temp = -273;
 	tfa->max_vddp = 0;
 	tfa->polls = 0;
+	tfa->blind = 0;
+	tfa->max_ms = max_on_ms;
 	tfa->started = jiffies;
 	tfa->on = true;		/* from here on every way out goes through tfa_off() */
 
@@ -457,6 +467,8 @@ static void tfa_poll(struct work_struct *work)
 			tfa_off(tfa, "protected stream gone");
 		else if (!allow_start)
 			tfa_off(tfa, "allow_start=0");
+		else if (tfa->blind >= TFA_BLIND_POLLS && !lpm1_sweep)
+			tfa_off(tfa, "no temperature or supply reading");
 		else if (tfa->max_ms && time_after(jiffies, tfa->started +
 						   msecs_to_jiffies(tfa->max_ms)))
 			tfa_off(tfa, "max_on_ms");
