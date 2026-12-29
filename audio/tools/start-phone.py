@@ -63,6 +63,15 @@ def wait_for(what, seconds, step=1):
         time.sleep(step)
 
 
+def android(tool, serial, *args):
+    """Ask adb next to fastboot; '' if there is none, or the phone does not answer."""
+    adb = Path(tool).with_name('adb' + Path(tool).suffix)
+    try:
+        return subprocess.run([adb, '-s', serial, *args], capture_output=True, text=True, timeout=20).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ''
+
+
 def put(rb, s, data, remote):
     """Copy bytes to a file over the root shell and compare the hash."""
     s.write(b'\n')
@@ -132,9 +141,13 @@ def main():
     want = [[a.serial, 'fastboot']]
     if devices() != want:
         gs0, _ = find_ports()
-        if gs0:
-            if not a.yes and input('The phone is running. Restart it? Unsaved work on it is lost. [y/N] ').lower() != 'y':
-                raise SystemExit('nothing done')
+        in_android = not gs0 and android(a.fastboot, a.serial, 'get-state') == 'device'
+        if (gs0 or in_android) and not a.yes and \
+                input('The phone is running. Restart it? Unsaved work on it is lost. [y/N] ').lower() != 'y':
+            raise SystemExit('nothing done')
+        if in_android:
+            android(a.fastboot, a.serial, 'reboot', 'bootloader')
+        elif gs0:
             with open_port(gs0) as s:
                 # the second path is that of the initramfs, if the last start stopped half-way
                 s.write(b'\nfor r in /usr/local/bin/return-bootloader /return-bootloader; do [ ! -x $r ] || $r; done\n')
