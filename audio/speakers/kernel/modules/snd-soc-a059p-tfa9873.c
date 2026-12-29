@@ -43,6 +43,10 @@ static unsigned int max_on_ms = 1500;
 module_param(max_on_ms, uint, 0444);
 MODULE_PARM_DESC(max_on_ms, "Switch off after this time in one stream, 0: no limit (default: 1500)");
 
+static bool lpm1_sweep;
+module_param(lpm1_sweep, bool, 0644);
+MODULE_PARM_DESC(lpm1_sweep, "Diagnosis: step through the four low power modes during a stream and log the sensors (default: N)");
+
 #define TFA_REVISION		0x0b73
 
 #define TFA_SYS_CTRL0		0x00
@@ -109,7 +113,11 @@ static const struct tfa_field tfa_config[] = {
 	{ 0x02, GENMASK(3, 0), 8 },			/* AUDFS: 48 kHz */
 	{ 0x02, BIT(4), BIT(4) },			/* INPLEV: input attenuated ("receiver") */
 	{ 0x5f, GENMASK(9, 6), 15 << 6 },		/* TDMSPKG: goes with INPLEV=1 */
-	{ 0x59, BIT(0), 0 },				/* PWMFREQ, "receiver" */
+	/*
+	 * PWMFREQ: 1 as after a reset and in the stock "speaker" profile, not the 0 of "receiver". The
+	 * vendor driver reads the battery voltage only with 1, and only outside low power mode 1.
+	 */
+	{ 0x59, BIT(0), 1 },
 	{ 0x60, GENMASK(15, 14), 0 },			/* IPM */
 	{ 0x62, GENMASK(15, 14), 3 << 14 },		/* LNMODE, "receiver" */
 	{ 0x64, GENMASK(15, 14), 0 },			/* LPM1MODE */
@@ -416,6 +424,24 @@ static int tfa_on(struct tfa *tfa)
 	return 0;
 }
 
+/* Four polls (200 ms) in each mode. The next stream starts with a reset, so nothing of it stays. */
+static void tfa_sweep(struct tfa *tfa)
+{
+	static const u8 regs[] = { 0x59, 0x64, 0x6e, 0x13, 0x15, 0x16, 0x17 };
+	u16 v[ARRAY_SIZE(regs)] = {};
+	int i;
+
+	if (!lpm1_sweep || tfa->polls % 4 || tfa->polls > 16)
+		return;
+	for (i = 0; i < ARRAY_SIZE(regs); i++)
+		if (tfa_read(tfa, regs[i], &v[i]))
+			return;
+	dev_info(&tfa->i2c->dev, "low power mode setting %u: 59 %04x 64 %04x 6e %04x 13 %04x, battery %04x temperature %04x vddp %04x\n",
+		 v[1] >> 14, v[0], v[1], v[2], v[3], v[4], v[5], v[6]);
+	if (tfa->polls < 16)
+		tfa_update(tfa, 0x64, GENMASK(15, 14), tfa->polls / 4 << 14);
+}
+
 static void tfa_poll(struct work_struct *work)
 {
 	struct tfa *tfa = container_of(work, struct tfa, poll.work);
@@ -434,8 +460,10 @@ static void tfa_poll(struct work_struct *work)
 		else if (tfa->max_ms && time_after(jiffies, tfa->started +
 						   msecs_to_jiffies(tfa->max_ms)))
 			tfa_off(tfa, "max_on_ms");
-		else
+		else {
+			tfa_sweep(tfa);
 			schedule_delayed_work(&tfa->poll, msecs_to_jiffies(TFA_POLL_MS));
+		}
 	}
 	mutex_unlock(&tfa->lock);
 }

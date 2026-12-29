@@ -8,7 +8,9 @@ fault flags of the chip did. The driver now enables the sense data like the stoc
 real values, stage.sh does not let it pass. That did not help: the chip reports low-power mode 1 at this level
 (register 0x6e), and the vendor driver does not read the battery voltage in that mode either. Stage D is the same tone
 16 dB louder, still inside the limits of the protection (worst case 75 mV peak, 0.7 mW into 4 ohm), with an
-approval of its own. B3 has never run. The stages go in order, each one
+approval of its own. **D left was played once without a fault, and the owner heard it, quietly**: the first sound. The
+sensors stayed silent there too, still in low-power mode 1. `lpm1_sweep=Y` makes the driver try all four settings of that
+mode in one tone. B3 has never run. The stages go in order, each one
 only after the one before passed.
 **Stage C makes sound and needs the owner's explicit approval for that one tone, given after
 stage B2 passed. A general "go on" is not enough.**
