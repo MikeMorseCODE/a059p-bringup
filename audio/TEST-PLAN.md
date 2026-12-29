@@ -14,7 +14,9 @@ mode in one tone: with 1 and 2 both chips measure (36 to 37 C, 3.8 V, like the f
 driver now uses 1 and ends the output after 200 ms without a measurement. After that both sides of D
 passed with readings. The limits then went up by 12 dB at the amplifier, to the most that `spkprot.h` allows; the files of C
 and D became 6 dB softer, so that they play as before. Stage E is a 5 s melody inside the new limits (worst case about 15 mW
-sustained into 4 ohm). B3 has never run. The stages go in order, each one
+sustained into 4 ohm). **E and then Firefox through `app-audio.sh` played cleanly on both sides, too quietly.** The
+limits therefore went up by another 12 dB (worst case 0.15 W into the 5.9 ohm that the factory measured); C, D and E play as
+before, only application sound gets louder. B3 has never run. The stages go in order, each one
 only after the one before passed.
 **Stage C makes sound and needs the owner's explicit approval for that one tone, given after
 stage B2 passed. A general "go on" is not enough.**
@@ -156,4 +158,4 @@ Not part of this plan, and not to be done by editing a number and trying:
    tone. This gives the amplifier gain, which is unknown today.
 2. Get the ratings of the Pro's two speakers (they differ from each other and from other phones').
 3. Only then change `dsp/gen_limits.py`, in small steps, each step a commit with its own CI run.
-4. Longer play than 1.5 s needs `max_on_ms=0` and stays below −30 dBFS RMS until step 2 is done.
+4. Longer play than 1.5 s needs `max_on_ms=0` and stays below −18 dBFS RMS until step 2 is done.

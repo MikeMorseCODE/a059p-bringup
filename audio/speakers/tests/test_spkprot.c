@@ -13,8 +13,8 @@
 
 #define RATE	48000
 #define FS	((double)(1LL << SPKPROT_FS_BITS))
-#define PEAK_DB	(-24.1)		/* on purpose not taken from the header */
-#define RMS_DB	(-30.0)
+#define PEAK_DB	(-12.1)		/* on purpose not taken from the header */
+#define RMS_DB	(-18.0)
 #define HP_HZ	300.0
 
 static unsigned long checks;
@@ -217,7 +217,7 @@ static void test_limiter(void)
 	/* release: back to unity within a second of quiet, monotonic */
 	s64 before = p.limiter;
 
-	CHECK(before < SPKPROT_UNITY / 12, "gain reduction missing");
+	CHECK(before < SPKPROT_UNITY / 3, "gain reduction missing");
 	for (int i = 0; i < 2 * RATE; i++) {
 		in[0] = in[1] = 0;
 		spkprot_process_s24(&p, out, in, 1);
@@ -241,7 +241,7 @@ static void test_governor(void)
 		{ square, 1000, 1, "full-scale square 1 kHz" },
 		{ square, 400, 1, "full-scale square 400 Hz" },
 		{ noise, 0, 1, "full-scale noise" },
-		{ sine, 3000, 0.05, "-26 dBFS sine 3 kHz" },
+		{ sine, 3000, 0.2, "-14 dBFS sine 3 kHz" },
 	};
 	struct spkprot p;
 
@@ -386,7 +386,7 @@ static void test_limits(void)
 	struct spkprot p;
 
 	CHECK(fabs(todb(SPKPROT_PEAK / FS) - PEAK_DB) < 0.001, "peak constant");
-	CHECK(fabs(10 * log10(SPKPROT_RATED_MS / pow(FS / 32768, 2)) - RMS_DB) < 0.001, "RMS constant");
+	CHECK(fabs(10 * log10(SPKPROT_RATED_MS / pow(FS / 131072, 2)) - RMS_DB) < 0.001, "RMS constant");
 	CHECK(fabs(todb(SPKPROT_ADSP_GAIN / 8192.0) + 6.02) < 0.01, "ADSP constant");
 	CHECK(spkprot_selftest(&p), "driver self-test");
 	/* the self-test notices a chain that passes the signal unprotected or mutes it */

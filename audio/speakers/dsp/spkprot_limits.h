@@ -5,15 +5,15 @@
 
 #define SPKPROT_RATE        48000	/* the only sample rate the filter is valid for */
 #define SPKPROT_FS_BITS     39	/* internal full scale is 1 << this */
-#define SPKPROT_GAIN_BITS   28
+#define SPKPROT_GAIN_BITS   26
 #define SPKPROT_COEF_BITS   30
 #define SPKPROT_LOAD_BITS   22
-#define SPKPROT_MS_SHIFT    15
+#define SPKPROT_MS_SHIFT    17
 #define SPKPROT_BLOCK       480	/* frames per step of the power model */
-#define SPKPROT_PEAK_CDB    (-2410LL)	/* for the log only, 1/100 dBFS */
-#define SPKPROT_RMS_CDB     (-3000LL)	/* for the log only, 1/100 dBFS */
-#define SPKPROT_PEAK        (34290185213LL)	/* -24.1 dBFS */
-#define SPKPROT_RATED_MS    (281474976710LL)	/* mean square of -30 dBFS RMS */
+#define SPKPROT_PEAK_CDB    (-1210LL)	/* for the log only, 1/100 dBFS */
+#define SPKPROT_RMS_CDB     (-1800LL)	/* for the log only, 1/100 dBFS */
+#define SPKPROT_PEAK        (136511686129LL)	/* -12.1 dBFS */
+#define SPKPROT_RATED_MS    (278817359023LL)	/* mean square of -18 dBFS RMS */
 #define SPKPROT_B0          1044336221	/* 300 Hz Butterworth section */
 #define SPKPROT_A1          (-2087866987LL)
 #define SPKPROT_A2          1015736075

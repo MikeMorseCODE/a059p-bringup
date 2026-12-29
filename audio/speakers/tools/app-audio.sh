@@ -68,6 +68,6 @@ echo Y > "$P/allow_start"
 as_user "pulseaudio --start --log-target=syslog 9>&-" || die "PulseAudio does not start"
 as_user "pactl load-module module-alsa-sink device=hw:$n,0 sink_name=$SINK rate=48000 format=s16le channels=2 \
 	mmap=0 tsched=0 fragments=4 fragment_size=3840 sink_properties=device.description=Speakers >/dev/null &&
-	pactl set-default-sink $SINK && pactl set-sink-volume $SINK 100%" || die "no sink, see the system log"
+	pactl set-default-sink $SINK && pactl set-sink-volume $SINK 60%" || die "no sink, see the system log"
 trap - EXIT
-echo "on: applications play on the speakers"
+echo "on: applications play on the speakers, volume 60 %"

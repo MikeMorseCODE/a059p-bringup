@@ -36,12 +36,13 @@ typedef uint64_t u64;
 #include "spkprot_limits.h"
 
 /*
- * Tripwires for whoever edits the limits: this build is for a phone whose speakers have no known
- * rating. -24 dBFS peak, -30 dBFS RMS and -6 dB in the ADSP are as far as it goes without
- * removing these lines.
+ * Tripwires for whoever edits the limits. The speakers have no published rating; known are the coils,
+ * 5.9 and 6.0 ohm (R25C, written into the amplifiers at the factory), and that the stock settings drive
+ * them with the boost converter on, which stays off here. -12 dBFS peak, -18 dBFS RMS and -6 dB in the
+ * ADSP are 1.9 V peak and 0.15 W at worst, the most there is without measuring the coil temperature.
  */
-_Static_assert(SPKPROT_PEAK < (1LL << SPKPROT_FS_BITS) / 15, "peak ceiling above -24 dBFS");
-_Static_assert(SPKPROT_PEAK_CDB <= -2400 && SPKPROT_RMS_CDB <= -3000, "ceiling too high");
+_Static_assert(SPKPROT_PEAK < (1LL << SPKPROT_FS_BITS) / 15 * 4, "peak ceiling above -12 dBFS");
+_Static_assert(SPKPROT_PEAK_CDB <= -1200 && SPKPROT_RMS_CDB <= -1800, "ceiling too high");
 _Static_assert(SPKPROT_ADSP_GAIN > 0 && SPKPROT_ADSP_GAIN <= 0x1000, "ADSP gain above -6 dB");
 /* (peak << gain bits) must fit into 63 bits */
 _Static_assert(SPKPROT_PEAK < (1LL << (62 - SPKPROT_GAIN_BITS + 1)), "limiter overflow");

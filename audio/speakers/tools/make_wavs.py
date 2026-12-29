@@ -12,7 +12,7 @@ FADE = RATE // 20       # 50 ms at both ends
 TONE_HZ = 1000
 TONE_DBFS = -56.0       # stage c, peak in the file; the ADSP takes another 6 dB off
 TONE2_DBFS = -40.0      # stage d
-MELODY_DBFS = -26.0     # stage e, loudest note; the protection allows -24.1 peak and -30 RMS
+MELODY_DBFS = -26.0     # stage e, loudest note; the protection allows -12.1 peak and -18 RMS
 # Beethoven, Ode to Joy: frequency, length in eighths, who plays (left, right). Starts 14 dB softer.
 MELODY = ([(f, 2, 1, 0) for f in (659.26, 659.26, 698.46, 783.99)] +
           [(f, 2, 0, 1) for f in (783.99, 698.46, 659.26, 587.33)] +
